@@ -1,6 +1,6 @@
 import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -33,6 +33,9 @@ interface Props {
   gridCellSizeCm: number;
   mode: GridMode;
   placingPlant: Plant | null;
+  /** Move mode: key ("x-y") of the source cell and the plant standing there. */
+  movingKey: string | null;
+  movingPlant: Plant | null;
   hints?: Map<string, "good" | "bad">;
   conflicts: ConflictPair[];
   conflictMap: Map<string, CellConflict>;
@@ -71,7 +74,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
-    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, hints, conflicts, conflictMap, companionPairs,
+    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
     selectedKey, zoom, feedback, onZoom, onActivate, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
@@ -146,7 +149,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       <div
         aria-live="polite"
         className={`sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
-          mode === "place"
+          mode === "place" || mode === "move"
             ? "border-garden-200 bg-garden-50/95 text-garden-900 backdrop-blur dark:border-garden-500/30 dark:bg-garden-950/90 dark:text-garden-100"
             : mode === "path"
               ? "border-gray-200 bg-gray-100/95 text-gray-900 backdrop-blur dark:border-white/10 dark:bg-gray-800/95 dark:text-gray-100"
@@ -168,6 +171,20 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <Button size="sm" onClick={onStopMode}>
               <Check size={16} aria-hidden="true" />
               {t("planner.done")}
+            </Button>
+          </>
+        ) : mode === "move" && movingPlant ? (
+          <>
+            <Move size={18} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold">{t("planner.moving", { plant: getPlantName(movingPlant.id) })}</span>
+              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200"><Trans
+                  i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
+                  components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
+                /></span>
+            </span>
+            <Button size="sm" variant="secondary" onClick={onStopMode}>
+              {t("common.cancel")}
             </Button>
           </>
         ) : mode === "path" ? (
@@ -212,13 +229,14 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           hints={hints}
           conflicts={conflictMap}
           selectedKey={selectedKey}
+          movingKey={movingKey}
           zoom={zoom}
           onActivate={onActivate}
         />
 
-        {(mode === "place" || conflicts.length > 0) && (
+        {(mode === "place" || mode === "move" || conflicts.length > 0) && (
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400" aria-label={t("planner.legend")}>
-            {mode === "place" && (
+            {(mode === "place" || mode === "move") && (
               <>
                 <li className="inline-flex items-center gap-1.5"><span className="flex size-4 items-center justify-center rounded bg-positive/15"><Check size={12} aria-hidden="true" className="text-positive" /></span>{t("planner.legendGood")}</li>
                 <li className="inline-flex items-center gap-1.5"><span className="flex size-4 items-center justify-center rounded bg-warning/10"><TriangleAlert size={11} aria-hidden="true" className="text-warning" /></span>{t("planner.legendBad")}</li>

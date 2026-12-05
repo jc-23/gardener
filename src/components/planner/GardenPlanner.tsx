@@ -610,6 +610,7 @@ export function GardenPlanner() {
         onClose={() => setInspectKey(null)}
         onPlantMore={plantMore}
         onRemove={handleRemoveCell}
+        onMove={() => {}}
         onUpdate={(updates) => updateCell(activeGardenId, openBed.id, inspectedCell.cellX, inspectedCell.cellY, updates)}
         hideHeader={variant === "sheet"}
         compact={variant === "sheet" && !sheetFull}
@@ -692,6 +693,8 @@ export function GardenPlanner() {
                 gridCellSizeCm={gridCellSizeCm}
                 mode={mode}
                 placingPlant={placingPlant}
+                movingKey={null}
+                movingPlant={null}
                 hints={hints}
                 conflicts={analysis.conflicts}
                 conflictMap={conflictMap}
