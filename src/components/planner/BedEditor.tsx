@@ -230,6 +230,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           conflicts={conflictMap}
           selectedKey={selectedKey}
           movingKey={movingKey}
+          dragCells={fine && mode !== "path"}
           zoom={zoom}
           onActivate={onActivate}
         />

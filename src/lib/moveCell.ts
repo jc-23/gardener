@@ -22,3 +22,18 @@ export function moveRefusal(bed: Bed, from: CellPos, to: CellPos): MoveRefusal |
   if (at(bed, to)) return "taken";
   return null;
 }
+
+/** What releasing a dragged planting does: move it, explain why not (path, taken), or nothing. */
+export type MoveDropOutcome = "move" | "path" | "taken" | "cancel";
+
+/**
+ * Drop of a dragged planting on `to` (null: outside the bed). Paths and planted
+ * cells get the same hints as a tap; the source itself, a cell outside the bed or
+ * a source that is gone simply cancel.
+ */
+export function moveDropOutcome(bed: Bed, from: CellPos, to: CellPos | null): MoveDropOutcome {
+  if (!to) return "cancel";
+  const refusal = moveRefusal(bed, from, to);
+  if (!refusal) return "move";
+  return refusal === "path" || refusal === "taken" ? refusal : "cancel";
+}

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/Input";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Textarea } from "@/components/ui/Textarea";
 import { PlantInfoPanel } from "./PlantInfoPanel";
+import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 
 interface Props {
@@ -48,6 +49,8 @@ export const CellInspector = memo(function CellInspector({
   const navigate = useNavigate();
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
+  // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
+  const moveTitle = usePointerFine() ? t("planner.moveCellShortcut") : undefined;
 
   // Deep links that open the target page's add dialog pre-filled (?plant=…&bed=…).
   const go = (to: string) => {
@@ -113,7 +116,7 @@ export const CellInspector = memo(function CellInspector({
 
       {compact ? (
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onMove}>
+          <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
             <Move size={16} aria-hidden="true" />
             {t("planner.moveCell")}
           </Button>
@@ -153,7 +156,7 @@ export const CellInspector = memo(function CellInspector({
       </details>
 
       <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-white/5">
-        <Button variant="ghost" size="sm" onClick={onMove}>
+        <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
           <Move size={16} aria-hidden="true" />
           {t("planner.moveCell")}
         </Button>

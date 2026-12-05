@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
-import { useDroppable } from "@dnd-kit/core";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Check, TriangleAlert, NotebookText, Footprints } from "lucide-react";
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -60,15 +60,24 @@ interface CellProps {
   selected: boolean;
   /** Move mode: this cell's planting is the one being moved. */
   moving: boolean;
+  /** Mouse only: the planting can be dragged to another cell. */
+  draggable: boolean;
   cellSize: number;
   iconSize: number;
   onActivate: (x: number, y: number) => void;
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, moving, cellSize, iconSize, onActivate,
+  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
 }: CellProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const canDrag = draggable && !!plant && !isPath;
+  const { setNodeRef: setDragRef, listeners } = useDraggable({
+    id: `move-${bedId}-${x}-${y}`,
+    data: { kind: "cell", bedId, x, y, plantId: plant?.id },
+    disabled: !canDrag,
+  });
+  const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
   const empty = !plant && !isPath;
   // Moving a planting targets free cells exactly like placing a new one.
   const targeting = mode === "place" || mode === "move";
@@ -90,6 +99,8 @@ const PlannerCell = memo(function PlannerCell({
       aria-pressed={plant ? selected : undefined}
       title={title}
       onClick={() => onActivate(x, y)}
+      // Only the mouse starts a drag: no keyboard listener (Enter/Space keep selecting), no touch (scrolling).
+      onMouseDown={canDrag ? (listeners?.onMouseDown as MouseEventHandler<HTMLButtonElement> | undefined) : undefined}
       className={cn(
         "relative flex items-center justify-center rounded-md transition-colors focus-visible:z-10",
         // Dark: an earthy path, not a grey block that reads as "disabled".
@@ -105,6 +116,7 @@ const PlannerCell = memo(function PlannerCell({
         plant && "bg-(--tint)/15 dark:bg-white/[0.07] dark:shadow-[inset_0_-3px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]",
         plant && mode !== "path" && "cursor-pointer hover:brightness-95 dark:hover:brightness-125",
         plant && mode === "path" && "cursor-pointer",
+        canDrag && "cursor-grab active:cursor-grabbing",
         selected && "ring-2 ring-garden-600 ring-offset-1 ring-offset-gray-100 dark:ring-garden-300 dark:ring-offset-gray-900",
         // The planting being moved: a dashed outline on top of the selection ring, and faded.
         moving && "opacity-60 outline-2 outline-offset-[3px] outline-dashed outline-garden-600 dark:outline-garden-300",
@@ -140,6 +152,8 @@ interface EditableGridProps {
   selectedKey: string | null;
   /** Move mode: key ("x-y") of the cell whose planting is being moved. */
   movingKey?: string | null;
+  /** Mouse/trackpad: planted cells can be dragged to a free cell. */
+  dragCells?: boolean;
   zoom: number;
   onActivate: (x: number, y: number) => void;
 }
@@ -175,7 +189,7 @@ export function heightBoundBedWidth(cols: number, rows: number): number {
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, zoom, onActivate }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, zoom, onActivate }: EditableGridProps) {
   const { t } = useTranslation();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -233,6 +247,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           conflict={conflict}
           selected={selectedKey === key}
           moving={movingKey === key}
+          draggable={dragCells}
           cellSize={cellSize}
           iconSize={iconSize}
           onActivate={onActivate}

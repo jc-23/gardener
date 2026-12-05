@@ -31,6 +31,11 @@ const testBed: Bed = {
 
 // The Modal renders through <dialog>, which jsdom knows but does not implement.
 beforeEach(() => {
+    // jsdom has no matchMedia; the planner and the inspector ask it for the pointer type.
+    window.matchMedia ??= ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
     this.open = true;
   });
@@ -100,6 +105,24 @@ describe("move building blocks", () => {
     expect(container.querySelector('[data-x="3"][data-y="2"]')).toHaveAttribute("data-hint", "bad");
     expect(container.querySelector('[data-x="3"][data-y="1"]')).toHaveAttribute("data-hint", "good");
   });
+
+  it("planted cells are grabbable only with dragCells", () => {
+    const { container, unmount } = grid({ dragCells: true });
+    expect(container.querySelector('[data-x="0"][data-y="0"]')).toHaveClass("cursor-grab");
+    expect(container.querySelector('[data-x="3"][data-y="2"]')).not.toHaveClass("cursor-grab");
+    unmount();
+    const touch = grid({ dragCells: false });
+    expect(touch.container.querySelector('[data-x="0"][data-y="0"]')).not.toHaveClass("cursor-grab");
+  });
+
+  it("Enter and Space on a draggable cell still select it", async () => {
+    const onActivate = vi.fn();
+    const { container } = grid({ dragCells: true, onActivate });
+    container.querySelector<HTMLElement>('[data-x="0"][data-y="0"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(onActivate).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("planner flow", () => {
@@ -136,14 +159,7 @@ describe("planner flow", () => {
 
   const moving = () => screen.queryByText("planner.moving");
 
-  beforeEach(() => {
-    seed();
-    // jsdom has no matchMedia; the planner asks it for the pointer type.
-    window.matchMedia ??= ((query: string) => ({
-      matches: false, media: query, onchange: null,
-      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
-    })) as unknown as typeof window.matchMedia;
-  });
+  beforeEach(() => seed());
 
   it("moves a planting with all its fields and selects the new cell", async () => {
     const { cell, startMove } = renderPlanner();
@@ -219,6 +235,37 @@ describe("planner flow", () => {
     await userEvent.keyboard("{Escape}");
     expect(moving()).not.toBeInTheDocument();
     expect(cellsNow()).toEqual(testBed.cells);
+  });
+
+  it("M starts move mode for the selected planting and M again ends it", async () => {
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    await userEvent.keyboard("m");
+    expect(moving()).toBeInTheDocument();
+    await userEvent.keyboard("m");
+    expect(moving()).not.toBeInTheDocument();
+  });
+
+  it("holding M down does not toggle move mode back and forth", async () => {
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    await userEvent.keyboard("{m>2/}");
+    expect(moving()).toBeInTheDocument();
+  });
+
+  it("M does nothing without a selected planting", async () => {
+    renderPlanner();
+    await userEvent.keyboard("m");
+    expect(moving()).not.toBeInTheDocument();
+  });
+
+  it("an m typed into the variety field stays a letter", async () => {
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    const variety = screen.getAllByLabelText("planner.variety")[0];
+    await userEvent.type(variety, "m");
+    expect(cellAt(0, 0)?.variety).toBe("Ochsenherzm");
+    expect(moving()).not.toBeInTheDocument();
   });
 
   it("removing the source ends move mode", async () => {

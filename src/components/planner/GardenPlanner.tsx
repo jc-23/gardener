@@ -34,7 +34,7 @@ import { generateShareUrl } from "@/lib/sharing";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
-import { moveRefusal, type CellPos } from "@/lib/moveCell";
+import { moveDropOutcome, moveRefusal, type CellPos } from "@/lib/moveCell";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
@@ -100,6 +100,9 @@ export function GardenPlanner() {
   const [inspectKey, setInspectKey] = useState<string | null>(null);
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
+  // Dragging a planting in the bed: its preview vanishes on drop instead of flying back to the old cell.
+  // Kept after the drop on purpose, so the drop itself still sees it (reset by the next drag).
+  const [draggingFromBed, setDraggingFromBed] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   // 1 = the bed fits its column (BedGrid measures); zoom scales from there.
   const [zoom, setZoom] = useState(1);
@@ -183,26 +186,6 @@ export function GardenPlanner() {
     window.addEventListener("close-print-view", handler);
     return () => window.removeEventListener("close-print-view", handler);
   }, []);
-
-  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        if (placingPlant) setPlacingPlant(null);
-        else if (movingKey) setMovingKey(null);
-        else if (pathMode) setPathMode(false);
-        else if (inspectKey) setInspectKey(null);
-      }
-      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
-        e.preventDefault();
-        undo();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, inspectKey, undo]);
 
   // --- Analysis of the open bed --------------------------------------------
   const frostWeeks = openBed ? getFrostProtectionWeeks(openBed) : 0;
@@ -423,11 +406,53 @@ export function GardenPlanner() {
     revealGrid();
   }, [inspectKey, revealGrid, setPlacingPlant, setPathMode, setFeedback, setMovingKey, setSheetOpen]);
 
+  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
+  // M starts (or ends) moving the selected planting.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (placingPlant) setPlacingPlant(null);
+        else if (movingKey) setMovingKey(null);
+        else if (pathMode) setPathMode(false);
+        else if (inspectKey) setInspectKey(null);
+      }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
+        if (movingKey) {
+          e.preventDefault();
+          setMovingKey(null);
+        } else if (inspectKey && !placingPlant && !pathMode && openBed?.cells.some((c) => `${c.cellX}-${c.cellY}` === inspectKey)) {
+          e.preventDefault();
+          startMove();
+        }
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [placingPlant, movingKey, pathMode, inspectKey, openBed, startMove, undo]);
+
   // --- DnD ---------------------------------------------------------------
+  // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
   const handleDragStart = (event: DragStartEvent) => {
-    const plantId = event.active.data.current?.plantId as string | undefined;
+    const data = event.active.data.current;
+    const plantId = data?.plantId as string | undefined;
     const plant = plantId ? plantMap.get(plantId) ?? null : null;
     setActiveDragPlant(plant);
+    setDraggingFromBed(data?.kind === "cell");
+    if (data?.kind === "cell") {
+      const key = `${data.x as number}-${data.y as number}`;
+      setPlacingPlant(null);
+      setPathMode(false);
+      setFeedback(null);
+      setInspectKey(key);
+      setMovingKey(key);
+      return;
+    }
     if (plant) {
       setPathMode(false);
       setMovingKey(null);
@@ -440,6 +465,25 @@ export function GardenPlanner() {
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragPlant(null);
     const { active, over } = event;
+    if (active.data.current?.kind === "cell") {
+      const bed = openBed;
+      if (!bed) {
+        setMovingKey(null);
+        return;
+      }
+      const from = { x: active.data.current.x as number, y: active.data.current.y as number };
+      const target = over?.data.current;
+      const to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
+      const outcome = moveDropOutcome(bed, from, to);
+      if (outcome === "move" && to) {
+        moveAt(bed, from, to);
+        return;
+      }
+      if (outcome === "path") setFeedback(t("planner.onPath"));
+      if (outcome === "taken") setFeedback(t("planner.cellTaken"));
+      setMovingKey(null);
+      return;
+    }
     const plantId = active.data.current?.plantId as string | undefined;
     const bedId = over?.data.current?.bedId as string | undefined;
     const x = over?.data.current?.x as number | undefined;
@@ -452,6 +496,11 @@ export function GardenPlanner() {
       return;
     }
     placeAt(bed, plantId, x, y);
+  };
+
+  const handleDragCancel = () => {
+    setActiveDragPlant(null);
+    setMovingKey(null);
   };
 
   // Touch: a short press-and-hold starts a drag, a swipe still scrolls.
@@ -705,7 +754,7 @@ export function GardenPlanner() {
     );
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
       <div>
         {/* Mobile bed view: the top bar already names the page; every pixel goes to the bed. */}
         <div className={openBed ? "max-md:hidden" : undefined}>
@@ -925,9 +974,10 @@ export function GardenPlanner() {
           </div>
         )}
 
-        <DragOverlay>
+        {/* A planting dragged in the bed lands where it is dropped: no animation back to its old cell. */}
+        <DragOverlay dropAnimation={draggingFromBed ? null : undefined}>
           {activeDragPlant ? (
-            <div className="flex size-12 items-center justify-center rounded-lg bg-white shadow-lg ring-2 ring-garden-500 dark:bg-gray-800">
+            <div data-drag-preview className="flex size-12 items-center justify-center rounded-lg bg-white shadow-lg ring-2 ring-garden-500 dark:bg-gray-800">
               <PlantIconDisplay plantId={activeDragPlant.id} emoji={activeDragPlant.icon} size={28} />
             </div>
           ) : null}

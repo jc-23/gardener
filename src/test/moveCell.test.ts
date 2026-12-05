@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
-import { moveRefusal } from "@/lib/moveCell";
+import { moveDropOutcome, moveRefusal } from "@/lib/moveCell";
 import type { Bed, Garden } from "@/types/garden";
 
 const tomato = { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", plantedDate: "2026-05-01", notes: "3 Pflanzen" };
@@ -48,6 +48,23 @@ describe("moveRefusal", () => {
     [{ x: 0, y: 0 }, { x: 1, y: 0 }, "taken"],
   ])("refuses %o → %o as %s", (from, to, reason) => {
     expect(moveRefusal(bed, from, to)).toBe(reason);
+  });
+});
+
+describe("moveDropOutcome", () => {
+  it.each([
+    [{ x: 3, y: 2 }, "move"],
+    [{ x: 2, y: 0 }, "path"],
+    [{ x: 1, y: 0 }, "taken"],
+    [{ x: 0, y: 0 }, "cancel"],
+    [{ x: 9, y: 9 }, "cancel"],
+    [null, "cancel"],
+  ])("dropping (0,0) on %o → %s", (to, outcome) => {
+    expect(moveDropOutcome(bed, { x: 0, y: 0 }, to)).toBe(outcome);
+  });
+
+  it("cancels when the source is gone", () => {
+    expect(moveDropOutcome(bed, { x: 3, y: 0 }, { x: 3, y: 2 })).toBe("cancel");
   });
 });
 

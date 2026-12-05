@@ -478,6 +478,7 @@
     "plantMore": "Plantar más",
     "removePlant": "Quitar",
     "moveCell": "Mover",
+    "moveCellShortcut": "Mover (M)",
     "plantRemoved": "{{name}} quitada",
     "thisSeason": "Fechas de esta temporada",
     "harvestAfter": "Lista para cosechar tras",
