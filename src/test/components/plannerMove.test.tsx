@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { DndContext } from "@dnd-kit/core";
 import type { ComponentProps } from "react";
 import { CellInspector } from "@/components/planner/CellInspector";
 import { EditableBedGrid } from "@/components/planner/BedGrid";
+import { GardenPlanner } from "@/components/planner/GardenPlanner";
+import { useStore } from "@/store";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting, Garden } from "@/types/garden";
 
 const plants = plantsData as unknown as Plant[];
 const plantMap = new Map(plants.map((p) => [p.id, p]));
@@ -97,5 +99,143 @@ describe("move building blocks", () => {
     const { container } = grid({ mode: "move", movingKey: "0-0", hints: new Map([["3-2", "bad"], ["3-1", "good"]]) });
     expect(container.querySelector('[data-x="3"][data-y="2"]')).toHaveAttribute("data-hint", "bad");
     expect(container.querySelector('[data-x="3"][data-y="1"]')).toHaveAttribute("data-hint", "good");
+  });
+});
+
+describe("planner flow", () => {
+  function seed(cells: CellPlanting[] = testBed.cells) {
+    const garden: Garden = {
+      id: "g1",
+      name: "Garten",
+      beds: [{ ...testBed, cells }],
+      season: "2026",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30 });
+  }
+
+  const cellsNow = () => useStore.getState().gardens[0].beds[0].cells;
+  const cellAt = (x: number, y: number) => cellsNow().find((c) => c.cellX === x && c.cellY === y);
+
+  function renderPlanner() {
+    const view = render(
+      <MemoryRouter initialEntries={["/?bed=b1"]}>
+        <GardenPlanner />
+      </MemoryRouter>,
+    );
+    const grid = () => view.container.querySelector<HTMLElement>("[data-bed-grid]")!;
+    const cell = (x: number, y: number) => grid().querySelector<HTMLElement>(`[data-x="${x}"][data-y="${y}"]`)!;
+    const startMove = async (x = 0, y = 0) => {
+      await userEvent.click(cell(x, y));
+      await userEvent.click(screen.getAllByRole("button", { name: "planner.moveCell" })[0]);
+      expect(screen.getByText("planner.moving")).toBeInTheDocument();
+    };
+    return { ...view, cell, startMove };
+  }
+
+  const moving = () => screen.queryByText("planner.moving");
+
+  beforeEach(() => {
+    seed();
+    // jsdom has no matchMedia; the planner asks it for the pointer type.
+    window.matchMedia ??= ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  it("moves a planting with all its fields and selects the new cell", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(3, 2));
+    expect(cellAt(0, 0)).toBeUndefined();
+    expect(cellAt(3, 2)).toEqual({ ...tomatoCell, cellX: 3, cellY: 2 });
+    expect(cell(3, 2)).toHaveAttribute("aria-pressed", "true");
+    expect(moving()).not.toBeInTheDocument();
+  });
+
+  it("refuses a path or a planted cell with a hint and stays in move mode", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(2, 0));
+    expect(screen.getByText("planner.onPath")).toBeInTheDocument();
+    await userEvent.click(cell(1, 0));
+    expect(screen.getByText("planner.cellTaken")).toBeInTheDocument();
+    expect(cellsNow()).toEqual(testBed.cells);
+    expect(moving()).toBeInTheDocument();
+  });
+
+  it("undo puts the planting back with all its fields", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(3, 2));
+    await userEvent.click(screen.getAllByRole("button", { name: "planner.undo" })[0]);
+    expect(cellAt(3, 2)).toBeUndefined();
+    expect(cellAt(0, 0)).toEqual(tomatoCell);
+  });
+
+  it("Ctrl+Z that takes the source away ends move mode", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(3, 2));
+    // The moved planting stays selected: move it again right away.
+    await userEvent.click(screen.getAllByRole("button", { name: "planner.moveCell" })[0]);
+    expect(moving()).toBeInTheDocument();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(cellAt(0, 0)).toEqual(tomatoCell);
+    expect(moving()).not.toBeInTheDocument();
+    expect(screen.queryByText("planner.legendGood")).not.toBeInTheDocument();
+  });
+
+  it("does not warn about the planting's own old spot", async () => {
+    seed([{ cellX: 0, cellY: 0, plantId: "pumpkin" }, { cellX: 1, cellY: 0, plantId: "basil" }]);
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(0, 1));
+    expect(cellAt(0, 1)?.plantId).toBe("pumpkin");
+    expect(screen.queryByText("validation.tooClose")).not.toBeInTheDocument();
+  });
+
+  it("marks bad neighbours for the moving plant", async () => {
+    seed([...testBed.cells, { cellX: 3, cellY: 0, plantId: "potato" }]);
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    expect(cell(3, 1)).toHaveAttribute("data-hint", "bad");
+  });
+
+  it("tapping the source again ends move mode without a change", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(cell(0, 0));
+    expect(moving()).not.toBeInTheDocument();
+    expect(cellsNow()).toEqual(testBed.cells);
+    expect(screen.queryByText("planner.cellTaken")).not.toBeInTheDocument();
+  });
+
+  it("Escape ends move mode without a change", async () => {
+    const { startMove } = renderPlanner();
+    await startMove();
+    await userEvent.keyboard("{Escape}");
+    expect(moving()).not.toBeInTheDocument();
+    expect(cellsNow()).toEqual(testBed.cells);
+  });
+
+  it("removing the source ends move mode", async () => {
+    const { cell, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(screen.getAllByRole("button", { name: "planner.removePlant" })[0]);
+    expect(moving()).not.toBeInTheDocument();
+    await userEvent.click(cell(3, 2));
+    expect(cellAt(3, 2)).toBeUndefined();
+  });
+
+  it("leaving the bed ends move mode", async () => {
+    const { container, startMove } = renderPlanner();
+    await startMove();
+    await userEvent.click(screen.getAllByRole("button", { name: "planner.allBeds" })[0]);
+    const overview = within(container).getByRole("region", { name: "planner.bedsOverview" });
+    await userEvent.click(within(overview).getByRole("button", { name: "Beet 1" }));
+    expect(moving()).not.toBeInTheDocument();
   });
 });
