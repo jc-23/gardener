@@ -34,6 +34,7 @@ import { generateShareUrl } from "@/lib/sharing";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
+import { moveDropOutcome, moveRefusal, type CellPos } from "@/lib/moveCell";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
@@ -85,7 +86,7 @@ export function GardenPlanner() {
     if (owner) setActiveGarden(owner.id);
   }, [bedParam, openBed, gardens, setActiveGarden]);
 
-  // --- Modes: inspect (default) · place (a palette plant is chosen) · path ---
+  // --- Modes: inspect (default) · place (a palette plant is chosen) · path · move (a planting is moved) ---
   const [initialPlant] = useState<Plant | null>(() => {
     const id = (location.state as { placePlantId?: string } | null)?.placePlantId;
     return (id && plantMap.get(id)) || null;
@@ -94,9 +95,14 @@ export function GardenPlanner() {
   const singleBed = (activeGarden?.beds.length ?? 0) === 1 || !!openBed;
   const [placingPlant, setPlacingPlant] = useState<Plant | null>(singleBed ? initialPlant : null);
   const [pathMode, setPathMode] = useState(false);
+  // Move mode: key ("x-y") of the cell whose planting the next tap on a free cell moves.
+  const [movingKey, setMovingKey] = useState<string | null>(null);
   const [inspectKey, setInspectKey] = useState<string | null>(null);
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
+  // Dragging a planting in the bed: its preview vanishes on drop instead of flying back to the old cell.
+  // Kept after the drop on purpose, so the drop itself still sees it (reset by the next drag).
+  const [draggingFromBed, setDraggingFromBed] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   // 1 = the bed fits its column (BedGrid measures); zoom scales from there.
   const [zoom, setZoom] = useState(1);
@@ -123,32 +129,39 @@ export function GardenPlanner() {
     setPrevBedParam(bedParam);
     setInspectKey(null);
     setPathMode(false);
+    setMovingKey(null);
     setSheetOpen(false);
     if (!bedParam || prevBedParam) setPlacingPlant(null);
     setZoom(1);
   }
 
-  const mode = pathMode ? "path" : placingPlant ? "place" : "inspect";
+  // The planting being moved. When it is gone (undo, "Beet leeren", removed), move mode ends.
+  const movingCell = openBed && movingKey ? openBed.cells.find((c) => `${c.cellX}-${c.cellY}` === movingKey) : undefined;
+  if (movingKey && !movingCell) setMovingKey(null);
+
+  const mode = pathMode ? "path" : movingCell ? "move" : placingPlant ? "place" : "inspect";
 
   const openBedById = useCallback((bedId: string) => {
     setZoom(1);
     setInspectKey(null);
     setPathMode(false);
+    setMovingKey(null);
     setFeedback(null);
     if (pendingPlant) {
       setPlacingPlant(pendingPlant);
       setPendingPlant(null);
     }
     setSearchParams({ bed: bedId });
-  }, [pendingPlant, setSearchParams, setZoom, setInspectKey, setPathMode, setFeedback, setPlacingPlant, setPendingPlant]);
+  }, [pendingPlant, setSearchParams, setZoom, setInspectKey, setPathMode, setMovingKey, setFeedback, setPlacingPlant, setPendingPlant]);
 
   const closeBed = useCallback(() => {
     setPlacingPlant(null);
     setPathMode(false);
+    setMovingKey(null);
     setInspectKey(null);
     setSheetOpen(false);
     setSearchParams({});
-  }, [setSearchParams, setPlacingPlant, setPathMode, setInspectKey, setSheetOpen]);
+  }, [setSearchParams, setPlacingPlant, setPathMode, setMovingKey, setInspectKey, setSheetOpen]);
 
   // Deep link from the plant detail page: navigate("/planner", { state: { placePlantId } }).
   // Read once on mount; with a single bed placing starts right away, otherwise
@@ -174,33 +187,16 @@ export function GardenPlanner() {
     return () => window.removeEventListener("close-print-view", handler);
   }, []);
 
-  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        if (placingPlant) setPlacingPlant(null);
-        else if (pathMode) setPathMode(false);
-        else if (inspectKey) setInspectKey(null);
-      }
-      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
-        e.preventDefault();
-        undo();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, pathMode, inspectKey, undo]);
-
   // --- Analysis of the open bed --------------------------------------------
   const frostWeeks = openBed ? getFrostProtectionWeeks(openBed) : 0;
   const analysis = useMemo(() => (openBed ? analyzeNeighbours(openBed, plantMap) : { conflicts: [], companionPairs: 0 }), [openBed, plantMap]);
   const conflictMap = useMemo(() => getCellConflicts(analysis.conflicts), [analysis]);
-  const hints = useMemo(
-    () => (openBed && placingPlant ? getPlacementHints(placingPlant.id, openBed, plantMap) : undefined),
-    [openBed, placingPlant, plantMap],
-  );
+  // Hints for the planting being moved use its bed without it: it is never its own neighbour.
+  const hints = useMemo(() => {
+    if (!openBed) return undefined;
+    if (movingCell) return getPlacementHints(movingCell.plantId, { ...openBed, cells: openBed.cells.filter((c) => c !== movingCell) }, plantMap);
+    return placingPlant ? getPlacementHints(placingPlant.id, openBed, plantMap) : undefined;
+  }, [openBed, movingCell, placingPlant, plantMap]);
   // In a bed: that bed's type and protection. On the overview: the union of all beds of the
   // garden (the same agenda as "Heute" and the calendar), so it never says less than a bed would.
   const plantableNow = useMemo(
@@ -295,6 +291,40 @@ export function GardenPlanner() {
     });
   }, []);
 
+  /** Move a planting to a free cell of its bed, keeping all its fields; returns false when refused. */
+  const moveAt = useCallback((bed: Bed, from: CellPos, to: CellPos): boolean => {
+    if (!activeGardenId) return false;
+    const source = bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    if (!source) {
+      setMovingKey(null);
+      return false;
+    }
+    const others = { ...bed, cells: bed.cells.filter((c) => c !== source) };
+    const result = validatePlacement(source.plantId, to.x, to.y, others, plantMap, gridCellSizeCm);
+    const error = result.issues.find((i) => i.severity === "error");
+    if (error) {
+      setFeedback(t(error.messageKey, resolveParams(error.messageParams)));
+      return false;
+    }
+    const gid = activeGardenId;
+    setMovingKey(null);
+    if (!useStore.getState().moveCell(gid, bed.id, from, to)) return false;
+    const revert = () => { useStore.getState().moveCell(gid, bed.id, to, from); };
+    pushUndo({ label: "move", undo: revert });
+    setInspectKey(`${to.x}-${to.y}`);
+    setSheetOpen(true);
+    revealCell(to.x, to.y);
+    // Unfavourable neighbours: moved anyway, with a hint and a one-tap undo (as when placing).
+    const neighbour = result.issues.find((i) => i.type === "antagonist" && i.messageKey === "validation.antagonistDirect");
+    if (neighbour) {
+      toast(t(neighbour.messageKey, resolveParams(neighbour.messageParams)), "warning", { action: { label: t("common.undo"), onClick: revert } });
+      setFeedback(null);
+    } else {
+      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
+    }
+    return true;
+  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell]);
+
   // One handler for every cell tap; what it does depends on the mode.
   const handleActivate = (x: number, y: number) => {
     const bed = openBed;
@@ -307,6 +337,16 @@ export function GardenPlanner() {
       togglePath(activeGardenId, bed.id, x, y);
       const gid = activeGardenId;
       pushUndo({ label: "path", undo: () => useStore.getState().updateBed(gid, bed.id, before) });
+      return;
+    }
+    if (movingKey) {
+      const [fx, fy] = movingKey.split("-").map(Number);
+      const from = { x: fx, y: fy };
+      const refusal = moveRefusal(bed, from, { x, y });
+      if (refusal === "same" || refusal === "empty") setMovingKey(null);
+      else if (refusal === "path") setFeedback(t("planner.onPath"));
+      else if (refusal === "taken") setFeedback(t("planner.cellTaken"));
+      else if (!refusal) moveAt(bed, from, { x, y });
       return;
     }
     if (placingPlant) {
@@ -339,28 +379,83 @@ export function GardenPlanner() {
 
   const selectPaletteItem = useCallback((plant: Plant) => {
     setPathMode(false);
+    setMovingKey(null);
     setInspectKey(null);
     setFeedback(null);
     setPlacingPlant((prev) => (prev?.id === plant.id ? null : plant));
     setSheetOpen(false);
     revealGrid();
-  }, [revealGrid, setPathMode, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
+  }, [revealGrid, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
 
   const plantMore = useCallback((plant: Plant) => {
     setInspectKey(null);
     setPathMode(false);
+    setMovingKey(null);
     setPlacingPlant(plant);
     setSheetOpen(false);
     revealGrid();
-  }, [revealGrid, setInspectKey, setPathMode, setPlacingPlant, setSheetOpen]);
+  }, [revealGrid, setInspectKey, setPathMode, setMovingKey, setPlacingPlant, setSheetOpen]);
+
+  /** Inspector "Verschieben": the selected planting waits for a tap on a free cell. */
+  const startMove = useCallback(() => {
+    setPlacingPlant(null);
+    setPathMode(false);
+    setFeedback(null);
+    setMovingKey(inspectKey);
+    setSheetOpen(false);
+    revealGrid();
+  }, [inspectKey, revealGrid, setPlacingPlant, setPathMode, setFeedback, setMovingKey, setSheetOpen]);
+
+  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
+  // M starts (or ends) moving the selected planting.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (placingPlant) setPlacingPlant(null);
+        else if (movingKey) setMovingKey(null);
+        else if (pathMode) setPathMode(false);
+        else if (inspectKey) setInspectKey(null);
+      }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
+        if (movingKey) {
+          e.preventDefault();
+          setMovingKey(null);
+        } else if (inspectKey && !placingPlant && !pathMode && openBed?.cells.some((c) => `${c.cellX}-${c.cellY}` === inspectKey)) {
+          e.preventDefault();
+          startMove();
+        }
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [placingPlant, movingKey, pathMode, inspectKey, openBed, startMove, undo]);
 
   // --- DnD ---------------------------------------------------------------
+  // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
   const handleDragStart = (event: DragStartEvent) => {
-    const plantId = event.active.data.current?.plantId as string | undefined;
+    const data = event.active.data.current;
+    const plantId = data?.plantId as string | undefined;
     const plant = plantId ? plantMap.get(plantId) ?? null : null;
     setActiveDragPlant(plant);
+    setDraggingFromBed(data?.kind === "cell");
+    if (data?.kind === "cell") {
+      const key = `${data.x as number}-${data.y as number}`;
+      setPlacingPlant(null);
+      setPathMode(false);
+      setFeedback(null);
+      setInspectKey(key);
+      setMovingKey(key);
+      return;
+    }
     if (plant) {
       setPathMode(false);
+      setMovingKey(null);
       setInspectKey(null);
       setPlacingPlant(plant);
       setSheetOpen(false);
@@ -370,6 +465,25 @@ export function GardenPlanner() {
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragPlant(null);
     const { active, over } = event;
+    if (active.data.current?.kind === "cell") {
+      const bed = openBed;
+      if (!bed) {
+        setMovingKey(null);
+        return;
+      }
+      const from = { x: active.data.current.x as number, y: active.data.current.y as number };
+      const target = over?.data.current;
+      const to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
+      const outcome = moveDropOutcome(bed, from, to);
+      if (outcome === "move" && to) {
+        moveAt(bed, from, to);
+        return;
+      }
+      if (outcome === "path") setFeedback(t("planner.onPath"));
+      if (outcome === "taken") setFeedback(t("planner.cellTaken"));
+      setMovingKey(null);
+      return;
+    }
     const plantId = active.data.current?.plantId as string | undefined;
     const bedId = over?.data.current?.bedId as string | undefined;
     const x = over?.data.current?.x as number | undefined;
@@ -382,6 +496,11 @@ export function GardenPlanner() {
       return;
     }
     placeAt(bed, plantId, x, y);
+  };
+
+  const handleDragCancel = () => {
+    setActiveDragPlant(null);
+    setMovingKey(null);
   };
 
   // Touch: a short press-and-hold starts a drag, a swipe still scrolls.
@@ -431,10 +550,11 @@ export function GardenPlanner() {
     const bedId = openBed.id;
     removeCell(gid, bedId, cell.cellX, cell.cellY);
     setInspectKey(null);
+    setMovingKey(null);
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
       action: { label: t("common.undo"), onClick: () => useStore.getState().setCell(gid, bedId, cell) },
     });
-  }, [activeGardenId, openBed, removeCell, toast, t, getPlantName, setInspectKey]);
+  }, [activeGardenId, openBed, removeCell, toast, t, getPlantName, setInspectKey, setMovingKey]);
 
   const handleAutoFill = (strategy: PlantingStrategy, direction: PlantingDirection) => {
     const bed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -610,6 +730,7 @@ export function GardenPlanner() {
         onClose={() => setInspectKey(null)}
         onPlantMore={plantMore}
         onRemove={handleRemoveCell}
+        onMove={startMove}
         onUpdate={(updates) => updateCell(activeGardenId, openBed.id, inspectedCell.cellX, inspectedCell.cellY, updates)}
         hideHeader={variant === "sheet"}
         compact={variant === "sheet" && !sheetFull}
@@ -633,7 +754,7 @@ export function GardenPlanner() {
     );
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
       <div>
         {/* Mobile bed view: the top bar already names the page; every pixel goes to the bed. */}
         <div className={openBed ? "max-md:hidden" : undefined}>
@@ -692,6 +813,8 @@ export function GardenPlanner() {
                 gridCellSizeCm={gridCellSizeCm}
                 mode={mode}
                 placingPlant={placingPlant}
+                movingKey={movingKey}
+                movingPlant={movingCell ? plantMap.get(movingCell.plantId) ?? null : null}
                 hints={hints}
                 conflicts={analysis.conflicts}
                 conflictMap={conflictMap}
@@ -702,11 +825,11 @@ export function GardenPlanner() {
                 onZoom={setZoom}
                 onActivate={onActivate}
                 onBack={closeBed}
-                onStopMode={() => { setPlacingPlant(null); setPathMode(false); }}
-                onSelectCell={(x, y) => { setPlacingPlant(null); setPathMode(false); setInspectKey(`${x}-${y}`); setSheetOpen(true); revealCell(x, y); }}
+                onStopMode={() => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); }}
+                onSelectCell={(x, y) => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setInspectKey(`${x}-${y}`); setSheetOpen(true); revealCell(x, y); }}
                 onEdit={() => setBedDialog({ open: true, bedId: openBed.id })}
                 onAutoFill={() => setAutoFillBedId(openBed.id)}
-                onPathMode={() => { setPlacingPlant(null); setInspectKey(null); setPathMode((p) => !p); }}
+                onPathMode={() => { setPlacingPlant(null); setMovingKey(null); setInspectKey(null); setPathMode((p) => !p); }}
                 onClear={() => void handleClearBed(openBed)}
                 onDuplicate={() => handleDuplicateBed(openBed.id)}
                 onDelete={() => void handleDeleteBed(openBed.id)}
@@ -851,9 +974,10 @@ export function GardenPlanner() {
           </div>
         )}
 
-        <DragOverlay>
+        {/* A planting dragged in the bed lands where it is dropped: no animation back to its old cell. */}
+        <DragOverlay dropAnimation={draggingFromBed ? null : undefined}>
           {activeDragPlant ? (
-            <div className="flex size-12 items-center justify-center rounded-lg bg-white shadow-lg ring-2 ring-garden-500 dark:bg-gray-800">
+            <div data-drag-preview className="flex size-12 items-center justify-center rounded-lg bg-white shadow-lg ring-2 ring-garden-500 dark:bg-gray-800">
               <PlantIconDisplay plantId={activeDragPlant.id} emoji={activeDragPlant.icon} size={28} />
             </div>
           ) : null}

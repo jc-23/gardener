@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
-import { useDroppable } from "@dnd-kit/core";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Check, TriangleAlert, NotebookText, Footprints } from "lucide-react";
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -15,7 +15,7 @@ import { familyColors, familyOf } from "@/data/plantFamilies";
  */
 const familyTint = (plant: Plant | undefined) => (plant ? familyColors[familyOf(plant.id, plant)] : "transparent");
 
-export type GridMode = "inspect" | "place" | "path";
+export type GridMode = "inspect" | "place" | "path" | "move";
 
 const EDGE: Record<CellSide, string> = {
   top: "inset 0 3px 0 0 var(--color-warning)",
@@ -58,16 +58,29 @@ interface CellProps {
   hint?: "good" | "bad";
   conflict?: CellConflict;
   selected: boolean;
+  /** Move mode: this cell's planting is the one being moved. */
+  moving: boolean;
+  /** Mouse only: the planting can be dragged to another cell. */
+  draggable: boolean;
   cellSize: number;
   iconSize: number;
   onActivate: (x: number, y: number) => void;
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, cellSize, iconSize, onActivate,
+  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
 }: CellProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const canDrag = draggable && !!plant && !isPath;
+  const { setNodeRef: setDragRef, listeners } = useDraggable({
+    id: `move-${bedId}-${x}-${y}`,
+    data: { kind: "cell", bedId, x, y, plantId: plant?.id },
+    disabled: !canDrag,
+  });
+  const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
   const empty = !plant && !isPath;
+  // Moving a planting targets free cells exactly like placing a new one.
+  const targeting = mode === "place" || mode === "move";
 
   const style: CSSProperties & Record<"--tint", string> = { width: cellSize, height: cellSize, "--tint": familyTint(plant) };
   const shadow = conflictShadow(conflict);
@@ -80,34 +93,41 @@ const PlannerCell = memo(function PlannerCell({
       data-planted={plant ? "true" : undefined}
       data-x={x}
       data-y={y}
+      data-moving={moving ? "true" : undefined}
+      data-hint={empty && targeting && hint ? hint : undefined}
       aria-label={label}
       aria-pressed={plant ? selected : undefined}
       title={title}
       onClick={() => onActivate(x, y)}
+      // Only the mouse starts a drag: no keyboard listener (Enter/Space keep selecting), no touch (scrolling).
+      onMouseDown={canDrag ? (listeners?.onMouseDown as MouseEventHandler<HTMLButtonElement> | undefined) : undefined}
       className={cn(
         "relative flex items-center justify-center rounded-md transition-colors focus-visible:z-10",
         // Dark: an earthy path, not a grey block that reads as "disabled".
         isPath && "bg-gray-200 dark:bg-earth-700/40",
-        empty && mode === "place" && hint === "bad" && "cursor-copy bg-warning/10 hover:bg-warning/20",
-        empty && mode === "place" && hint === "good" && "cursor-copy bg-positive/15 hover:bg-positive/25",
+        empty && targeting && hint === "bad" && "cursor-copy bg-warning/10 hover:bg-warning/20",
+        empty && targeting && hint === "good" && "cursor-copy bg-positive/15 hover:bg-positive/25",
         // Dark: empty cells sit below the planted ones (dashed, darker), never look raised.
         empty && "dark:border dark:border-dashed dark:border-white/10",
-        empty && mode === "place" && !hint && "cursor-copy bg-white/80 hover:bg-garden-100 dark:bg-white/[0.03] dark:hover:bg-garden-500/20",
+        empty && targeting && !hint && "cursor-copy bg-white/80 hover:bg-garden-100 dark:bg-white/[0.03] dark:hover:bg-garden-500/20",
         empty && mode === "path" && "cursor-pointer bg-white/60 hover:bg-gray-200 dark:bg-white/[0.03] dark:hover:bg-white/10",
         empty && mode === "inspect" && "bg-white/60 dark:bg-white/[0.03]",
         // Dark: one neutral cell surface, the family colour as a bottom bar (side-by-side tints turned muddy).
         plant && "bg-(--tint)/15 dark:bg-white/[0.07] dark:shadow-[inset_0_-3px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]",
         plant && mode !== "path" && "cursor-pointer hover:brightness-95 dark:hover:brightness-125",
         plant && mode === "path" && "cursor-pointer",
+        canDrag && "cursor-grab active:cursor-grabbing",
         selected && "ring-2 ring-garden-600 ring-offset-1 ring-offset-gray-100 dark:ring-garden-300 dark:ring-offset-gray-900",
+        // The planting being moved: a dashed outline on top of the selection ring, and faded.
+        moving && "opacity-60 outline-2 outline-offset-[3px] outline-dashed outline-garden-600 dark:outline-garden-300",
         isOver && !isPath && "ring-2 ring-garden-500",
       )}
       style={style}
     >
       {isPath && <PathMark size={Math.round(iconSize * 0.95)} />}
       {plant && !isPath && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
-      {empty && mode === "place" && hint === "good" && <Check size={14} aria-hidden="true" className="text-positive" />}
-      {empty && mode === "place" && hint === "bad" && <TriangleAlert size={13} aria-hidden="true" className="text-warning" />}
+      {empty && targeting && hint === "good" && <Check size={14} aria-hidden="true" className="text-positive" />}
+      {empty && targeting && hint === "bad" && <TriangleAlert size={13} aria-hidden="true" className="text-warning" />}
       {plant && conflict && (
         <span aria-hidden="true" className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">
           <TriangleAlert size={10} strokeWidth={2.5} />
@@ -130,6 +150,10 @@ interface EditableGridProps {
   hints?: Map<string, "good" | "bad">;
   conflicts: Map<string, CellConflict>;
   selectedKey: string | null;
+  /** Move mode: key ("x-y") of the cell whose planting is being moved. */
+  movingKey?: string | null;
+  /** Mouse/trackpad: planted cells can be dragged to a free cell. */
+  dragCells?: boolean;
   zoom: number;
   onActivate: (x: number, y: number) => void;
 }
@@ -165,7 +189,7 @@ export function heightBoundBedWidth(cols: number, rows: number): number {
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, zoom, onActivate }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, zoom, onActivate }: EditableGridProps) {
   const { t } = useTranslation();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -222,6 +246,8 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           hint={hints?.get(key)}
           conflict={conflict}
           selected={selectedKey === key}
+          moving={movingKey === key}
+          draggable={dragCells}
           cellSize={cellSize}
           iconSize={iconSize}
           onActivate={onActivate}
