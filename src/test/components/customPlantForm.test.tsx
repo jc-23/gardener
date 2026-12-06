@@ -1,0 +1,190 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { CustomPlantForm } from "@/components/plants/CustomPlantForm";
+import { PlantList } from "@/components/plants/PlantList";
+import { ToastProvider } from "@/components/ui/Toast";
+import { useStore } from "@/store";
+import type { Plant } from "@/types/plant";
+import plantsData from "@/data/plants.json";
+import { familyOf } from "@/data/plantFamilies";
+
+// A custom plant whose row spacing is not spacing + 10 (the rhubarb case).
+const rhubarb: Plant = {
+  id: "custom-r", displayName: "Rhabarber", category: "vegetable", icon: "🌱",
+  sowIndoorsWeeks: null, sowOutdoorsWeeks: 0, transplantWeeks: null,
+  harvestDaysMin: 60, harvestDaysMax: 90, spacingCm: 120, rowSpacingCm: 150,
+  sunRequirement: "full", waterNeed: "medium", companions: [], antagonists: [], color: "#6b7280",
+};
+
+function renderForm(props: Partial<Parameters<typeof CustomPlantForm>[0]> = {}) {
+  const onClose = vi.fn();
+  const onDeleted = vi.fn();
+  render(
+    <ToastProvider>
+      <CustomPlantForm open onClose={onClose} onDeleted={onDeleted} {...props} />
+    </ToastProvider>,
+  );
+  return { onClose, onDeleted };
+}
+
+const spacing = () => screen.getByLabelText("plants.form.spacingCm");
+const rowSpacing = () => screen.getByLabelText("plants.form.rowSpacingCm");
+
+// The Modal renders through <dialog>, which jsdom knows but does not implement.
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  });
+  useStore.setState({ customPlants: [] });
+});
+
+describe("CustomPlantForm row spacing", () => {
+  it("follows the plant spacing plus 10 cm by default", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(spacing(), "30");
+    expect(rowSpacing()).toHaveValue("40");
+  });
+
+  it("keeps a row spacing set by hand until reset to the default", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(spacing(), "30");
+    await user.clear(rowSpacing());
+    await user.type(rowSpacing(), "60");
+    await user.clear(spacing());
+    await user.type(spacing(), "35");
+    expect(rowSpacing()).toHaveValue("60");
+    await user.click(screen.getByRole("button", { name: "plants.form.rowSpacingDefault" }));
+    expect(rowSpacing()).toHaveValue("45");
+  });
+
+  it("keeps a stored non-default row spacing when saving unchanged", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [rhubarb] });
+    renderForm({ plant: rhubarb });
+    expect(rowSpacing()).toHaveValue("150");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants[0].rowSpacingCm).toBe(150);
+  });
+});
+
+describe("CustomPlantForm harvest hint", () => {
+  it("counts from sowing for direct sowing and from planting out when raised indoors", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole("radio", { name: "plants.form.sowDirect" }));
+    expect(screen.getByText("plants.form.daysAfterSowing")).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "plants.form.sowIndoors" }));
+    expect(screen.getByText("plants.form.daysAfterTransplant")).toBeInTheDocument();
+    expect(screen.queryByText("plants.form.daysAfterSowing")).toBeNull();
+  });
+});
+
+const catalog = plantsData as unknown as Plant[];
+const corn = catalog.find((p) => p.id === "corn")!;
+const kale = catalog.find((p) => p.id === "kale")!;
+
+describe("CustomPlantForm for catalogue plants", () => {
+  it("saves only the edited values as an override with the catalogue id", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: corn });
+    // Test i18n returns keys, so the translated name falls back to the id.
+    expect(screen.getByLabelText("plants.customName")).toHaveValue("corn");
+    expect(rowSpacing()).toHaveValue("75");
+    await user.clear(spacing());
+    await user.type(spacing(), "20");
+    expect(rowSpacing()).toHaveValue("75");
+    await user.clear(rowSpacing());
+    await user.type(rowSpacing(), "40");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    const saved = useStore.getState().customPlants;
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ id: "corn", spacingCm: 20, rowSpacingCm: 40, family: "poaceae" });
+    expect(saved[0].displayName).toBeUndefined();
+    expect(saved[0].companions).toEqual(corn.companions);
+    expect([saved[0].sowIndoorsWeeks, saved[0].sowOutdoorsWeeks, saved[0].transplantWeeks])
+      .toEqual([corn.sowIndoorsWeeks, corn.sowOutdoorsWeeks, corn.transplantWeeks]);
+  });
+
+  it("keeps every catalogue value, including both sowing modes, when saved unchanged", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: kale });
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants).toEqual([{ ...kale, family: familyOf("kale") }]);
+  });
+
+  it("stores a changed name as displayName", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: corn });
+    await user.clear(screen.getByLabelText("plants.customName"));
+    await user.type(screen.getByLabelText("plants.customName"), "Popcornmais Cinema");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants[0].displayName).toBe("Popcornmais Cinema");
+  });
+
+  it("has no symbol choice, since catalogue plants always show their own picture", () => {
+    renderForm({ plant: corn });
+    expect(screen.queryByRole("radiogroup", { name: /plants.customIcon/ })).toBeNull();
+  });
+
+  it("keeps the symbol choice for custom plants", () => {
+    renderForm({ plant: rhubarb });
+    expect(screen.getByRole("radiogroup", { name: /plants.customIcon/ })).toBeInTheDocument();
+  });
+
+  it("offers neither delete nor reset for an unedited catalogue plant", () => {
+    renderForm({ plant: corn });
+    expect(screen.queryByRole("button", { name: "common.delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "plants.resetCatalog" })).toBeNull();
+  });
+
+  it("resets an edited catalogue plant without leaving the detail view", async () => {
+    const user = userEvent.setup();
+    const edited = { ...corn, spacingCm: 20, rowSpacingCm: 40 };
+    useStore.setState({ customPlants: [edited] });
+    const { onDeleted } = renderForm({ plant: edited });
+    expect(screen.queryByRole("button", { name: "common.delete" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "plants.resetCatalog" }));
+    const buttons = await screen.findAllByRole("button", { name: "plants.resetCatalog" });
+    await user.click(buttons[buttons.length - 1]);
+    await vi.waitFor(() => expect(useStore.getState().customPlants).toEqual([]));
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+});
+
+describe("PlantList with an edited catalogue plant", () => {
+  it("shows it once and without the custom badge", async () => {
+    window.matchMedia ??= ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    useStore.setState({ customPlants: [{ ...corn, spacingCm: 20, rowSpacingCm: 40 }, rhubarb] });
+    render(<MemoryRouter><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
+    const cornCards = await screen.findAllByRole("button", { name: /plants\.catalog\.corn\.name|^corn/ });
+    expect(cornCards).toHaveLength(1);
+    expect(cornCards[0]).not.toHaveTextContent("plants.custom");
+    expect(screen.getByRole("button", { name: /Rhabarber/ })).toHaveTextContent("plants.custom");
+  });
+
+  it("undo after a reset does not duplicate an override saved in the meantime", async () => {
+    const user = userEvent.setup();
+    const edited = { ...corn, spacingCm: 20, rowSpacingCm: 40 };
+    useStore.setState({ customPlants: [edited] });
+    renderForm({ plant: edited });
+    await user.click(screen.getByRole("button", { name: "plants.resetCatalog" }));
+    const buttons = await screen.findAllByRole("button", { name: "plants.resetCatalog" });
+    await user.click(buttons[buttons.length - 1]);
+    await vi.waitFor(() => expect(useStore.getState().customPlants).toEqual([]));
+    // Edited again before the toast is gone.
+    useStore.setState({ customPlants: [{ ...corn, spacingCm: 25, displayName: "Zwischendurch" }] });
+    await user.click(await screen.findByRole("button", { name: "common.undo" }));
+    expect(useStore.getState().customPlants).toEqual([edited]);
+  });
+});
