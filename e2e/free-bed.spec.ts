@@ -191,6 +191,8 @@ test.describe("free bed on the desktop", () => {
 
     // Path rectangle across the south end (free ground): drag (0,23) → (11,24) = 12 × 2 path cells.
     await openPathMode(page);
+    // With 24 px cells the south end may reach below the window: bring it into view first.
+    await cell(page, 11, 24).scrollIntoViewIfNeeded();
     const p0 = await centre(cell(page, 0, 23));
     const p1 = await centre(cell(page, 11, 24));
     await page.mouse.move(p0.x, p0.y);
@@ -388,5 +390,27 @@ test.describe("free bed on a phone", () => {
     expect(paths).toContain("11-21");
     // The row is untouched.
     expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 3, cellY: 0, kind: "row", spanY: 10 });
+  });
+});
+
+test.describe("free bed on a full HD screen", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test("a long free bed shows 24 px cells and the page scrolls instead of shrinking it", async ({ page }) => {
+    await seed(page);
+    await page.getByRole("button", { name: "Beet hinzufügen" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill(BED);
+    await dialog.getByRole("radio", { name: "Frei", exact: true }).click();
+    await dialog.getByLabel("Breite (m)").fill("1,2");
+    await dialog.getByLabel("Länge (m)").fill("4,8");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+    await expect.poll(async () => { const b = await storedBed(page); return [b.layout, b.width, b.height]; }).toEqual(["free", 12, 48]);
+
+    const box = (await cell(page, 0, 0).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(24);
+    const grid = (await page.locator("[data-bed-grid] > *").first().boundingBox())!;
+    expect(grid.height).toBeGreaterThan(1080);
   });
 });

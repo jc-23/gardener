@@ -203,14 +203,22 @@ function fitCell(width: number, maxHeight: number, cols: number, rows: number): 
   return Math.floor(Math.max(MIN_CELL, Math.min(MAX_CELL, byWidth, byHeight)));
 }
 
-/** Free beds: 10 cm cells, no gaps; small but at least 12 px at zoom 1. */
+/** Free beds: 10 cm cells, no gaps; 12 to 40 px at zoom 1. */
 const FREE_MIN_CELL = 12;
 const FREE_MAX_CELL = 40;
+/**
+ * Comfortable size of a free bed cell: a long bed does not shrink below it to fit
+ * the window height, it grows downwards and the page scrolls. Only a column too
+ * narrow for it goes lower (down to FREE_MIN_CELL), so there is no sideways scroll.
+ */
+const FREE_COMFORT_CELL = 24;
 
-function fitFreeCell(width: number, maxHeight: number, cols: number, rows: number): number {
+/** Cell size of a free bed at zoom 1 (see FREE_COMFORT_CELL). */
+export function freeCellSize(width: number, maxHeight: number, cols: number, rows: number): number {
   const byWidth = (width - 2 * PAD) / cols;
   const byHeight = (maxHeight - 2 * PAD) / rows;
-  return Math.floor(Math.max(FREE_MIN_CELL, Math.min(FREE_MAX_CELL, byWidth, byHeight)));
+  const wanted = Math.min(byWidth, Math.max(byHeight, FREE_COMFORT_CELL));
+  return Math.floor(Math.max(FREE_MIN_CELL, Math.min(FREE_MAX_CELL, wanted)));
 }
 
 /** Usable bed height in the editor (read once, see EditableBedGrid). */
@@ -224,7 +232,7 @@ function editorMaxHeight(): number {
  * centring it in empty space.
  */
 export function heightBoundBedWidth(cols: number, rows: number, free = false): number {
-  if (free) return cols * fitFreeCell(Number.POSITIVE_INFINITY, editorMaxHeight(), cols, rows) + 2 * PAD;
+  if (free) return cols * freeCellSize(Number.POSITIVE_INFINITY, editorMaxHeight(), cols, rows) + 2 * PAD;
   const cell = fitCell(Number.POSITIVE_INFINITY, editorMaxHeight(), cols, rows);
   return cols * cell + (cols - 1) * GAP + 2 * PAD;
 }
@@ -247,7 +255,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
     return () => ro?.disconnect();
   }, []);
   const free = isFreeBed(bed);
-  const fit = free ? fitFreeCell : fitCell;
+  const fit = free ? freeCellSize : fitCell;
   const base = width > 0 ? fit(width, maxHeight, bed.width, bed.height) : free ? 20 : 48;
   const cellSize = Math.round(base * zoom);
   const iconSize = Math.round(cellSize / 2);
