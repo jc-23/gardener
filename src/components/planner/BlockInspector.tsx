@@ -10,7 +10,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { MAX_PER_STATION, sowsInStations } from "@/lib/multisow";
 import {
-  DEFAULT_STATION_CM, FREE_CELL_CM, canRotate, cellSizeOf, clampRowResize, kindOf, plantCount, rectOf, rowLengthCells, stationCount, tooTight,
+  DEFAULT_STATION_CM, FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount, tooTight,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -25,7 +25,7 @@ interface NumberFieldProps {
   label: string;
   value: number;
   min: number;
-  /** Omitted for the row length: an overhanging row may be longer than the bed (clampRowResize limits it). */
+  /** Omitted for the row length: an overhanging row may be longer than the bed (rowLengthRect limits it). */
   max?: number;
   step: number;
   hint?: string;
@@ -113,8 +113,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
 
   const resizeLength = (cm: number) => {
     const cells = Math.max(1, Math.round(cm / cellCm));
-    const requested: Rect = alongNS ? { ...rect, h: cells } : { ...rect, w: cells };
-    const next = clampRowResize(bed, cell, requested, plant);
+    const next = rowLengthRect(bed, cell, cells, plant);
     const got = alongNS ? next.h : next.w;
     const text =
       got < cells

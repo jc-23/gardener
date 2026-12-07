@@ -436,6 +436,26 @@ export function clampRowResize(bed: Bed, c: CellPlanting, target: Rect, plant: S
   return best ?? own;
 }
 
+/**
+ * The rect for a row length typed in the inspector (`cells` along the row). The
+ * start stays and the far end moves; if the row hangs over the start edge and that
+ * keeps the length from fitting (its first plants would leave the bed), the start
+ * moves into the bed instead of the length growing. Too long is clamped as usual.
+ */
+export function rowLengthRect(bed: Bed, c: CellPlanting, cells: number, plant: Spacing): Rect {
+  const own = rectOf(c);
+  const length = dirOf(c) === "length";
+  const at = (start: number): Rect => (length ? { ...own, y: start, h: cells } : { ...own, x: start, w: cells });
+  const got = (r: Rect) => (length ? r.h : r.w);
+  const start = length ? own.y : own.x;
+  const kept = clampRowResize(bed, c, at(start), plant);
+  if (got(kept) === cells) return kept;
+  const inside = Math.max(0, Math.min(start, (length ? bed.height : bed.width) - cells));
+  if (inside === start) return kept;
+  const moved = clampRowResize(bed, c, at(inside), plant);
+  return Math.abs(got(moved) - cells) < Math.abs(got(kept) - cells) ? moved : kept;
+}
+
 export function rectGapCm(a: Rect, b: Rect, cellSizeCm: number): number {
   const gx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
   const gy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
