@@ -90,8 +90,8 @@ describe("inspector of a row: length in cm", () => {
     expect(radio("Einzelpflanze")).not.toBeChecked();
     expect(screen.getByLabelText(FIELD)).toHaveValue(50);
     expect(screen.getByLabelText(FIELD)).toHaveAttribute("step", "10");
-    expect(radio("Nord-Süd")).toBeChecked();
-    expect(radio("Ost-West")).not.toBeChecked();
+    expect(radio("Längs")).toBeChecked();
+    expect(radio("Quer")).not.toBeChecked();
     expect(screen.getByText("5 Pflanzen")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Breite in cm/)).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Reihen quer" })).not.toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("inspector of a row: length in cm", () => {
   it("a row in the other direction takes its length from the east end", async () => {
     seed([{ ...onionBlock, spanX: 5, spanY: 2, rowDir: "width" }, lettuce]);
     await selectOnion();
-    expect(radio("Ost-West")).toBeChecked();
+    expect(radio("Quer")).toBeChecked();
     expect(screen.getByLabelText(FIELD)).toHaveValue(50);
     await setField(FIELD, "80");
     expect(onionNow()).toMatchObject({ cellX: 0, spanX: 8, spanY: 2, rowDir: "width" });
@@ -142,11 +142,11 @@ describe("inspector of a row: length in cm", () => {
   it("a direction change calls rotate once; the current direction does nothing", async () => {
     seed([{ ...onionBlock, spanY: 10 }, lettuce]);
     await selectOnion();
-    await userEvent.click(radio("Nord-Süd"));
+    await userEvent.click(radio("Längs"));
     expect(onionNow()).toMatchObject({ rowDir: "length", spanX: 3, spanY: 10 });
-    await userEvent.click(radio("Ost-West"));
+    await userEvent.click(radio("Quer"));
     expect(onionNow()).toMatchObject({ rowDir: "width", spanX: 10, spanY: 3 });
-    expect(radio("Ost-West")).toBeChecked();
+    expect(radio("Quer")).toBeChecked();
     // One undo step: back to the first direction.
     await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
     expect(onionNow()).toMatchObject({ rowDir: "length", spanX: 3, spanY: 10 });
@@ -164,7 +164,7 @@ describe("inspector of a single plant and of the kind", () => {
     expect(screen.getByText("1 Pflanze")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Drehen" })).toBeInTheDocument();
     expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "Ost-West" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Quer" })).not.toBeInTheDocument();
   });
 
   it("a square single (lettuce 30 × 30) has no 'Drehen'", async () => {

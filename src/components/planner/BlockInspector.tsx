@@ -188,8 +188,8 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
             onChange={(dir) => { if ((dir === "length") !== alongNS) onRotate(); }}
             fullWidth
             options={[
-              { value: "length", label: t("planner.dirNS") },
-              { value: "width", label: t("planner.dirEW") },
+              { value: "length", label: t("planner.dirLength") },
+              { value: "width", label: t("planner.dirWidth") },
             ]}
           />
         </>
