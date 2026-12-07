@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { getGardenSowingAgenda, type AgendaBedContext } from "@/lib/advisor";
 import { getFrostProtectionWeeks } from "@/types/garden";
+import { occupiedCellCount } from "@/lib/blocks";
 
 /**
  * "Jetzt säen & pflanzen" for the whole garden: the union of every bed's
@@ -21,7 +22,7 @@ export function useSowingAgenda() {
       name: gardens.length > 1 ? `${g.name} · ${b.name}` : b.name,
       environmentType: b.environmentType ?? "outdoor_bed",
       frostProtectionWeeks: getFrostProtectionWeeks(b),
-      freeCells: b.width * b.height - new Set(b.paths ?? []).size - b.cells.length,
+      freeCells: b.width * b.height - new Set(b.paths ?? []).size - occupiedCellCount(b),
       plantIds: [...new Set(b.cells.map((c) => c.plantId))],
     }))),
     [gardens],

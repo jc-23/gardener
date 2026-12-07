@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { addYears, differenceInCalendarDays, endOfYear, startOfYear } from "date-fns";
+import { plantCount } from "@/lib/blocks";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft, Check, TriangleAlert, Ruler, CalendarClock, Scale, Sun, LayoutGrid, Package, Apple, Pencil, Network, Leaf, Plus,
@@ -267,13 +268,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
     const rows: Array<{ key: string; gardenName: string; bedName: string; env: EnvironmentType; count: number; conflicts: string[] }> = [];
     const badSet = new Set(bad);
     for (const g of gardens) for (const b of g.beds) {
-      const count = b.cells.filter((c) => c.plantId === plant.id).length;
+      const count = b.cells.filter((c) => c.plantId === plant.id).reduce((n, c) => n + plantCount(c, plant, b, gridCellSizeCm), 0);
       // Unfavourable neighbours in the same bed: the same rule as the companion page.
       const conflicts = [...new Set(b.cells.map((c) => c.plantId).filter((id) => badSet.has(id)))];
       if (count > 0) rows.push({ key: b.id, gardenName: g.name, bedName: b.name, env: b.environmentType ?? "outdoor_bed", count, conflicts });
     }
     return rows;
-  }, [gardens, plant.id, bad]);
+  }, [gardens, plant, bad, gridCellSizeCm]);
 
   const harvestStats = useMemo(() => {
     const own = harvests.filter((h) => h.plantId === plant.id);

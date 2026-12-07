@@ -1,6 +1,11 @@
 import type { StateCreator } from "zustand";
 import type { Garden, Bed, CellPlanting } from "@/types/garden";
+import type { Plant } from "@/types/plant";
 import { moveRefusal, type CellPos } from "@/lib/moveCell";
+import {
+  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, newPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  type PlantingKind, type Rect,
+} from "@/lib/blocks";
 
 export interface GardenSlice {
   gardens: Garden[];
@@ -10,19 +15,59 @@ export interface GardenSlice {
   setActiveGarden: (id: string | null) => void;
   addBed: (gardenId: string, bed: Omit<Bed, "id" | "cells">) => void;
   updateBed: (gardenId: string, bedId: string, updates: Partial<Bed>) => void;
+  /** Replaces a bed wholesale (same id), unlike updateBed which merges. For exact undo. */
+  replaceBed: (gardenId: string, bed: Bed) => void;
   deleteBed: (gardenId: string, bedId: string) => void;
   setCell: (gardenId: string, bedId: string, cell: CellPlanting) => void;
   updateCell: (gardenId: string, bedId: string, cellX: number, cellY: number, updates: Partial<CellPlanting>) => void;
   removeCell: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
   /** Moves a planting within its bed to a free cell, keeping all fields. Returns false (and changes nothing) when refused. */
-  moveCell: (gardenId: string, bedId: string, from: CellPos, to: CellPos) => boolean;
+  moveCell: (gardenId: string, bedId: string, from: CellPos, to: CellPos, plant?: Plant) => boolean;
   togglePath: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
+  /** Free beds: places a single plant or row; `cell.cellX/cellY` is the tapped cell. False, no change, if it does not fit. */
+  placeBlock: (gardenId: string, bedId: string, cell: CellPlanting, plant: Plant) => boolean;
+  /** Free beds, rows only: new ends along the row (the width across must stay). False, no change, if it does not fit or is below the minimum. */
+  resizeBlock: (gardenId: string, bedId: string, at: CellPos, rect: Rect, plant: Plant) => boolean;
+  /** Free beds: turns the planting at `at` by 90 degrees. False, no change, if it does not fit. */
+  rotateBlock: (gardenId: string, bedId: string, at: CellPos, plant: Plant) => boolean;
+  /** Free beds: switches the planting at `at` between single and row. False, no change, if it does not fit. */
+  setBlockKind: (gardenId: string, bedId: string, at: CellPos, kind: PlantingKind, plant: Plant) => boolean;
+  /** Free beds: applies spacing-relevant updates (also a plant change; `plant` = the new plant) and refits the rect where it fits. */
+  updateBlockSpacing: (gardenId: string, bedId: string, at: CellPos, updates: Partial<CellPlanting>, plant: Plant) => void;
+  /** Free beds: sets or clears path cells in a rect; never paths over blocks. */
+  setPathRect: (gardenId: string, bedId: string, rect: Rect, on: boolean) => void;
+  /** Free beds: resizes the bed, clipping blocks. `before` is the old bed for undo via restoreBed. Null for a missing or grid bed. */
+  resizeFreeBed: (
+    gardenId: string,
+    bedId: string,
+    width: number,
+    height: number,
+    plantMap: Map<string, Plant>,
+  ) => { clipped: number; removed: CellPlanting[]; before: Bed } | null;
   duplicateGarden: (gardenId: string) => string;
   duplicateBed: (gardenId: string, bedId: string) => void;
   /** Undo for deleteBed: puts the bed (same id) back at its old position. */
   restoreBed: (gardenId: string, bed: Bed, index: number) => void;
   /** Undo for deleteGarden: puts the garden (same id) back and selects it. */
   restoreGarden: (garden: Garden, index: number) => void;
+}
+
+const findBed = (gardens: Garden[], gardenId: string, bedId: string) =>
+  gardens.find((g) => g.id === gardenId)?.beds.find((b) => b.id === bedId);
+
+function updateBedOf(
+  set: (fn: (state: GardenSlice) => Partial<GardenSlice>) => void,
+  gardenId: string,
+  bedId: string,
+  fn: (bed: Bed) => Bed,
+) {
+  set((state) => ({
+    gardens: state.gardens.map((g) =>
+      g.id === gardenId
+        ? { ...g, beds: g.beds.map((b) => (b.id === bedId ? fn(b) : b)), updatedAt: new Date().toISOString() }
+        : g,
+    ),
+  }));
 }
 
 let nextId = Date.now();
@@ -60,6 +105,8 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
           : g
       ),
     })),
+
+  replaceBed: (gardenId, bed) => updateBedOf(set, gardenId, bed.id, () => bed),
 
   updateBed: (gardenId, bedId, updates) =>
     set((state) => ({
@@ -136,9 +183,9 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     })),
 
-  moveCell: (gardenId, bedId, from, to) => {
+  moveCell: (gardenId, bedId, from, to, plant) => {
     const bed = get().gardens.find((g) => g.id === gardenId)?.beds.find((b) => b.id === bedId);
-    if (!bed || moveRefusal(bed, from, to)) return false;
+    if (!bed || moveRefusal(bed, from, to, plant)) return false;
     set((state) => ({
       gardens: state.gardens.map((g) =>
         g.id === gardenId
@@ -155,6 +202,83 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     }));
     return true;
+  },
+
+  placeBlock: (gardenId, bedId, cell, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    if (!bed || !isFreeBed(bed)) return false;
+    const block = newPlanting(bed, { x: cell.cellX, y: cell.cellY }, cell, plant);
+    if (!block) return false;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: [...b.cells, block] }));
+    return true;
+  },
+
+  resizeBlock: (gardenId, bedId, at, rect, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    if (!bed || !block || !isFreeBed(bed) || kindOf(block) !== "row") return false;
+    const own = rectOf(block);
+    const length = (block.rowDir ?? "length") === "length";
+    // Only the ends along the row may move.
+    if (length ? rect.x !== own.x || rect.w !== own.w : rect.y !== own.y || rect.h !== own.h) return false;
+    const got = clampRowResize(bed, block, rect, plant);
+    if (got.x !== rect.x || got.y !== rect.y || got.w !== rect.w || got.h !== rect.h) return false;
+    const next: CellPlanting = { ...block, cellX: rect.x, cellY: rect.y, spanX: rect.w, spanY: rect.h };
+    if (!fitsPlanting(bed, next, plant, block)) return false;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));
+    return true;
+  },
+
+  rotateBlock: (gardenId, bedId, at, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    if (!bed || !block || !isFreeBed(bed)) return false;
+    const next = rotatePlanting(bed, block, plant);
+    if (!next) return false;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));
+    return true;
+  },
+
+  setBlockKind: (gardenId, bedId, at, kind, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    if (!bed || !block || !isFreeBed(bed)) return false;
+    const next = switchKind(bed, block, plant, kind);
+    if (!next) return false;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));
+    return true;
+  },
+
+  updateBlockSpacing: (gardenId, bedId, at, updates, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    if (!bed || !block || !isFreeBed(bed)) return;
+    const next = refitSpacing(bed, block, updates, plant);
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));
+  },
+
+  setPathRect: (gardenId, bedId, rect, on) =>
+    updateBedOf(set, gardenId, bedId, (b) => {
+      if (!isFreeBed(b)) return b;
+      const paths = new Set(b.paths ?? []);
+      for (let y = Math.max(0, rect.y); y < Math.min(b.height, rect.y + rect.h); y++) {
+        for (let x = Math.max(0, rect.x); x < Math.min(b.width, rect.x + rect.w); x++) {
+          if (on) {
+            if (!plantingAt(b, x, y)) paths.add(`${x}-${y}`);
+          } else {
+            paths.delete(`${x}-${y}`);
+          }
+        }
+      }
+      return { ...b, paths: Array.from(paths) };
+    }),
+
+  resizeFreeBed: (gardenId, bedId, width, height, plantMap) => {
+    const before = findBed(get().gardens, gardenId, bedId);
+    if (!before || !isFreeBed(before)) return null;
+    const { bed, clipped, removed } = clipBed(before, width, height, plantMap);
+    updateBedOf(set, gardenId, bedId, () => bed);
+    return { clipped, removed, before };
   },
 
   togglePath: (gardenId, bedId, cellX, cellY) =>

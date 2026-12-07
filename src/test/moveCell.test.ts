@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
-import { moveDropOutcome, moveRefusal } from "@/lib/moveCell";
+import { blockDropTarget, moveDropOutcome, moveRefusal } from "@/lib/moveCell";
 import type { Bed, Garden } from "@/types/garden";
 
 const tomato = { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", plantedDate: "2026-05-01", notes: "3 Pflanzen" };
@@ -94,5 +94,38 @@ describe("moveCell", () => {
     expect(store.getState().moveCell("g1", "nope", { x: 0, y: 0 }, { x: 3, y: 2 })).toBe(false);
     expect(store.getState().moveCell("nope", "b1", { x: 0, y: 0 }, { x: 3, y: 2 })).toBe(false);
     expect(store.getState().gardens).toBe(before);
+  });
+});
+
+describe("blockDropTarget", () => {
+  // A block at (2, 3), drawn with 20 px cells from (100, 200) on screen.
+  const block = { x: 2, y: 3 };
+  const at = { left: 100, top: 200 };
+
+  it("moves the top-left by the drop cell minus the grab offset", () => {
+    // Grabbed in its cell (1, 2), dropped 3 cells right and 1 up.
+    expect(blockDropTarget(block, at, 20, { x: 125, y: 245 }, { x: 60, y: -20 })).toEqual({ x: 5, y: 2 });
+  });
+
+  it("snaps to the cell under the pointer, not to the travelled distance", () => {
+    // Grabbed near the right edge of cell 0 (x 119): 2 px further is already cell 1.
+    expect(blockDropTarget(block, at, 20, { x: 119, y: 205 }, { x: 2, y: 0 })).toEqual({ x: 3, y: 3 });
+    // Grabbed at the left edge (x 100): 19 px is still the same cell.
+    expect(blockDropTarget(block, at, 20, { x: 100, y: 205 }, { x: 19, y: 0 })).toEqual({ x: 2, y: 3 });
+    expect(blockDropTarget(block, at, 20, { x: 100, y: 205 }, { x: -1, y: -6 })).toEqual({ x: 1, y: 2 });
+  });
+});
+
+describe("moveDropOutcome for spanned blocks", () => {
+  const free: Bed = {
+    id: "f", name: "F", x: 0, y: 0, width: 12, height: 10, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed",
+    cells: [{ cellX: 0, cellY: 0, plantId: "onion", spanX: 3, spanY: 3 }], paths: ["5-1"],
+  };
+  it("a target over a path or over the bed edge does not fit (its own hint)", () => {
+    expect(moveDropOutcome(free, { x: 0, y: 0 }, { x: 4, y: 0 })).toBe("noFit");
+    expect(moveDropOutcome(free, { x: 0, y: 0 }, { x: 13, y: 0 })).toBe("noFit");
+  });
+  it("a 1 × 1 grid planting outside the bed still just cancels", () => {
+    expect(moveDropOutcome(bed, { x: 0, y: 0 }, { x: 4, y: 0 })).toBe("cancel");
   });
 });
