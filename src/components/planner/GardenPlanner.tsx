@@ -406,36 +406,6 @@ export function GardenPlanner() {
     revealGrid();
   }, [inspectKey, revealGrid, setPlacingPlant, setPathMode, setFeedback, setMovingKey, setSheetOpen]);
 
-  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
-  // M starts (or ends) moving the selected planting.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        if (placingPlant) setPlacingPlant(null);
-        else if (movingKey) setMovingKey(null);
-        else if (pathMode) setPathMode(false);
-        else if (inspectKey) setInspectKey(null);
-      }
-      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
-        if (movingKey) {
-          e.preventDefault();
-          setMovingKey(null);
-        } else if (inspectKey && !placingPlant && !pathMode && openBed?.cells.some((c) => `${c.cellX}-${c.cellY}` === inspectKey)) {
-          e.preventDefault();
-          startMove();
-        }
-      }
-      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
-        e.preventDefault();
-        undo();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, inspectKey, openBed, startMove, undo]);
-
   // --- DnD ---------------------------------------------------------------
   // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
   const handleDragStart = (event: DragStartEvent) => {
@@ -541,7 +511,9 @@ export function GardenPlanner() {
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [] });
     setInspectKey(null);
-    toast(t("planner.bedCleared"), "success", { action: { label: t("common.undo"), onClick: () => updateBed(gid, bed.id, { cells: before }) } });
+    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    pushUndo({ label: "clear", undo: revert });
+    toast(t("planner.bedCleared"), "success", { action: { label: t("common.undo"), onClick: revert } });
   };
 
   const handleRemoveCell = useCallback((cell: CellPlanting) => {
@@ -551,10 +523,49 @@ export function GardenPlanner() {
     removeCell(gid, bedId, cell.cellX, cell.cellY);
     setInspectKey(null);
     setMovingKey(null);
+    const revert = () => useStore.getState().setCell(gid, bedId, cell);
+    pushUndo({ label: "remove", undo: revert });
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
-      action: { label: t("common.undo"), onClick: () => useStore.getState().setCell(gid, bedId, cell) },
+      action: { label: t("common.undo"), onClick: revert },
     });
-  }, [activeGardenId, openBed, removeCell, toast, t, getPlantName, setInspectKey, setMovingKey]);
+  }, [activeGardenId, openBed, removeCell, pushUndo, toast, t, getPlantName, setInspectKey, setMovingKey]);
+
+  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
+  // M starts (or ends) moving the selected planting, Delete/Backspace removes it.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (placingPlant) setPlacingPlant(null);
+        else if (movingKey) setMovingKey(null);
+        else if (pathMode) setPathMode(false);
+        else if (inspectKey) setInspectKey(null);
+      }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
+        if (movingKey) {
+          e.preventDefault();
+          setMovingKey(null);
+        } else if (inspectKey && !placingPlant && !pathMode && openBed?.cells.some((c) => `${c.cellX}-${c.cellY}` === inspectKey)) {
+          e.preventDefault();
+          startMove();
+        }
+      }
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "Delete" || e.key === "Backspace") && !document.querySelector("dialog[open]")) {
+        const selected = inspectKey && !placingPlant && !pathMode ? openBed?.cells.find((c) => `${c.cellX}-${c.cellY}` === inspectKey) : undefined;
+        if (selected) {
+          e.preventDefault();
+          handleRemoveCell(selected);
+        }
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [placingPlant, movingKey, pathMode, inspectKey, openBed, startMove, undo, handleRemoveCell]);
 
   const handleAutoFill = (strategy: PlantingStrategy, direction: PlantingDirection) => {
     const bed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -566,8 +577,10 @@ export function GardenPlanner() {
       .filter((c) => !taken.has(`${c.cellX}-${c.cellY}`));
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [...bed.cells, ...cells] });
+    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    pushUndo({ label: "autoFill", undo: revert });
     toast(t("planner.autoFillDone", { count: cells.length }), "success", {
-      action: { label: t("common.undo"), onClick: () => updateBed(gid, bed.id, { cells: before }) },
+      action: { label: t("common.undo"), onClick: revert },
     });
   };
 

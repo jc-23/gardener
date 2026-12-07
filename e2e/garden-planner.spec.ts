@@ -151,6 +151,36 @@ test("planner: drag a planting to a free cell, click still selects, Esc cancels"
   await expect(page.getByText(/Moving Basil/)).toHaveCount(0);
 });
 
+test("planner: Delete removes the selected planting, Ctrl+Z brings it back", async ({ page }) => {
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  await page.getByRole("button", { name: /Add bed/i }).first().click();
+  await page.getByRole("dialog").locator("input").first().fill("Delete Bed");
+  await page.getByRole("dialog").getByRole("button", { name: /^Save$/i }).click();
+  await expect(page.getByRole("heading", { name: "Delete Bed" })).toBeVisible();
+
+  const palette = page.locator("aside");
+  await palette.getByPlaceholder("Search plants…").fill("basil");
+  await palette.getByRole("button", { name: /Basil/ }).first().click();
+  const cell = (x: number, y: number) => page.locator(`[data-bed-grid] [data-x="${x}"][data-y="${y}"]`);
+  await cell(0, 0).click();
+  await cell(1, 0).click();
+  await page.getByRole("button", { name: /^Done$/ }).click();
+
+  await cell(0, 0).click();
+  await expect(page.getByRole("region", { name: /Planting: Basil/ })).toBeVisible();
+  await page.keyboard.press("Delete");
+  await expect(cell(0, 0)).not.toHaveAttribute("data-planted", "true");
+  await expect(cell(1, 0)).toHaveAttribute("data-planted", "true");
+
+  await page.keyboard.press("Control+z");
+  await expect(cell(0, 0)).toHaveAttribute("data-planted", "true");
+
+  // Backspace works the same (Mac keyboards have no Delete key).
+  await cell(1, 0).click();
+  await page.keyboard.press("Backspace");
+  await expect(cell(1, 0)).not.toHaveAttribute("data-planted", "true");
+});
+
 test("can navigate to plant database and search", async ({ page }) => {
   await page.getByRole("link", { name: /^Plants$/ }).first().click();
 
