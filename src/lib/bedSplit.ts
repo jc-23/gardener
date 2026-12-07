@@ -41,3 +41,8 @@ export function useBedSplit(): [number | null, (pct: number | null) => void] {
   }, []);
   return [share, set];
 }
+
+/** Bed and figures stand side by side from a 42rem card (`@2xl`): same test as the container query. */
+export function splitIsWide(widthPx: number, rootFontPx: number): boolean {
+  return widthPx >= 42 * rootFontPx;
+}

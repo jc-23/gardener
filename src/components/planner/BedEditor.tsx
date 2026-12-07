@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed } from "@/types/garden";
@@ -22,7 +22,7 @@ import { BedCropList } from "./BedCropList";
 import { GuildPicker } from "./GuildPicker";
 import { usePointerFine } from "./usePointerFine";
 import { BedSplitHandle } from "./BedSplitHandle";
-import { BED_SPLIT_MIN, clampBedSplit, useBedSplit } from "@/lib/bedSplit";
+import { BED_SPLIT_MIN, clampBedSplit, splitIsWide, useBedSplit } from "@/lib/bedSplit";
 
 const SM_QUERY = "(min-width: 640px)";
 const subscribeSm = (cb: () => void) => {
@@ -107,24 +107,34 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const sideBySide = bed.height > bed.width;
   // Divider between bed and figures (long beds on a card from @2xl = 42rem): the share
   // is stored per browser; without one the bed column is the height-bound width (≤ 60 %).
-  const [share, setShare] = useBedSplit();
+  const [stored, setShare] = useBedSplit();
+  // While dragging the divider shows its share live; it is stored when the drag ends.
+  const [splitPreview, setSplitPreview] = useState<number | null>(null);
+  const share = splitPreview ?? stored;
   const splitRef = useRef<HTMLDivElement>(null);
   const [splitPx, setSplitPx] = useState(0);
-  useEffect(() => {
+  const [splitWide, setSplitWide] = useState(false);
+  // Layout effect: measured before the first paint, so a stored share does not jump.
+  useLayoutEffect(() => {
     const el = splitRef.current;
     if (!el || !sideBySide) return;
-    const measure = () => setSplitPx(el.clientWidth);
+    const measure = () => {
+      const width = el.getBoundingClientRect().width;
+      setSplitPx(width);
+      setSplitWide(splitIsWide(width, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
+    };
     measure();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [sideBySide]);
-  const splitActive = sideBySide && splitPx >= 672;
+  const splitActive = sideBySide && splitWide;
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
   const free = isFreeBed(bed);
   const bedColPx = heightBoundBedWidth(bed.width, bed.height, free) + 32;
   const splitMax = clampBedSplit(100, splitPx);
-  const splitValue = share !== null ? clampBedSplit(share, splitPx) : splitPx > 0 ? clampBedSplit(Math.min(60, (bedColPx / splitPx) * 100), splitPx) : 60;
+  const splitShare = share !== null ? clampBedSplit(share, splitPx) : null;
+  const splitValue = splitShare ?? (splitPx > 0 ? clampBedSplit(Math.min(60, (bedColPx / splitPx) * 100), splitPx) : 60);
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
@@ -257,14 +267,15 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
       {/* Tall beds on a wide card: grid left, figures right, instead of a narrow grid above empty space. */}
       <div className="@container">
-      {/* The grid column is as wide as the height-bound grid (+ its padding), so the side pane gets the rest instead of empty space around the bed. */}
+      {/* Default: the grid column is as wide as the height-bound grid (+ its padding), so the side pane gets the rest
+          instead of empty space around the bed. With a share from the divider the bed column takes that share. */}
       <div
         ref={splitRef}
         className={!sideBySide ? undefined : share !== null
           // The figures keep 16rem even when the window shrinks after a wide split.
           ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-share),calc(100%-16rem)))_minmax(16rem,1fr)] @2xl:items-start"
           : "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start"}
-        style={sideBySide ? ({ "--bed-col": `${bedColPx}px`, "--bed-share": `${share ?? 0}%` } as CSSProperties) : undefined}
+        style={sideBySide ? ({ "--bed-col": `${bedColPx}px`, "--bed-share": `${splitShare ?? 0}%` } as CSSProperties) : undefined}
       >
       <div className="px-3 py-4 sm:px-4">
         <EditableBedGrid
@@ -366,8 +377,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           value={splitValue}
           min={BED_SPLIT_MIN}
           max={splitMax}
-          onChange={(pct) => setShare(clampBedSplit(pct, splitPx))}
-          onReset={() => setShare(null)}
+          onChange={(pct) => { setSplitPreview(null); setShare(clampBedSplit(pct, splitPx)); }}
+          onPreview={(pct) => setSplitPreview(clampBedSplit(pct, splitPx))}
+          onReset={() => { setSplitPreview(null); setShare(null); }}
           containerRef={splitRef}
         />
       )}

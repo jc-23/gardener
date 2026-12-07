@@ -426,6 +426,41 @@ test.describe("free bed on a full HD screen", () => {
     await expect.poll(async () => Math.abs((await cellWidth()) - w0)).toBeLessThanOrEqual(1);
   });
 
+  test("after the widest split a smaller window still leaves the figures 16rem", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    const divider = page.getByRole("separator", { name: "Breite des Beets" });
+    await divider.focus();
+    await page.keyboard.press("End");
+    await page.setViewportSize({ width: 1500, height: 1080 });
+    await expect(divider).toBeVisible();
+    await expect.poll(async () => (await divider.locator("..").boundingBox())!.width).toBeGreaterThanOrEqual(255);
+  });
+
+  test("a stored share below 20 % is clamped in the layout too", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    await page.evaluate(() => localStorage.setItem("gardener-bed-split", "5"));
+    await page.reload();
+    const divider = page.getByRole("separator", { name: "Breite des Beets" });
+    await expect(divider).toHaveAttribute("aria-valuenow", "20");
+    // 5 % would leave 12 px cells; 20 % of the card gives about 17 px.
+    await expect.poll(async () => (await cell(page, 0, 0).boundingBox())!.width).toBeGreaterThanOrEqual(15);
+  });
+
+  test("on a narrow window a stored share changes nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 1080 });
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    const width = async () => (await cell(page, 0, 0).boundingBox())!.width;
+    const plain = await width();
+    await page.evaluate(() => localStorage.setItem("gardener-bed-split", "80"));
+    await page.reload();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+    await expect(page.getByRole("separator", { name: "Breite des Beets" })).toBeHidden();
+    await expect.poll(width).toBe(plain);
+  });
+
   test("a bed wider than long has no divider", async ({ page }) => {
     await seed(page);
     await createBed(page, "4", "1");

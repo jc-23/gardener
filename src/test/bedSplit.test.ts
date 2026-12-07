@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { BED_SPLIT_KEY, clampBedSplit, readBedSplit, writeBedSplit } from "@/lib/bedSplit";
+import { BED_SPLIT_KEY, clampBedSplit, readBedSplit, splitIsWide, writeBedSplit } from "@/lib/bedSplit";
 import { fillCellSize } from "@/components/planner/BedGrid";
 
 beforeEach(() => localStorage.removeItem(BED_SPLIT_KEY));
@@ -34,5 +34,13 @@ describe("cell size when the bed fills its column", () => {
     expect(fillCellSize(612, 4, false)).toBe(144);
     expect(fillCellSize(400, 4, false)).toBe(94); // (400-12-12)/4
     expect(fillCellSize(100, 4, false)).toBe(32);
+  });
+});
+
+describe("side by side from 42rem, like the container query", () => {
+  it("compares the exact width with 42 × the root font size", () => {
+    expect(splitIsWide(671.5, 16)).toBe(false);
+    expect(splitIsWide(672, 16)).toBe(true);
+    expect(splitIsWide(700, 18)).toBe(false); // 42rem = 756 px
   });
 });
