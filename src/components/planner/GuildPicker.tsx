@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
+import { gridStation } from "@/lib/multisow";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { GUILDS, type PlantGuild } from "@/data/guilds";
@@ -27,7 +28,7 @@ export const GuildPicker = memo(function GuildPicker({ gardenId, bedId, bedWidth
     let placed = 0;
     for (const p of guild.plants) {
       if (p.offsetX < bedWidth && p.offsetY < bedHeight) {
-        setCell(gardenId, bedId, { cellX: p.offsetX, cellY: p.offsetY, plantId: p.plantId });
+        setCell(gardenId, bedId, { cellX: p.offsetX, cellY: p.offsetY, plantId: p.plantId, ...gridStation(plantMap.get(p.plantId)) });
         placed++;
       }
     }

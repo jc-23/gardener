@@ -39,6 +39,17 @@ export interface CellPlanting {
   variety?: string;
   plantedDate?: string;
   notes?: string;
+  /** Free beds only: block extent in cells (default 1). */
+  spanX?: number;
+  spanY?: number;
+  /** Free beds only; missing = row. */
+  kind?: "single" | "row";
+  /** Free beds only: a row runs along the length (N-S) or the width (E-W); a single's orientation. */
+  rowDir?: "length" | "width";
+  /** Plants per station (Multisaat), default 1. */
+  perStation?: number;
+  stationSpacingCm?: number;
+  stationRowSpacingCm?: number;
 }
 
 export interface Bed {
@@ -49,6 +60,10 @@ export interface Bed {
   width: number;
   height: number;
   cells: CellPlanting[];
+  /** "grid" (default) or "free" (blocks on a fine grid). */
+  layout?: "grid" | "free";
+  /** Free beds only: cell edge in cm. */
+  cellSizeCm?: number;
   paths?: string[]; // "x-y" keys for path cells
   environmentType: EnvironmentType;
   greenhouseConfig?: GreenhouseConfig;

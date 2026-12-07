@@ -1,4 +1,17 @@
-import type { Garden } from "@/types/garden";
+import type { Bed, CellPlanting, Garden } from "@/types/garden";
+import { MAX_PER_STATION } from "@/lib/multisow";
+
+/** Block fields of a free bed's cell; only the keys that are set are written. */
+export interface SharedCellExtra {
+  k?: "single" | "row";
+  sx?: number;
+  sy?: number;
+  rd?: "length" | "width";
+  ps?: number;
+  ss?: number;
+  sr?: number;
+}
+export type SharedCell = [number, number, string] | [number, number, string, SharedCellExtra];
 
 interface SharedGardenTemplate {
   v: 1;
@@ -8,8 +21,61 @@ interface SharedGardenTemplate {
     w: number;
     h: number;
     env: string;
-    cells: Array<[number, number, string]>; // [x, y, plantId]
+    cells: SharedCell[]; // [x, y, plantId] or [x, y, plantId, extra]
+    layout?: "free";
+    cellSizeCm?: number;
   }>;
+}
+
+const EXTRA_KEYS = [
+  ["k", "kind"], ["sx", "spanX"], ["sy", "spanY"], ["rd", "rowDir"], ["ps", "perStation"], ["ss", "stationSpacingCm"], ["sr", "stationRowSpacingCm"],
+] as const;
+
+function cellToShared(c: CellPlanting): SharedCell {
+  const extra: Record<string, unknown> = {};
+  for (const [short, long] of EXTRA_KEYS) if (c[long] !== undefined) extra[short] = c[long];
+  return Object.keys(extra).length > 0 ? [c.cellX, c.cellY, c.plantId, extra as SharedCellExtra] : [c.cellX, c.cellY, c.plantId];
+}
+
+/** A whole number in [min, max], or undefined when the value is not a finite number. */
+function clampInt(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+// Links come from outside: block fields are checked, never copied blindly.
+const MAX_CELL_SIZE_CM = 100;
+const MAX_STATION_SPACING_CM = 500;
+
+function sharedToCell([x0, y0, plantId, extra]: SharedCell, bedW: number, bedH: number, free: boolean): CellPlanting {
+  // Free beds: a planting may stick out (top-left up to a bed's size outside, span up to twice the bed); grid beds stay inside.
+  const x = clampInt(x0, free ? -bedW : 0, bedW - 1) ?? 0;
+  const y = clampInt(y0, free ? -bedH : 0, bedH - 1) ?? 0;
+  const cell: CellPlanting = { cellX: x, cellY: y, plantId };
+  if (!extra || typeof extra !== "object") return cell;
+  const spanX = clampInt(extra.sx, 1, free ? 2 * bedW : Math.max(1, bedW - x));
+  const spanY = clampInt(extra.sy, 1, free ? 2 * bedH : Math.max(1, bedH - y));
+  const perStation = clampInt(extra.ps, 1, MAX_PER_STATION);
+  const stationSpacingCm = clampInt(extra.ss, 1, MAX_STATION_SPACING_CM);
+  const stationRowSpacingCm = clampInt(extra.sr, 1, MAX_STATION_SPACING_CM);
+  if (extra.k === "single" || extra.k === "row") cell.kind = extra.k;
+  if (spanX !== undefined) cell.spanX = spanX;
+  if (spanY !== undefined) cell.spanY = spanY;
+  if (extra.rd === "length" || extra.rd === "width") cell.rowDir = extra.rd;
+  if (perStation !== undefined) cell.perStation = perStation;
+  if (stationSpacingCm !== undefined) cell.stationSpacingCm = stationSpacingCm;
+  if (stationRowSpacingCm !== undefined) cell.stationRowSpacingCm = stationRowSpacingCm;
+  return cell;
+}
+
+/** Bed fields beyond the basics that a JSON import has to keep (none for grid beds); unknown or broken values are dropped. */
+export function importedBedFields(bed: Pick<Bed, "layout" | "cellSizeCm">): Pick<Bed, "layout" | "cellSizeCm"> {
+  const raw: unknown = bed.cellSizeCm;
+  const cellSizeCm = typeof raw === "number" && raw > 0 ? clampInt(raw, 1, MAX_CELL_SIZE_CM) : undefined;
+  return {
+    ...(bed.layout === "free" || bed.layout === "grid" ? { layout: bed.layout } : {}),
+    ...(cellSizeCm !== undefined ? { cellSizeCm } : {}),
+  };
 }
 
 function gardenToTemplate(garden: Garden): SharedGardenTemplate {
@@ -21,7 +87,9 @@ function gardenToTemplate(garden: Garden): SharedGardenTemplate {
       w: b.width,
       h: b.height,
       env: b.environmentType ?? "outdoor_bed",
-      cells: b.cells.map((c) => [c.cellX, c.cellY, c.plantId]),
+      cells: b.cells.map(cellToShared),
+      ...(b.layout === "free" ? { layout: "free" as const } : {}),
+      ...(b.cellSizeCm !== undefined ? { cellSizeCm: b.cellSizeCm } : {}),
     })),
   };
 }
@@ -55,8 +123,8 @@ export function generateShareUrl(garden: Garden): string {
 export function importTemplateToStore(
   template: SharedGardenTemplate,
   addGarden: (name: string) => string,
-  addBed: (gardenId: string, bed: { name: string; x: number; y: number; width: number; height: number; environmentType: string }) => void,
-  setCell: (gardenId: string, bedId: string, cell: { cellX: number; cellY: number; plantId: string }) => void,
+  addBed: (gardenId: string, bed: { name: string; x: number; y: number; width: number; height: number; environmentType: string; layout?: "grid" | "free"; cellSizeCm?: number }) => void,
+  setCell: (gardenId: string, bedId: string, cell: CellPlanting) => void,
   getState: () => { gardens: Garden[] },
 ) {
   const gardenId = addGarden(`${template.name} (imported)`);
@@ -69,13 +137,12 @@ export function importTemplateToStore(
       width: bed.w,
       height: bed.h,
       environmentType: bed.env as Garden["beds"][0]["environmentType"],
+      ...importedBedFields(bed),
     });
     const currentGarden = getState().gardens.find((g) => g.id === gardenId);
     const newBed = currentGarden?.beds[currentGarden.beds.length - 1];
     if (newBed) {
-      for (const [x, y, plantId] of bed.cells) {
-        setCell(gardenId, newBed.id, { cellX: x, cellY: y, plantId });
-      }
+      for (const shared of bed.cells) setCell(gardenId, newBed.id, sharedToCell(shared, bed.w, bed.h, bed.layout === "free"));
     }
   }
   return gardenId;

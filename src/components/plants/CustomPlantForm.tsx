@@ -16,6 +16,8 @@ import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, type PlantFamily } from "@/data/plantFamilies";
+import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
+import { Checkbox } from "@/components/ui/Checkbox";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -55,11 +57,17 @@ interface Draft {
   rowSpacingCustom: boolean;
   harvestMin: number;
   harvestMax: number;
+  /** Master data "sown in stations" and its preset (shown while on, kept while off). */
+  multisow: boolean;
+  multisowPerStation: number;
+  multisowInRowCm: number;
+  multisowBetweenRowsCm: number;
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0,
+  multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
 };
 
 const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
@@ -74,6 +82,28 @@ function toDraft(p?: Plant): Draft {
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
     harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
+    ...multisowDraft(p),
+  };
+}
+
+/** The switch and the preset as the form shows them (missing values: the fallback). */
+function multisowDraft(p: Plant): Pick<Draft, "multisow" | "multisowPerStation" | "multisowInRowCm" | "multisowBetweenRowsCm"> {
+  const preset = multisowPreset(p);
+  return { multisow: sowsInStations(p), multisowPerStation: preset.perStation, multisowInRowCm: preset.inRowCm, multisowBetweenRowsCm: preset.betweenRowsCm };
+}
+
+/** Plants per station as stored: 2 to 20 (1 would be a single plant). */
+const clampPerStation = (n: number) => Math.min(MAX_PER_STATION, Math.max(2, Math.round(n) || 2));
+/** A station spacing as stored: 1 to 500 cm, empty falls back. */
+const clampStationCm = (n: number, fallback: number) => (n > 0 ? Math.min(500, Math.round(n)) : fallback);
+
+/** The multisow fields as stored. */
+function multisowFields(d: Draft): Pick<Plant, "multisow" | "multisowPerStation" | "multisowInRowCm" | "multisowBetweenRowsCm"> {
+  return {
+    multisow: d.multisow,
+    multisowPerStation: clampPerStation(d.multisowPerStation),
+    multisowInRowCm: clampStationCm(d.multisowInRowCm, MULTISOW_FALLBACK.inRowCm),
+    multisowBetweenRowsCm: clampStationCm(d.multisowBetweenRowsCm, MULTISOW_FALLBACK.betweenRowsCm),
   };
 }
 
@@ -83,7 +113,7 @@ function valuesOf(d: Draft): PlantFormValues {
     name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
     spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
-    family: d.family || undefined, ...sowingFields(d.sowing),
+    family: d.family || undefined, ...sowingFields(d.sowing), ...multisowFields(d),
   };
 }
 
@@ -149,6 +179,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       harvestDaysMax: draft.harvestMax,
       family: draft.family || undefined,
       ...sowingFields(draft.sowing),
+      ...multisowFields(draft),
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
@@ -380,6 +411,41 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             </div>
           </div>
         </div>
+        {/* Multisowing (master data): off by default; on, the plant is placed as a station with this preset. */}
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.form.multisow")}</legend>
+          <Checkbox
+            label={t("plants.form.multisowOn")}
+            checked={draft.multisow}
+            onChange={(e) => patch({ multisow: e.target.checked })}
+          />
+          {draft.multisow && (
+            <div className="mt-2 grid grid-cols-3 items-end gap-3">
+              <Input
+                label={t("plants.form.multisowPerStation")}
+                inputMode="numeric"
+                value={String(draft.multisowPerStation || "")}
+                onChange={(e) => patch({ multisowPerStation: Number(e.target.value.replace(/\D/g, "")) })}
+                onBlur={() => patch({ multisowPerStation: clampPerStation(draft.multisowPerStation) })}
+              />
+              <Input
+                label={t("plants.form.multisowInRowCm")}
+                inputMode="numeric"
+                value={String(draft.multisowInRowCm || "")}
+                onChange={(e) => patch({ multisowInRowCm: Number(e.target.value.replace(/\D/g, "")) })}
+                onBlur={() => patch({ multisowInRowCm: clampStationCm(draft.multisowInRowCm, initial.multisowInRowCm) })}
+              />
+              <Input
+                label={t("plants.form.multisowBetweenRowsCm")}
+                inputMode="numeric"
+                value={String(draft.multisowBetweenRowsCm || "")}
+                onChange={(e) => patch({ multisowBetweenRowsCm: Number(e.target.value.replace(/\D/g, "")) })}
+                onBlur={() => patch({ multisowBetweenRowsCm: clampStationCm(draft.multisowBetweenRowsCm, initial.multisowBetweenRowsCm) })}
+              />
+            </div>
+          )}
+        </fieldset>
+
         <div>
           <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.details.sun")}</p>
           <SegmentedControl
