@@ -191,6 +191,8 @@ test.describe("free bed on the desktop", () => {
 
     // Path rectangle across the south end (free ground): drag (0,23) → (11,24) = 12 × 2 path cells.
     await openPathMode(page);
+    // With 24 px cells the south end may reach below the window: bring it into view first.
+    await cell(page, 11, 24).scrollIntoViewIfNeeded();
     const p0 = await centre(cell(page, 0, 23));
     const p1 = await centre(cell(page, 11, 24));
     await page.mouse.move(p0.x, p0.y);
@@ -388,5 +390,98 @@ test.describe("free bed on a phone", () => {
     expect(paths).toContain("11-21");
     // The row is untouched.
     expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 3, cellY: 0, kind: "row", spanY: 10 });
+  });
+});
+
+test.describe("free bed on a full HD screen", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  async function createBed(page: Page, width: string, length: string) {
+    await page.getByRole("button", { name: "Beet hinzufügen" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill(BED);
+    await dialog.getByRole("radio", { name: "Frei", exact: true }).click();
+    await dialog.getByLabel("Breite (m)").fill(width);
+    await dialog.getByLabel("Länge (m)").fill(length);
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+  }
+
+  test("the divider gives the bed more room and keeps it after reload; double-click resets", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    const cellWidth = async () => (await cell(page, 0, 0).boundingBox())!.width;
+    const w0 = await cellWidth();
+    const divider = page.getByRole("separator", { name: "Breite des Beets" });
+    const d = (await divider.boundingBox())!;
+    await mouseDrag(page, { x: d.x + d.width / 2, y: d.y + 200 }, { x: d.x + d.width / 2 + 400, y: d.y + 200 });
+    await expect.poll(cellWidth).toBeGreaterThan(w0 * 1.5);
+    const widened = await cellWidth();
+
+    await page.reload();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+    await expect.poll(cellWidth).toBe(widened);
+
+    await divider.dblclick();
+    await expect.poll(async () => Math.abs((await cellWidth()) - w0)).toBeLessThanOrEqual(1);
+  });
+
+  test("after the widest split a smaller window still leaves the figures 16rem", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    const divider = page.getByRole("separator", { name: "Breite des Beets" });
+    await divider.focus();
+    await page.keyboard.press("End");
+    await page.setViewportSize({ width: 1500, height: 1080 });
+    await expect(divider).toBeVisible();
+    await expect.poll(async () => (await divider.locator("..").boundingBox())!.width).toBeGreaterThanOrEqual(255);
+  });
+
+  test("a stored share below 20 % is clamped in the layout too", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    await page.evaluate(() => localStorage.setItem("gardener-bed-split", "5"));
+    await page.reload();
+    const divider = page.getByRole("separator", { name: "Breite des Beets" });
+    await expect(divider).toHaveAttribute("aria-valuenow", "20");
+    // 5 % would leave 12 px cells; 20 % of the card gives about 17 px.
+    await expect.poll(async () => (await cell(page, 0, 0).boundingBox())!.width).toBeGreaterThanOrEqual(15);
+  });
+
+  test("on a narrow window a stored share changes nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 1080 });
+    await seed(page);
+    await createBed(page, "1,2", "4,8");
+    const width = async () => (await cell(page, 0, 0).boundingBox())!.width;
+    const plain = await width();
+    await page.evaluate(() => localStorage.setItem("gardener-bed-split", "80"));
+    await page.reload();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+    await expect(page.getByRole("separator", { name: "Breite des Beets" })).toBeHidden();
+    await expect.poll(width).toBe(plain);
+  });
+
+  test("a bed wider than long has no divider", async ({ page }) => {
+    await seed(page);
+    await createBed(page, "4", "1");
+    await expect(page.getByRole("separator", { name: "Breite des Beets" })).toHaveCount(0);
+  });
+
+  test("a long free bed shows 24 px cells and the page scrolls instead of shrinking it", async ({ page }) => {
+    await seed(page);
+    await page.getByRole("button", { name: "Beet hinzufügen" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill(BED);
+    await dialog.getByRole("radio", { name: "Frei", exact: true }).click();
+    await dialog.getByLabel("Breite (m)").fill("1,2");
+    await dialog.getByLabel("Länge (m)").fill("4,8");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.locator("[data-bed-grid]")).toBeVisible();
+    await expect.poll(async () => { const b = await storedBed(page); return [b.layout, b.width, b.height]; }).toEqual(["free", 12, 48]);
+
+    const box = (await cell(page, 0, 0).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(24);
+    const grid = (await page.locator("[data-bed-grid] > *").first().boundingBox())!;
+    expect(grid.height).toBeGreaterThan(1080);
   });
 });

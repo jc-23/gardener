@@ -338,6 +338,8 @@
     "print": "Imprimir",
     "printTitle": "Imprimir plan de canteros",
     "legend": "Leyenda",
+    "bedSplit": "Ancho del bancal",
+    "bedSplitHint": "Arrastra para cambiar, doble clic para restablecer",
     "importTemplate": "Importar plantilla de huerto",
     "importNow": "Importar",
     "importError": "Enlace de compartir invalido o expirado.",
