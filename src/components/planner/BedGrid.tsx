@@ -157,6 +157,8 @@ const PlannerCell = memo(function PlannerCell({
 
 interface EditableGridProps {
   bed: Bed;
+  /** The bed fills its column width (divider moved): cell size from the width, the page scrolls. */
+  fillWidth?: boolean;
   plantMap: Map<string, Plant>;
   getPlantName: (id: string) => string;
   mode: GridMode;
@@ -221,6 +223,16 @@ export function freeCellSize(width: number, maxHeight: number, cols: number, row
   return Math.floor(Math.max(FREE_MIN_CELL, Math.min(FREE_MAX_CELL, wanted)));
 }
 
+/** Limits when the bed fills a column the user widened (divider in the bed editor). */
+const FILL_MAX_CELL = { free: 80, grid: 144 } as const;
+
+/** Cell size when the bed fills its column width (the page scrolls): free 12–80 px, grid 32–144 px. */
+export function fillCellSize(width: number, cols: number, free: boolean): number {
+  if (free) return Math.floor(Math.max(FREE_MIN_CELL, Math.min(FILL_MAX_CELL.free, (width - 2 * PAD) / cols)));
+  const byWidth = (width - 2 * PAD - (cols - 1) * GAP) / cols;
+  return Math.floor(Math.max(MIN_CELL, Math.min(FILL_MAX_CELL.grid, byWidth)));
+}
+
 /** Usable bed height in the editor (read once, see EditableBedGrid). */
 function editorMaxHeight(): number {
   return typeof window === "undefined" ? 600 : Math.max(260, window.innerHeight - (window.innerWidth >= 768 ? 300 : 320));
@@ -238,7 +250,7 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, fillWidth = false, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null }: EditableGridProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -256,7 +268,9 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
   }, []);
   const free = isFreeBed(bed);
   const fit = free ? freeCellSize : fitCell;
-  const base = width > 0 ? fit(width, maxHeight, bed.width, bed.height) : free ? 20 : 48;
+  const base = width > 0
+    ? fillWidth ? fillCellSize(width, bed.width, free) : fit(width, maxHeight, bed.width, bed.height)
+    : free ? 20 : 48;
   const cellSize = Math.round(base * zoom);
   const iconSize = Math.round(cellSize / 2);
 

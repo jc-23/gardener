@@ -338,6 +338,8 @@
     "print": "Imprimer",
     "printTitle": "Imprimer le plan",
     "legend": "Légende",
+    "bedSplit": "Largeur de la planche",
+    "bedSplitHint": "Faites glisser pour modifier, double-cliquez pour réinitialiser",
     "importTemplate": "Importer un modèle de jardin",
     "importNow": "Importer",
     "importError": "Lien de partage invalide ou expiré.",

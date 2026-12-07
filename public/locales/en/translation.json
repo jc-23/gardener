@@ -323,6 +323,8 @@
     "print": "Print",
     "printTitle": "Print bed layout",
     "legend": "Legend",
+    "bedSplit": "Bed width",
+    "bedSplitHint": "Drag to change, double-click to reset",
     "importTemplate": "Import garden template",
     "importNow": "Import",
     "importError": "Invalid or expired share link.",
