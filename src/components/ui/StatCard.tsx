@@ -6,7 +6,9 @@ import { TONE_SOFT, TONE_TEXT, type Tone } from "./tone";
 interface StatCardProps {
   label: ReactNode;
   /** Already formatted (use useFormat): "1,9", "473,10 €", "12". */
-  value: ReactNode;
+  value?: ReactNode;
+  /** Instead of a single value: a small breakdown (e.g. a list of labelled values). */
+  children?: ReactNode;
   /** Unit shown smaller after the value: "kg", "l", "Stk." */
   unit?: ReactNode;
   /** Secondary line under the value: "von 25 kg Ziel", "seit letzter Woche". */
@@ -25,7 +27,7 @@ const TREND_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: ArrowRight };
  * One KPI tile. Left-aligned label → value → hint, value in 24 px semibold
  * tabular figures. Use in a grid: `grid grid-cols-2 gap-3 lg:grid-cols-4`.
  */
-export const StatCard = memo(function StatCard({ label, value, unit, hint, trend, icon: Icon, tone = "brand", className = "" }: StatCardProps) {
+export const StatCard = memo(function StatCard({ label, value, unit, hint, trend, icon: Icon, tone = "brand", className = "", children }: StatCardProps) {
   const TrendIcon = trend ? TREND_ICON[trend.direction ?? "flat"] : null;
   return (
     <div className={`rounded-xl border border-gray-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-gray-900 ${className}`}>
@@ -37,10 +39,14 @@ export const StatCard = memo(function StatCard({ label, value, unit, hint, trend
           </span>
         )}
       </div>
-      <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums dark:text-gray-50">
-        {value}
-        {unit && <span className="ml-1 text-sm font-medium text-gray-500 dark:text-gray-400">{unit}</span>}
-      </p>
+      {children ? (
+        <div className="mt-2">{children}</div>
+      ) : (
+        <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums dark:text-gray-50">
+          {value}
+          {unit && <span className="ml-1 text-sm font-medium text-gray-500 dark:text-gray-400">{unit}</span>}
+        </p>
+      )}
       {(hint || trend) && (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
           {trend && TrendIcon && (

@@ -1,5 +1,6 @@
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
+import { multisowPreset, sowsInStations } from "@/lib/multisow";
 
 export const FREE_CELL_CM = 10;
 export const NEIGHBOUR_GAP_CM = 30;
@@ -12,7 +13,7 @@ export interface Rect {
   h: number;
 }
 
-type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm">;
+type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm" | "multisow" | "multisowPerStation" | "multisowInRowCm" | "multisowBetweenRowsCm">;
 type RowDir = "length" | "width";
 
 export function isFreeBed(bed: Pick<Bed, "layout">): boolean {
@@ -113,7 +114,8 @@ export function stationCount(c: CellPlanting, plant: Spacing, cellSizeCm: number
 }
 
 export function plantCount(c: CellPlanting, plant: Spacing, bed: Bed, gridCellSizeCm: number): number {
-  if (!isFreeBed(bed)) return 1;
+  // A grid cell is one station: its plants per station (1 without multisowing).
+  if (!isFreeBed(bed)) return c.perStation ?? 1;
   return stationCount(c, plant, cellSizeOf(bed, gridCellSizeCm)) * (c.perStation ?? 1);
 }
 
@@ -140,9 +142,9 @@ export function stationCentresCm(c: CellPlanting, plant: Spacing, cellSizeCm: nu
   return out;
 }
 
-/** Plants in a bed: grid beds count one per cell, free beds the stations of every block (0 for unknown plants). */
+/** Plants in a bed: grid beds count each cell's station (1 without multisowing), free beds the stations of every block (0 for unknown plants). */
 export function bedPlantTotal(bed: Bed, plantMap: Map<string, Plant> | null, gridCellSizeCm: number): number {
-  if (!isFreeBed(bed)) return bed.cells.length;
+  if (!isFreeBed(bed)) return bed.cells.reduce((n, c) => n + (c.perStation ?? 1), 0);
   let total = 0;
   for (const c of bed.cells) {
     const plant = plantMap?.get(c.plantId);
@@ -265,10 +267,26 @@ function minLength(c: CellPlanting, plant: Spacing, cellSizeCm: number): number 
 }
 
 /**
+ * What a new planting of `plant` starts with from its master data: a plant sown in
+ * stations gets its station preset (plants per station, station spacing); others nothing.
+ */
+export function plantingBase(plant: Spacing): Partial<CellPlanting> {
+  if (!sowsInStations(plant)) return {};
+  const p = multisowPreset(plant);
+  return { perStation: p.perStation, stationSpacingCm: p.inRowCm, stationRowSpacingCm: p.betweenRowsCm };
+}
+
+/** `base` with the plant's station preset, unless it already says how many per station. */
+function withPlantingBase(base: CellPlanting, plant: Spacing): CellPlanting {
+  return base.perStation === undefined ? { ...plantingBase(plant), ...base } : base;
+}
+
+/**
  * A new planting tapped at `tap`: kind from the base, else a single; rows along the length. A row
  * is 1 m long, shortened down to its minimum length until it fits; null if nothing fits.
  */
-export function newPlanting(bed: Bed, tap: { x: number; y: number }, base: CellPlanting, plant: Spacing): CellPlanting | null {
+export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing): CellPlanting | null {
+  const base = withPlantingBase(given, plant);
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const kind = base.kind ?? NEW_PLANTING_KIND;
   const rowDir: RowDir = "length";
@@ -294,8 +312,9 @@ export interface PlantingPreview {
  * Preview for placing at `tap`: exactly what `newPlanting` creates; when nothing fits,
  * the planting in full size (row: start length) at the same anchor, marked as not fitting.
  */
-export function previewPlace(bed: Bed, tap: { x: number; y: number }, base: CellPlanting, plant: Spacing): PlantingPreview {
-  const made = newPlanting(bed, tap, base, plant);
+export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing): PlantingPreview {
+  const made = newPlanting(bed, tap, given, plant);
+  const base = withPlantingBase(given, plant);
   if (made) return { planting: made, fits: true };
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const kind = base.kind ?? NEW_PLANTING_KIND;

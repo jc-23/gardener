@@ -45,7 +45,7 @@ async function seed(page: Page, theme: "light" | "dark" = "light") {
 /** The stored free bed (the only bed of the garden). */
 type StoredBed = {
   width: number; height: number; layout?: string; paths?: string[];
-  cells: { cellX: number; cellY: number; plantId: string; spanX?: number; spanY?: number; rowDir?: string }[];
+  cells: { cellX: number; cellY: number; plantId: string; kind?: string; spanX?: number; spanY?: number; rowDir?: string; perStation?: number }[];
 };
 const storedBed = (page: Page) => page.evaluate(() =>
   JSON.parse(localStorage.getItem("gardener-storage")!).state.gardens[0].beds[0]) as Promise<StoredBed>;

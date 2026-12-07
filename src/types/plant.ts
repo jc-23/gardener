@@ -35,4 +35,12 @@ export interface Plant {
   expectedYieldKgPerM2?: number;
   preservationMethods?: PreservationMethod[];
   seedSaving?: SeedSavingInfo;
+  /** Sown in stations (multisowing, Charles Dowding): placed as a station with the preset below. Missing = off. */
+  multisow?: boolean;
+  /** Preset plants per station (2–20). */
+  multisowPerStation?: number;
+  /** Preset station spacing along the row, cm. */
+  multisowInRowCm?: number;
+  /** Preset spacing between station rows, cm. */
+  multisowBetweenRowsCm?: number;
 }

@@ -109,8 +109,9 @@ describe("counting", () => {
     expect(plantCount({ ...z, perStation: 3 }, zucchini, bed, 30)).toBe(3);
   });
 
-  it("grid beds count 1", () => {
-    expect(plantCount(on, onion, { ...bed, layout: undefined }, 30)).toBe(1);
+  it("grid beds count one station per cell: its plants per station, else 1", () => {
+    expect(plantCount(on, onion, { ...bed, layout: undefined }, 30)).toBe(5);
+    expect(plantCount({ ...on, perStation: undefined }, onion, { ...bed, layout: undefined }, 30)).toBe(1);
   });
 
   it("carrot: 33 in a 100 cm row", () => {

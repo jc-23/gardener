@@ -59,6 +59,8 @@ interface CellProps {
   title: string;
   hasNotes: boolean;
   isPath: boolean;
+  /** Plants in this cell's station (grid: one cell = one station); shown as ×N from 2 on. */
+  perStation: number;
   mode: GridMode;
   hint?: "good" | "bad";
   conflict?: CellConflict;
@@ -73,8 +75,9 @@ interface CellProps {
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
+  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
 }: CellProps) {
+  const { formatNumber } = useFormat();
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
   const canDrag = draggable && !!plant && !isPath;
   const { setNodeRef: setDragRef, listeners } = useDraggable({
@@ -131,6 +134,11 @@ const PlannerCell = memo(function PlannerCell({
     >
       {isPath && <PathMark size={Math.round(iconSize * 0.95)} />}
       {plant && !isPath && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
+      {plant && !isPath && perStation > 1 && (
+        <span data-multi aria-hidden="true" className="absolute right-0.5 bottom-0 text-[11px] leading-tight font-medium text-gray-700 tabular-nums dark:text-gray-300">
+          ×{formatNumber(perStation)}
+        </span>
+      )}
       {empty && targeting && hint === "good" && <Check size={14} aria-hidden="true" className="text-positive" />}
       {empty && targeting && hint === "bad" && <TriangleAlert size={13} aria-hidden="true" className="text-warning" />}
       {plant && conflict && (
@@ -224,6 +232,7 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 /** The bed grid in the editor: every cell is a button and a drop target. */
 export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null }: EditableGridProps) {
   const { t } = useTranslation();
+  const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   // Read once: a later viewport height change (address bar, keyboard) must not resize the bed under the finger.
@@ -286,7 +295,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
       const label = isPath
         ? `${t("planner.path")}, ${pos}`
         : plant
-          ? [name, cell?.variety, pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : ""].filter(Boolean).join(", ")
+          ? [name, cell?.variety, (cell?.perStation ?? 1) > 1 ? t("planner.stationSingle", { count: 1, n: formatNumber(cell?.perStation ?? 1) }) : "", pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : ""].filter(Boolean).join(", ")
           : t("planner.emptyCell", { position: pos });
       const title = isPath
         ? t("planner.path")
@@ -302,6 +311,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           plant={plant}
           label={label}
           title={title}
+          perStation={cell?.perStation ?? 1}
           hasNotes={!!cell?.notes}
           isPath={isPath}
           mode={mode}

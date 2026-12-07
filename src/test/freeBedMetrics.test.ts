@@ -77,6 +77,10 @@ describe("bedPlantTotal / occupiedCellCount", () => {
   it("counts one plant per cell in a grid bed", () => {
     expect(bedPlantTotal(gridBed, plantMap, 30)).toBe(3);
   });
+  it("counts a grid cell's station with its plants per station (like the bed list)", () => {
+    const stations: Bed = { ...gridBed, cells: [...gridBed.cells.slice(0, 2), { ...gridBed.cells[2], perStation: 5 }] };
+    expect(bedPlantTotal(stations, plantMap, 30)).toBe(7);
+  });
   it("sums the span areas", () => {
     expect(occupiedCellCount(freeBed)).toBe(66);
     expect(occupiedCellCount(gridBed)).toBe(3);

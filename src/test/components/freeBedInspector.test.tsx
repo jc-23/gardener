@@ -14,7 +14,8 @@ import type { Bed, CellPlanting, Garden } from "@/types/garden";
 const plants = plantsData as unknown as Plant[];
 const catalogOnion = plants.find((p) => p.id === "onion")!;
 // Tobi's onion: 10 × 20 cm (the catalogue says 10 × 30), as an adjusted catalogue plant.
-const onion: Plant = { ...catalogOnion, rowSpacingCm: 20 };
+// Sown in stations (master-data switch), so the inspector offers the station fields.
+const onion: Plant = { ...catalogOnion, rowSpacingCm: 20, multisow: true };
 
 /** Onion block 30 cm wide (E-W) × 50 cm long (N-S), top-left corner of the bed. */
 const onionBlock: CellPlanting = { cellX: 0, cellY: 0, plantId: "onion", spanX: 3, spanY: 5, rowDir: "length" };

@@ -17,7 +17,8 @@ import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 import { useFormat } from "@/hooks/useFormat";
 import { cellSizeOf, isFreeBed, type PlantingKind, type Rect } from "@/lib/blocks";
-import { BlockInspector, blockSizeText } from "./BlockInspector";
+import { BlockInspector, NumberField, blockSizeText } from "./BlockInspector";
+import { MAX_PER_STATION, sowsInStations } from "@/lib/multisow";
 
 interface Props {
   gardenId: string;
@@ -156,6 +157,21 @@ export const CellInspector = memo(function CellInspector({
           onRotate={onRotate}
           onKind={onKind}
           onSpacing={onSpacing}
+        />
+      )}
+      {/* Grid bed: a cell is one station; plants per station only for a plant sown in stations (or a cell that already is one). */}
+      {!free && (sowsInStations(plant) || (cell.perStation ?? 1) > 1) && (
+        <NumberField
+          key={`${cell.cellX}-${cell.cellY}`}
+          label={t("planner.perStation")}
+          value={cell.perStation ?? 1}
+          min={1}
+          max={MAX_PER_STATION}
+          step={1}
+          onCommit={(n) => {
+            const value = Math.min(MAX_PER_STATION, Math.max(1, Math.round(n)));
+            onUpdate({ perStation: value > 1 ? value : undefined });
+          }}
         />
       )}
       <div className="space-y-3">

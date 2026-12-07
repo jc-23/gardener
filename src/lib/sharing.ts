@@ -1,4 +1,5 @@
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
+import { MAX_PER_STATION } from "@/lib/multisow";
 
 /** Block fields of a free bed's cell; only the keys that are set are written. */
 export interface SharedCellExtra {
@@ -44,7 +45,6 @@ function clampInt(value: unknown, min: number, max: number): number | undefined 
 
 // Links come from outside: block fields are checked, never copied blindly.
 const MAX_CELL_SIZE_CM = 100;
-const MAX_PER_STATION = 20;
 const MAX_STATION_SPACING_CM = 500;
 
 function sharedToCell([x0, y0, plantId, extra]: SharedCell, bedW: number, bedH: number, free: boolean): CellPlanting {

@@ -815,6 +815,8 @@ describe("rotate, kind and spacing (inspector)", () => {
 
   it("plants per station go through the spacing handler: the row gets the station width; Ctrl+Z restores it", async () => {
     seed([{ ...freeBed, cells: [potatoRow] }]);
+    // The station fields need the plant's multisow switch.
+    useStore.setState({ customPlants: [{ ...plants.find((p) => p.id === "potato")!, multisow: true }] });
     const { blocks } = renderWithToasts();
     await userEvent.click(blocks()[0]);
     const field = screen.getAllByLabelText("planner.perStation")[0];

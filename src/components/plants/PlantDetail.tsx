@@ -1,8 +1,9 @@
-import { memo, useMemo, useState } from "react";
+import { Fragment, memo, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { addYears, differenceInCalendarDays, endOfYear, startOfYear } from "date-fns";
 import { plantCount } from "@/lib/blocks";
+import { multisowPreset, sowsInStations } from "@/lib/multisow";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft, Check, TriangleAlert, Ruler, CalendarClock, Scale, Sun, LayoutGrid, Package, Apple, Pencil, Network, Leaf, Plus,
@@ -193,6 +194,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   const navigate = useNavigate();
   const addBed = useAddBed();
   const { formatNumber, formatWeight, formatDate } = useFormat();
+  const station = sowsInStations(plant) ? multisowPreset(plant) : null;
+  const cm = (n: number) => `${formatNumber(n)}\u00a0${t("common.cm")}`;
+  const singleRows: [string, string][] = [
+    [t("plants.detail.inRow"), cm(plant.spacingCm)],
+    [t("plants.detail.betweenRows"), cm(plant.rowSpacingCm)],
+  ];
   const allPlants = usePlants();
   const getPlantName = usePlantName();
   const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
@@ -359,14 +366,20 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={Ruler}
-          tone="neutral"
-          label={t("plants.details.spacing")}
-          value={formatNumber(plant.spacingCm)}
-          unit={t("common.cm")}
-          hint={t("plants.detail.rowSpacing", { value: formatNumber(plant.rowSpacingCm) })}
-        />
+        <StatCard icon={Ruler} tone="neutral" label={t("plants.detail.spacingTitle")}>
+          {station ? (
+            <div className="space-y-2">
+              <SpacingPart title={t("plants.detail.stationPlanting")} rows={[
+                [t("plants.detail.perStation"), formatNumber(station.perStation)],
+                [t("plants.detail.inRow"), cm(station.inRowCm)],
+                [t("plants.detail.betweenRows"), cm(station.betweenRowsCm)],
+              ]} />
+              <SpacingPart title={t("plants.detail.singlePlanting")} rows={singleRows} />
+            </div>
+          ) : (
+            <SpacingRows rows={singleRows} />
+          )}
+        </StatCard>
         <StatCard
           icon={CalendarClock}
           tone="neutral"
@@ -575,6 +588,31 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
 
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Labelled values of the spacing tile: label left, value right. */
+function SpacingRows({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
+          <dd className="text-right font-semibold text-gray-900 tabular-nums dark:text-gray-50">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** One part of the spacing tile (station or single planting) with its heading. */
+function SpacingPart({ title, rows }: { title: string; rows: [string, string][] }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="mb-0.5 text-xs font-semibold text-gray-700 dark:text-gray-300">{title}</p>
+      <SpacingRows rows={rows} />
     </div>
   );
 }

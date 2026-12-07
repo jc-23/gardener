@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
+import { MAX_PER_STATION, sowsInStations } from "@/lib/multisow";
 import {
   DEFAULT_STATION_CM, FREE_CELL_CM, canRotate, cellSizeOf, clampRowResize, kindOf, plantCount, rectOf, rowLengthCells, stationCount, tooTight,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
-const MAX_PER_STATION = 20;
 
 /** "30 × 100 cm": a planting's size, width × height as in the inspector's body, instead of the grid's "Reihe/Feld". */
 export function blockSizeText(t: TFunction, cell: CellPlanting, cellCm: number, formatNumber: (n: number) => string): string {
@@ -36,7 +36,7 @@ interface NumberFieldProps {
  * A number that is applied on Enter or when the field is left, not on every
  * keystroke: typing "100" must not pass through 1 and 10 (each would be clamped).
  */
-function NumberField({ label, value, min, max, step, hint, onCommit }: NumberFieldProps) {
+export function NumberField({ label, value, min, max, step, hint, onCommit }: NumberFieldProps) {
   const [draft, setDraft] = useState(String(value));
   const [shown, setShown] = useState(value);
   // The stored value changed (commit, handle drag, undo): show it.
@@ -103,6 +103,8 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
   const stations = stationCount(cell, plant, cellCm);
   const plants = plantCount(cell, plant, bed, cellCm);
   const tight = tooTight(cell, plant, cellCm);
+  // Station fields only for a plant sown in stations, or a planting that already is a station.
+  const showStations = sowsInStations(plant) || perStation > 1;
   // Hint after a clamped length, tied to the rect it was given for: a change from
   // elsewhere (undo, handle drag) drops it.
   const [sizeHint, setSizeHint] = useState<{ text: string; rect: string } | null>(null);
@@ -195,34 +197,38 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
         </>
       )}
 
-      <NumberField
-        label={t("planner.perStation")}
-        value={perStation}
-        min={1}
-        max={MAX_PER_STATION}
-        step={1}
-        onCommit={setPerStation}
-      />
-      {perStation > 1 && (
-        <fieldset className="grid grid-cols-2 items-end gap-2">
-          <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("planner.stationSpacing")}</legend>
+      {showStations && (
+        <>
           <NumberField
-            label={t("planner.stationInRow")}
-            value={cell.stationSpacingCm ?? DEFAULT_STATION_CM}
+            label={t("planner.perStation")}
+            value={perStation}
             min={1}
-            max={500}
+            max={MAX_PER_STATION}
             step={1}
-            onCommit={(n) => onSpacing({ stationSpacingCm: spacing(n) })}
+            onCommit={setPerStation}
           />
-          <NumberField
-            label={t("planner.stationBetweenRows")}
-            value={cell.stationRowSpacingCm ?? DEFAULT_STATION_CM}
-            min={1}
-            max={500}
-            step={1}
-            onCommit={(n) => onSpacing({ stationRowSpacingCm: spacing(n) })}
-          />
-        </fieldset>
+          {perStation > 1 && (
+            <fieldset className="grid grid-cols-2 items-end gap-2">
+              <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("planner.stationSpacing")}</legend>
+              <NumberField
+                label={t("planner.stationInRow")}
+                value={cell.stationSpacingCm ?? DEFAULT_STATION_CM}
+                min={1}
+                max={500}
+                step={1}
+                onCommit={(n) => onSpacing({ stationSpacingCm: spacing(n) })}
+              />
+              <NumberField
+                label={t("planner.stationBetweenRows")}
+                value={cell.stationRowSpacingCm ?? DEFAULT_STATION_CM}
+                min={1}
+                max={500}
+                step={1}
+                onCommit={(n) => onSpacing({ stationRowSpacingCm: spacing(n) })}
+              />
+            </fieldset>
+          )}
+        </>
       )}
     </div>
   );

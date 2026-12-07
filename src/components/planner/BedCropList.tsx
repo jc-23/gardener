@@ -38,7 +38,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
       const plant = plantMap.get(cell.plantId);
       if (!plant) continue;
       const row = byPlant.get(plant.id) ?? { plant, count: 0, x: cell.cellX, y: cell.cellY, planted: [] };
-      // Grid beds: one plant per cell; free beds: the plants of the block.
+      // Grid beds: the plants of the cell's station (1 without multisowing); free beds: the plants of the block.
       row.count += plantCount(cell, plant, bed, gridCellSizeCm);
       if (cell.plantedDate) row.planted.push(cell.plantedDate);
       byPlant.set(plant.id, row);

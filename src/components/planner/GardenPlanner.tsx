@@ -16,6 +16,7 @@ import { bedPlantTotal, cellSizeOf, isFreeBed, occupiedCellCount, parseCellKey, 
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
+import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -317,7 +318,7 @@ export function GardenPlanner() {
       revert = () => useStore.getState().removeCell(gid, bed.id, placed.cellX, placed.cellY);
     } else {
       const previous = bed.cells.find((c) => c.cellX === x && c.cellY === y);
-      setCell(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() });
+      setCell(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) });
       revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
     }
     pushUndo({ label: "place", undo: revert });
@@ -800,7 +801,8 @@ export function GardenPlanner() {
     const gid = activeGardenId;
     const taken = new Set([...bed.cells.map((c) => `${c.cellX}-${c.cellY}`), ...(bed.paths ?? [])]);
     const cells = recommendBedPlanting(bed, plants, { gridCellSizeCm, lastFrostDate, strategy, direction })
-      .filter((c) => !taken.has(`${c.cellX}-${c.cellY}`));
+      .filter((c) => !taken.has(`${c.cellX}-${c.cellY}`))
+      .map((c) => ({ ...c, ...gridStation(plantMap.get(c.plantId)) }));
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [...bed.cells, ...cells] });
     toast(t("planner.autoFillDone", { count: cells.length }), "success", {
