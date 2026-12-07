@@ -140,35 +140,43 @@ test.describe("free bed on the desktop", () => {
     await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ spanX: 10, spanY: 4 });
     await page.keyboard.press("Escape");
 
-    // Potato (35 × 70 cm): a row, starting at the dropped cell and running north-south (100 cm).
-    await dragFromPalette(page, "Kartoffel", /Kartoffel/, "Kartoffel setzen", await centre(cell(page, 4, 12)));
+    // Potato (35 × 70 cm): first a single (4 × 7 cells) centred on the dropped cell (3,15),
+    // then "Reihe" in the inspector turns it into a row at the same top-left corner.
+    await dragFromPalette(page, "Kartoffel", /Kartoffel/, "Kartoffel setzen", await centre(cell(page, 3, 15)));
     await expect(plantings).toHaveCount(2);
+    expect((await storedBed(page)).cells.find((c) => c.plantId === "potato")).toMatchObject({ kind: "single", cellX: 1, cellY: 12, spanX: 4, spanY: 7 });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-bed-grid] [data-block][data-kind='single']").last().click();
+    await page.getByRole("radio", { name: "Reihe" }).first().click();
+    await expect.poll(async () => (await storedBed(page)).cells.find((c) => c.plantId === "potato")!.kind).toBe("row");
     const row1 = plantings.filter({ has: page.locator("[data-tile]") }).first();
     await expect(row1).toHaveAttribute("data-kind", "row");
     await expect(row1).toHaveAccessibleName(/Kartoffel, Reihe, \d+ Pflanzen/);
     const r1 = (await storedBed(page)).cells.find((c) => c.plantId === "potato")!;
-    // The row's line goes through the tapped cell: its 70 cm width is centred on column 4.
-    expect(r1).toMatchObject({ cellX: 1, cellY: 12, spanX: 7, spanY: 10 });
+    // 70 cm wide from the single's corner, running along the bed.
+    expect(r1).toMatchObject({ cellX: 1, cellY: 12, spanX: 7, rowDir: "length" });
     const plantsBefore = await row1.locator("[data-tile]").count();
-    expect(plantsBefore).toBeGreaterThan(1);
     await expect(row1).not.toHaveAttribute("data-overhang", /./);
     await page.keyboard.press("Escape");
 
-    // Extend it at the south end by 3 cells (130 cm).
+    // Pull it up at the south end by 6 cells (70 → 130 cm): more plants.
     await row1.click();
     await expect(row1).toHaveAttribute("aria-pressed", "true");
     const south = page.getByRole("button", { name: "Größe ändern: unterer Rand" });
     const s = await centre(south);
-    await mouseDrag(page, s, { x: s.x, y: s.y + cellPx * 3 });
-    await expect.poll(async () => (await storedBed(page)).cells.find((c) => c.plantId === "potato")!.spanY).toBe(13);
+    await mouseDrag(page, s, { x: s.x, y: s.y + cellPx * 6 });
+    await expect.poll(async () => (await storedBed(page)).cells.find((c) => c.plantId === "potato")!.spanY).toBe(r1.spanY! + 6);
     expect(await row1.locator("[data-tile]").count()).toBeGreaterThan(plantsBefore);
     await page.keyboard.press("Escape");
 
-    // A second potato row directly beside the first: its own row, no overlap, no conflict.
-    await dragFromPalette(page, "Kartoffel", /Kartoffel/, "Kartoffel setzen", await centre(cell(page, 11, 12)));
+    // A second potato directly beside the first row, turned into a row as well: no overlap, no conflict.
+    await dragFromPalette(page, "Kartoffel", /Kartoffel/, "Kartoffel setzen", await centre(cell(page, 10, 15)));
     await expect(plantings).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-bed-grid] [data-block][data-kind='single']").last().click();
+    await page.getByRole("radio", { name: "Reihe" }).first().click();
+    await expect.poll(async () => (await storedBed(page)).cells.filter((c) => c.kind === "row").length).toBe(2);
     const rows = (await storedBed(page)).cells.filter((c) => c.plantId === "potato");
-    expect(rows).toHaveLength(2);
     expect(rows.map((c) => c.cellX).sort()).toEqual([1, 8]);
     await expect(page.locator("[data-bed-grid] [data-kind='row'][data-conflict], [data-bed-grid] [data-too-tight]")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -328,13 +336,13 @@ test.describe("free bed on the desktop", () => {
 test.describe("free bed on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("tap to place a row, set its length in the inspector, paths by two taps", async ({ page }) => {
+  test("tap to place a single, turn it into a row and set its length in the inspector, paths by two taps", async ({ page }) => {
     await seed(page);
     await createFreeBed(page);
     const sheet = page.locator("[data-planner-sheet]");
 
-    // Choose potato in the sheet, then tap a cell: the preview of a 100 cm north-south row
-    // starting there; a second tap inside it sets the row.
+    // Choose potato in the sheet, then tap a cell: the preview of a single centred there;
+    // a second tap inside it sets it.
     await sheet.getByRole("button", { name: /Pflanze wählen/ }).tap();
     await sheet.getByPlaceholder("Pflanzen suchen …").fill("Kartoffel");
     await sheet.getByRole("button", { name: /Kartoffel/ }).first().tap();
@@ -344,26 +352,28 @@ test.describe("free bed on a phone", () => {
     await expect(preview).toHaveAttribute("data-fits", "true");
     await expect(page.getByText("Tippe nochmal zum Setzen.")).toBeVisible();
     expect((await storedBed(page)).cells).toEqual([]);
-    await cell(page, 6, 8).tap();
+    // Single 4 × 7 centred on (5,3): x 3–6, y 0–6.
+    await cell(page, 5, 5).tap();
     await expect(preview).toHaveCount(0);
     const row = page.locator("[data-bed-grid] [data-block]");
     await expect(row).toHaveCount(1);
-    await expect(row).toHaveAttribute("data-kind", "row");
-    expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 2, cellY: 3, plantId: "potato", spanY: 10 });
+    await expect(row).toHaveAttribute("data-kind", "single");
+    expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 3, cellY: 0, plantId: "potato", kind: "single", spanX: 4, spanY: 7 });
     await page.getByRole("button", { name: "Fertig" }).first().tap();
 
-    // Tap the row, open the details and set the length to 70 cm: the count follows.
+    // Tap it, open the details, switch to "Reihe" (70 cm long like the single: 2 plants),
+    // then set the length to 100 cm.
     await row.tap();
     await expect(row).toHaveAttribute("aria-pressed", "true");
     await sheet.getByText("Details, Sorte & Notizen").tap();
-    await expect(sheet.getByText(/^\d+ Pflanzen$/)).toBeVisible();
-    const length = sheet.getByLabel("Länge (cm)");
-    await length.fill("70");
-    await length.press("Enter");
-    await expect.poll(async () => (await storedBed(page)).cells[0].spanY).toBe(7);
-    // 70 cm at 35 cm spacing: 2 plants.
+    await sheet.getByRole("radio", { name: "Reihe" }).tap();
+    await expect(row).toHaveAttribute("data-kind", "row");
     await expect(sheet.getByText("2 Pflanzen", { exact: true })).toBeVisible();
-    await expect(row).toHaveAccessibleName(/Kartoffel, Reihe, 2 Pflanzen/);
+    const length = sheet.getByLabel("Länge (cm)");
+    await length.fill("100");
+    await length.press("Enter");
+    await expect.poll(async () => (await storedBed(page)).cells[0].spanY).toBe(10);
+    await expect(row).toHaveAccessibleName(/Kartoffel, Reihe, \d+ Pflanzen/);
 
     // Paths: two taps on opposite corners make a 12 × 2 rectangle.
     await page.keyboard.press("Escape");
@@ -377,6 +387,6 @@ test.describe("free bed on a phone", () => {
     expect(paths).toContain("0-20");
     expect(paths).toContain("11-21");
     // The row is untouched.
-    expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 2, cellY: 3, spanY: 7 });
+    expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 3, cellY: 0, kind: "row", spanY: 10 });
   });
 });

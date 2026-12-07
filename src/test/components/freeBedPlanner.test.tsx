@@ -120,13 +120,13 @@ describe("free bed grid", () => {
     expect(bedNow().cells).toEqual([]);
   });
 
-  it("placing a potato by tap lays a 1 m row centred across the tapped cell, over the bed edge", async () => {
+  it("placing a potato by tap sets a single first, centred on the tapped cell (no automatic row)", async () => {
     const { cell } = renderPlanner("b1", "potato");
     // Touch: the first tap shows the preview, the second (same cell, inside it) sets.
     await userEvent.click(cell(2, 14)!);
     await userEvent.click(cell(2, 14)!);
-    // newPlanting: 7 cells wide, x = 2 − 3 = −1 (line at 25 cm), N-S from the tapped row.
-    expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: -1, cellY: 14, plantId: "potato", kind: "row", rowDir: "length", spanX: 7, spanY: 10 }));
+    // Single 35 × 70 cm = 4 × 7 cells: x = 2 − 2 = 0, y = 14 − 3 = 11.
+    expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: 0, cellY: 11, plantId: "potato", kind: "single", rowDir: "length", spanX: 4, spanY: 7 }));
   });
 
   it("placing a cabbage by tap centres a single on the tapped cell", async () => {
@@ -273,12 +273,12 @@ describe("touch: preview first, the second tap sets", () => {
 
   it("a preview over the west edge: a tap on its visible part sets it", async () => {
     const { grid, cell } = renderPlanner("b1", "potato");
-    // Potato row 7 wide centred on column 2: x −1…5, visible 0…5.
-    await userEvent.click(cell(2, 14)!);
+    // Potato single 4 × 7 centred on (1, 14): x −1…2, visible 0…2; y 11…17.
+    await userEvent.click(cell(1, 14)!);
     expect(bedNow().cells).toEqual([cabbageBlock]);
     expect(preview(grid())).toHaveAttribute("data-overhang", "w");
-    await userEvent.click(cell(0, 20)!);
-    expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: -1, cellY: 14, plantId: "potato", spanX: 7, spanY: 10 }));
+    await userEvent.click(cell(0, 17)!);
+    expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: -1, cellY: 11, plantId: "potato", kind: "single", spanX: 4, spanY: 7 }));
   });
 
   it("moving by tap is two-step as well", async () => {

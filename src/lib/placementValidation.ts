@@ -1,7 +1,7 @@
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting, EnvironmentType } from "@/types/garden";
 import {
-  FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, defaultKind, fitsPlanting, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
+  FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, NEW_PLANTING_KIND, fitsPlanting, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
   rectOf, type Rect,
 } from "@/lib/blocks";
 
@@ -163,7 +163,7 @@ export function validatePlacement(
 
 /** Where newPlanting would put the plant if it fitted (for neighbour hints when it does not). */
 function fallbackRect(plant: Plant, cellSizeCm: number, x: number, y: number): Rect {
-  const kind = defaultKind(plant);
+  const kind = NEW_PLANTING_KIND;
   const fp = footprint({ kind, rowDir: "length" }, plant, cellSizeCm);
   const at = anchorTopLeft(fp, kind, "length", { x, y });
   return { ...at, ...fp };

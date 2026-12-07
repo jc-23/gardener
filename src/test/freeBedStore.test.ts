@@ -57,11 +57,11 @@ describe("placeBlock", () => {
     expect(store.getState().placeBlock("g1", "b1", cell(2, 0, { plantId: "potato" }), potato)).toBe(true);
     expect(bedNow().cells[0]).toMatchObject({ kind: "single", cellX: -1, spanX: 6, spanY: 6 });
   });
-  it("places a row for a close-spaced plant", () => {
+  it("places a single even for a close-spaced plant (a row is pulled up later)", () => {
     const { store, bedNow } = setup(makeBed({ width: 20, height: 20 }));
     const carrot = { id: "carrot", spacingCm: 5, rowSpacingCm: 30 } as Plant;
     expect(store.getState().placeBlock("g1", "b1", cell(5, 0, { plantId: "carrot" }), carrot)).toBe(true);
-    expect(bedNow().cells[0]).toMatchObject({ kind: "row", rowDir: "length", spanX: 3 });
+    expect(bedNow().cells[0]).toMatchObject({ kind: "single", rowDir: "length", spanX: 1, spanY: 3 });
   });
   it("refuses overlap and path without change", () => {
     const { store, bedNow } = setup(makeBed({ cells: [cell(0, 0, { kind: "single", spanX: 3, spanY: 3 })], paths: ["8-0"] }));

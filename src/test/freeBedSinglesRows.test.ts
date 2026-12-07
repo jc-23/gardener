@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import {
-  defaultKind, kindOf, footprint, rowLengthCells, stationCount, stationCentresCm, centresInBed, fitsPlanting,
+  kindOf, footprint, rowLengthCells, stationCount, stationCentresCm, centresInBed, fitsPlanting,
   plantCount, blockAreaM2, tooTight, anchorTopLeft, newPlanting, rotatePlanting, switchKind, refitSpacing,
-  clampRowResize, clipBed, SINGLE_MIN_SPACING_CM, DEFAULT_ROW_CM,
+  clampRowResize, clipBed, DEFAULT_ROW_CM,
 } from "@/lib/blocks";
 
 const cucumber = { spacingCm: 40, rowSpacingCm: 100 } as Plant;
@@ -31,16 +31,17 @@ const on = {
 
 describe("kinds and sizes", () => {
   it("constants and kindOf", () => {
-    expect(SINGLE_MIN_SPACING_CM).toBe(40);
     expect(DEFAULT_ROW_CM).toBe(100);
     expect(kindOf({})).toBe("row");
     expect(kindOf({ kind: "single" })).toBe("single");
   });
 
-  it("defaultKind: single from 40 cm spacing", () => {
-    expect(defaultKind(cucumber)).toBe("single");
-    expect(defaultKind(potato)).toBe("row");
-    expect(defaultKind(garlic)).toBe("row");
+  it("a new planting is always a single first, whatever the spacing (Tobi: rows are pulled up from it)", () => {
+    for (const [id, plant] of [["garlic", garlic], ["carrot", carrot], ["potato", potato], ["cucumber", cucumber]] as const) {
+      const c = newPlanting(bed, { x: 6, y: 9 }, { cellX: 0, cellY: 0, plantId: id }, plant);
+      expect(c?.kind).toBe("single");
+    }
+    expect(newPlanting(bed, { x: 6, y: 9 }, { cellX: 0, cellY: 0, plantId: "garlic" }, garlic)).toMatchObject({ spanX: 2, spanY: 3 });
   });
 
   it("footprint", () => {
@@ -143,8 +144,8 @@ describe("tooTight and anchors", () => {
 });
 
 describe("newPlanting", () => {
-  it("potato row: 1 m N-S, centred across the tapped cell", () => {
-    expect(newPlanting(bed, { x: 2, y: 0 }, { cellX: 2, cellY: 0, plantId: "potato" }, potato)).toEqual({
+  it("potato row (asked for): 1 m along the length, centred across the tapped cell", () => {
+    expect(newPlanting(bed, { x: 2, y: 0 }, { cellX: 2, cellY: 0, plantId: "potato", kind: "row" }, potato)).toEqual({
       cellX: -1, cellY: 0, plantId: "potato", kind: "row", rowDir: "length", spanX: 7, spanY: 10,
     });
   });
@@ -156,7 +157,7 @@ describe("newPlanting", () => {
   });
 
   it("shortens a row near the south edge until the last centre is in the bed", () => {
-    expect(newPlanting(bed, { x: 2, y: 14 }, { cellX: 2, cellY: 14, plantId: "potato" }, potato)).toMatchObject({ spanY: 6 });
+    expect(newPlanting(bed, { x: 2, y: 14 }, { cellX: 2, cellY: 14, plantId: "potato", kind: "row" }, potato)).toMatchObject({ spanY: 6 });
   });
 
   it("explicit kind from the base wins", () => {

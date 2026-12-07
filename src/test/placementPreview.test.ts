@@ -33,14 +33,14 @@ describe("previewPlace", () => {
   });
 
   it("a row shows its start length, line through the tapped cell", () => {
-    const p = previewPlace(empty, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato" } as CellPlanting, potato);
+    const p = previewPlace(empty, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato", kind: "row" } as CellPlanting, potato);
     expect(p.fits).toBe(true);
     expect(p.planting).toMatchObject({ cellX: -1, cellY: 0, spanX: 7, spanY: 10, kind: "row" });
   });
 
   it("a row that does not fit shows its start length in red", () => {
     const blocker = { cellX: 0, cellY: 0, plantId: "zucchini", kind: "single", rowDir: "length", spanX: 12, spanY: 24 } as CellPlanting;
-    const p = previewPlace({ ...empty, cells: [blocker] }, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato" } as CellPlanting, potato);
+    const p = previewPlace({ ...empty, cells: [blocker] }, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato", kind: "row" } as CellPlanting, potato);
     expect(p).toEqual({ planting: expect.objectContaining({ cellX: -1, cellY: 0, spanX: 7, spanY: 10, kind: "row" }), fits: false });
   });
 

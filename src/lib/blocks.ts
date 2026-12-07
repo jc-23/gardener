@@ -48,8 +48,6 @@ export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number): CellP
 
 /** Kind of a free-bed planting: missing means "row". */
 export type PlantingKind = "single" | "row";
-/** From this in-row spacing on, a new planting is a single plant. */
-export const SINGLE_MIN_SPACING_CM = 40;
 /** Length of a newly placed row. */
 export const DEFAULT_ROW_CM = 100;
 
@@ -59,9 +57,8 @@ export function kindOf(c: Pick<CellPlanting, "kind">): PlantingKind {
   return c.kind ?? "row";
 }
 
-export function defaultKind(plant: Spacing): PlantingKind {
-  return plant.spacingCm >= SINGLE_MIN_SPACING_CM ? "single" : "row";
-}
+/** A new planting in a free bed is always a single first; a row is pulled up from it (inspector, handles). */
+export const NEW_PLANTING_KIND: PlantingKind = "single";
 
 function dirOf(c: Pick<CellPlanting, "rowDir">): RowDir {
   return c.rowDir ?? "length";
@@ -268,12 +265,12 @@ function minLength(c: CellPlanting, plant: Spacing, cellSizeCm: number): number 
 }
 
 /**
- * A new planting tapped at `tap`: kind from the base or the plant, rows N-S. A row
+ * A new planting tapped at `tap`: kind from the base, else a single; rows along the length. A row
  * is 1 m long, shortened down to its minimum length until it fits; null if nothing fits.
  */
 export function newPlanting(bed: Bed, tap: { x: number; y: number }, base: CellPlanting, plant: Spacing): CellPlanting | null {
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
-  const kind = base.kind ?? defaultKind(plant);
+  const kind = base.kind ?? NEW_PLANTING_KIND;
   const rowDir: RowDir = "length";
   const fp = footprint({ ...base, kind, rowDir }, plant, cs);
   if (kind === "single") {
@@ -301,7 +298,7 @@ export function previewPlace(bed: Bed, tap: { x: number; y: number }, base: Cell
   const made = newPlanting(bed, tap, base, plant);
   if (made) return { planting: made, fits: true };
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
-  const kind = base.kind ?? defaultKind(plant);
+  const kind = base.kind ?? NEW_PLANTING_KIND;
   const rowDir: RowDir = "length";
   const fp = footprint({ ...base, kind, rowDir }, plant, cs);
   const h = kind === "single" ? fp.h : Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
