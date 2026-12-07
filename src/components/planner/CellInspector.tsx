@@ -17,8 +17,8 @@ import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 import { useFormat } from "@/hooks/useFormat";
 import { cellSizeOf, isFreeBed, type PlantingKind, type Rect } from "@/lib/blocks";
-import { BlockInspector, NumberField, blockSizeText } from "./BlockInspector";
-import { MAX_PER_STATION, sowsInStations } from "@/lib/multisow";
+import { BlockInspector, blockSizeText } from "./BlockInspector";
+import { ClumpField } from "./ClumpField";
 
 interface Props {
   gardenId: string;
@@ -159,21 +159,8 @@ export const CellInspector = memo(function CellInspector({
           onSpacing={onSpacing}
         />
       )}
-      {/* Grid bed: a cell is one station; plants per station only for a plant sown in stations (or a cell that already is one). */}
-      {!free && (sowsInStations(plant) || (cell.perStation ?? 1) > 1) && (
-        <NumberField
-          key={`${cell.cellX}-${cell.cellY}`}
-          label={t("planner.perStation")}
-          value={cell.perStation ?? 1}
-          min={1}
-          max={MAX_PER_STATION}
-          step={1}
-          onCommit={(n) => {
-            const value = Math.min(MAX_PER_STATION, Math.max(1, Math.round(n)));
-            onUpdate({ perStation: value > 1 ? value : undefined });
-          }}
-        />
-      )}
+      {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
+      {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
       <div className="space-y-3">
         <Input
           label={t("planner.variety")}
@@ -195,7 +182,7 @@ export const CellInspector = memo(function CellInspector({
           <ChevronDown size={16} aria-hidden="true" className="text-gray-500 transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-gray-200 p-3 dark:border-white/10">
-          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} />
+          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} planting={cell} free={free} />
         </div>
       </details>
 

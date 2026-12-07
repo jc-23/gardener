@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
-import { MAX_PER_STATION, sowsInStations } from "@/lib/multisow";
+import { ClumpField } from "./ClumpField";
 import {
-  DEFAULT_STATION_CM, FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount, tooTight,
+  FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount, tooTight,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -103,8 +103,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
   const stations = stationCount(cell, plant, cellCm);
   const plants = plantCount(cell, plant, bed, cellCm);
   const tight = tooTight(cell, plant, cellCm);
-  // Station fields only for a plant sown in stations, or a planting that already is a station.
-  const showStations = sowsInStations(plant) || perStation > 1;
   // Hint after a clamped length, tied to the rect it was given for: a change from
   // elsewhere (undo, handle drag) drops it.
   const [sizeHint, setSizeHint] = useState<{ text: string; rect: string } | null>(null);
@@ -124,11 +122,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
     setSizeHint(text ? { text, rect: rectKey(next) } : null);
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
-
-  const setPerStation = (n: number) => {
-    onSpacing({ perStation: Math.min(MAX_PER_STATION, Math.max(1, Math.round(n))) });
-  };
-  const spacing = (n: number) => Math.min(500, Math.max(1, Math.round(n)));
 
   const rowLengthCm = rowLengthCells(cell) * cellCm;
   const sizeText = t("planner.sizeCm", { w: formatNumber(rect.w * cellCm), h: formatNumber(rect.h * cellCm) });
@@ -196,39 +189,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
         </>
       )}
 
-      {showStations && (
-        <>
-          <NumberField
-            label={t("planner.perStation")}
-            value={perStation}
-            min={1}
-            max={MAX_PER_STATION}
-            step={1}
-            onCommit={setPerStation}
-          />
-          {perStation > 1 && (
-            <fieldset className="grid grid-cols-2 items-end gap-2">
-              <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("planner.stationSpacing")}</legend>
-              <NumberField
-                label={t("planner.stationInRow")}
-                value={cell.stationSpacingCm ?? DEFAULT_STATION_CM}
-                min={1}
-                max={500}
-                step={1}
-                onCommit={(n) => onSpacing({ stationSpacingCm: spacing(n) })}
-              />
-              <NumberField
-                label={t("planner.stationBetweenRows")}
-                value={cell.stationRowSpacingCm ?? DEFAULT_STATION_CM}
-                min={1}
-                max={500}
-                step={1}
-                onCommit={(n) => onSpacing({ stationRowSpacingCm: spacing(n) })}
-              />
-            </fieldset>
-          )}
-        </>
-      )}
+      <ClumpField cell={cell} plant={plant} free onChange={onSpacing} />
     </div>
   );
 }

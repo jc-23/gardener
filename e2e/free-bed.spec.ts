@@ -123,7 +123,7 @@ test.describe("free bed on the desktop", () => {
     const cucumber = plantings.first();
     await expect(plantings).toHaveCount(1);
     await expect(cucumber).toHaveAttribute("data-kind", "single");
-    await expect(cucumber).toHaveAccessibleName(/Gurke, Einzelpflanze/);
+    await expect(cucumber).toHaveAccessibleName(/Gurke, Einzeln/);
     const c0 = (await storedBed(page)).cells[0];
     expect(c0).toMatchObject({ plantId: "cucumber", spanX: 4, spanY: 10 });
     // Centred: the pointer cell (6,6) lies in the middle of the 4 × 10 rect.

@@ -31,7 +31,7 @@ async function seed(page: Page) {
   await page.reload();
 }
 
-type StoredBed = { id: string; cells: { cellX: number; cellY: number; plantId: string; kind?: string; spanX?: number; spanY?: number; perStation?: number }[] };
+type StoredBed = { id: string; cells: { cellX: number; cellY: number; plantId: string; kind?: string; spanX?: number; spanY?: number; perStation?: number; stationSpacingCm?: number; stationRowSpacingCm?: number }[] };
 const storedBed = (page: Page) => page.evaluate(() =>
   JSON.parse(localStorage.getItem("gardener-storage")!).state.gardens[0].beds[0]) as Promise<StoredBed>;
 
@@ -66,6 +66,7 @@ test.describe("multisowing from the plant's master data", () => {
     expect((await storedBed(page)).cells).toEqual([expect.objectContaining({ plantId: "onion", kind: "single", spanX: 1, spanY: 3 })]);
     expect((await storedBed(page)).cells[0].perStation).toBeUndefined();
     await page.locator("[data-bed-grid] [data-block]").first().click();
+    await expect(page.getByRole("checkbox", { name: "Als Horst setzen" })).toHaveCount(0);
     await expect(page.getByLabel("Pflanzen je Horst")).toHaveCount(0);
 
     // Plant form: "Standardmäßig im Horst säen" shows Dowding's 5 / 30 / 30.
@@ -88,6 +89,20 @@ test.describe("multisowing from the plant's master data", () => {
     const station = (await storedBed(page)).cells.find((c) => c.perStation !== undefined);
     expect(station).toMatchObject({ plantId: "onion", kind: "single", perStation: 5, spanX: 3, spanY: 3 });
     await page.locator(`[data-bed-grid] [data-block][data-x="${station!.cellX}"][data-y="${station!.cellY}"]`).click();
+    const clump = page.getByRole("checkbox", { name: "Als Horst setzen" });
+    await expect(clump).toBeChecked();
+    await expect(page.getByText("5 Pflanzen je Horst · 30 × 30 cm")).toBeVisible();
+    await page.getByText("Anpassen", { exact: true }).click();
     await expect(page.getByLabel("Pflanzen je Horst").first()).toHaveValue("5");
+
+    // Untick: back to a single plant, no station values stored.
+    await clump.uncheck();
+    await expect(clump).not.toBeChecked();
+    const cleared = (await storedBed(page)).cells.find((c) => c.plantId === "onion" && c.cellX === station!.cellX && c.cellY === station!.cellY);
+    expect(cleared).toBeDefined();
+    expect(cleared!.perStation).toBeUndefined();
+    expect(cleared!.stationSpacingCm).toBeUndefined();
+    expect(cleared!.stationRowSpacingCm).toBeUndefined();
+    await expect(page.getByText("1 Pflanze", { exact: true }).first()).toBeVisible();
   });
 });

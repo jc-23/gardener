@@ -813,17 +813,15 @@ describe("rotate, kind and spacing (inspector)", () => {
     expect(await screen.findByText("planner.kindNoFitSingle")).toBeInTheDocument();
   });
 
-  it("plants per station go through the spacing handler: the row gets the station width; Ctrl+Z restores it", async () => {
+  it("the clump switch goes through the spacing handler: the row gets the station width; Ctrl+Z restores it", async () => {
     seed([{ ...freeBed, cells: [potatoRow] }]);
     // The station fields need the plant's multisow switch.
     useStore.setState({ customPlants: [{ ...plants.find((p) => p.id === "potato")!, multisow: true }] });
     const { blocks } = renderWithToasts();
     await userEvent.click(blocks()[0]);
-    const field = screen.getAllByLabelText("planner.perStation")[0];
-    await userEvent.clear(field);
-    await userEvent.type(field, "3{Enter}");
+    await userEvent.click(screen.getByRole("checkbox", { name: "planner.clump" }));
     // Station spacing 30 × 30 cm (default): the row is 3 cells wide now.
-    expect(bedNow().cells[0]).toMatchObject({ perStation: 3, spanX: 3, spanY: 5 });
+    expect(bedNow().cells[0]).toMatchObject({ perStation: 2, stationSpacingCm: 30, spanX: 3, spanY: 5 });
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(bedNow().cells[0]).toEqual(potatoRow);
   });

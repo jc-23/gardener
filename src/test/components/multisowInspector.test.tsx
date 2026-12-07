@@ -63,11 +63,12 @@ describe("free bed inspector: station fields only for plants sown in stations", 
     expect(perStationField()).toBeUndefined();
   });
 
-  it("onion with the switch on: the field is there", async () => {
+  it("onion with the switch on: the clump switch is there (the fields only once it is on)", async () => {
     seed(freeBed([onion]), [{ ...byId("onion"), multisow: true }]);
     const { cell } = renderPlanner("b1");
     await userEvent.click(cell(0, 0));
-    expect(perStationField()).toBeDefined();
+    expect(screen.getByRole("checkbox", { name: "planner.clump" })).not.toBeChecked();
+    expect(perStationField()).toBeUndefined();
   });
 
   it("a station already placed keeps its fields when the switch is off", async () => {
