@@ -1,10 +1,10 @@
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
-import { multisowPreset, sowsInStations } from "@/lib/multisow";
+import { DEFAULT_STATION_CM, multisowPreset, sowsInStations } from "@/lib/multisow";
 
 export const FREE_CELL_CM = 10;
 export const NEIGHBOUR_GAP_CM = 30;
-export const DEFAULT_STATION_CM = 30;
+export { DEFAULT_STATION_CM };
 
 export interface Rect {
   x: number;

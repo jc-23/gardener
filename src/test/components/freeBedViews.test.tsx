@@ -164,7 +164,7 @@ describe("free bed editor: singles and rows as tiles", () => {
     expect(blocks()).toHaveLength(2);
     for (const b of blocks()) {
       expect(b).toHaveAttribute("data-kind", "single");
-      expect(b).toHaveAttribute("aria-label", "Gurke, Einzelpflanze");
+      expect(b).toHaveAttribute("aria-label", "Gurke, Einzeln");
       expect(b.querySelectorAll("[data-tile]")).toHaveLength(0);
     }
   });

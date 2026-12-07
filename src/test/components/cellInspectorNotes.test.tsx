@@ -8,6 +8,11 @@ import plants from "@/data/plants.json";
 
 const plant = (plants as Plant[]).find((p) => p.id === "tomato")!;
 
+// usePointerFine (move shortcut hint) reads matchMedia, which jsdom lacks.
+window.matchMedia ??= ((query: string) => ({
+  matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {},
+})) as unknown as typeof window.matchMedia;
+
 function renderInspector(notes?: string) {
   const cell: CellPlanting = { cellX: 0, cellY: 0, plantId: plant.id, notes };
   const bed: Bed = { id: "b1", name: "Bed 1", x: 0, y: 0, width: 4, height: 4, cells: [cell], environmentType: "outdoor_bed" };
@@ -15,7 +20,7 @@ function renderInspector(notes?: string) {
     <MemoryRouter>
       <CellInspector
         gardenId="g1" bed={bed} cell={cell} plant={plant} frostProtectionWeeks={0} conflictPartners={[]}
-        onClose={() => {}} onPlantMore={() => {}} onRemove={() => {}} onUpdate={() => {}}
+        onClose={() => {}} onPlantMore={() => {}} onRemove={() => {}} onUpdate={() => {}} onMove={() => {}}
       />
     </MemoryRouter>,
   );

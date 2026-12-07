@@ -88,7 +88,7 @@ describe("inspector of a row: length in cm", () => {
   it("shows kind, length, direction and the plant count instead of length and width fields", async () => {
     await selectOnion();
     expect(radio("Reihe")).toBeChecked();
-    expect(radio("Einzelpflanze")).not.toBeChecked();
+    expect(radio("Einzeln")).not.toBeChecked();
     expect(screen.getByLabelText(FIELD)).toHaveValue(50);
     expect(screen.getByLabelText(FIELD)).toHaveAttribute("step", "10");
     expect(radio("Längs")).toBeChecked();
@@ -160,7 +160,7 @@ describe("inspector of a single plant and of the kind", () => {
   it("shows the size, 'Drehen' and one plant; no length or direction", async () => {
     seed([single, lettuce]);
     await selectOnion();
-    expect(radio("Einzelpflanze")).toBeChecked();
+    expect(radio("Einzeln")).toBeChecked();
     expect(screen.getAllByText("40 × 100 cm").length).toBeGreaterThan(0);
     expect(screen.getByText("1 Pflanze")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Drehen" })).toBeInTheDocument();
@@ -202,12 +202,12 @@ describe("inspector of a single plant and of the kind", () => {
   it("the kind toggle calls kind: single → row and back, nothing for the current kind", async () => {
     seed([single, lettuce]);
     await selectOnion();
-    await userEvent.click(radio("Einzelpflanze"));
+    await userEvent.click(radio("Einzeln"));
     expect(onionNow().kind).toBe("single");
     await userEvent.click(radio("Reihe"));
     expect(onionNow().kind).toBe("row");
     expect(screen.getByLabelText(FIELD)).toBeInTheDocument();
-    await userEvent.click(radio("Einzelpflanze"));
+    await userEvent.click(radio("Einzeln"));
     expect(onionNow().kind).toBe("single");
   });
 });
@@ -218,16 +218,15 @@ describe("inspector: multisowing", () => {
     await selectOnion();
     expect(screen.queryByLabelText(/in der Reihe/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Empfehlung/)).not.toBeInTheDocument();
-    await setField(/Pflanzen je Horst/, "5");
-    expect(onionNow().perStation).toBe(5);
-    expect(onionNow().stationSpacingCm).toBeUndefined();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Als Horst setzen" }));
+    expect(onionNow()).toMatchObject({ perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30 });
     expect(screen.getByLabelText(/in der Reihe/)).toHaveValue(30);
     expect(screen.getByLabelText(/zwischen den Reihen/)).toHaveValue(30);
     expect(screen.getByText("4 Horste à 5 = 20 Pflanzen")).toBeInTheDocument();
   });
 
   it("a station spacing already set is kept; back to 1 hides the spacing fields", async () => {
-    seed([{ ...onionBlock, spanY: 10, perStation: 1, stationSpacingCm: 25, stationRowSpacingCm: 25 }, lettuce]);
+    seed([{ ...onionBlock, spanY: 10, perStation: 2, stationSpacingCm: 25, stationRowSpacingCm: 25 }, lettuce]);
     await selectOnion();
     await setField(/Pflanzen je Horst/, "3");
     expect(onionNow()).toMatchObject({ perStation: 3, stationSpacingCm: 25, stationRowSpacingCm: 25 });

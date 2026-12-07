@@ -4,6 +4,9 @@ import { Sun, Droplets, Ruler, Check, TriangleAlert, CalendarDays } from "lucide
 import { addWeeks } from "date-fns";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import type { Plant } from "@/types/plant";
+import type { CellPlanting } from "@/types/garden";
+import { isClump } from "@/lib/multisow";
+import { DEFAULT_STATION_CM } from "@/lib/blocks";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -19,13 +22,17 @@ interface Props {
   frostProtectionWeeks?: number;
   /** Planting date of the selected cell (yyyy-mm-dd): shows the harvest range instead of the days. */
   plantedDate?: string;
+  /** The planting being inspected: a clump shows its clump values instead of the single-plant spacing. */
+  planting?: Pick<CellPlanting, "perStation" | "stationSpacingCm" | "stationRowSpacingCm">;
+  /** Free bed (clump size in cm) as opposed to a grid bed. */
+  free?: boolean;
 }
 
 /**
  * Compact plant facts for the planner side panel: needs, dates for this
  * season (already shifted for the bed's frost protection) and neighbours.
  */
-export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtectionWeeks = 0, plantedDate }: Props) {
+export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtectionWeeks = 0, plantedDate, planting, free = false }: Props) {
   const { t } = useTranslation();
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
@@ -48,10 +55,20 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
     ? plantedHarvestWindow(plant, [plantedDate], { lastFrostDate, now, protectionWeeks: frostProtectionWeeks })
     : null;
 
+  const clumpText = planting && isClump(planting)
+    ? free
+      ? t("planner.clumpFacts", {
+          n: formatNumber(planting.perStation ?? 1),
+          w: formatNumber(planting.stationSpacingCm ?? DEFAULT_STATION_CM),
+          h: formatNumber(planting.stationRowSpacingCm ?? DEFAULT_STATION_CM),
+        })
+      : t("planner.clumpFactsGrid", { n: formatNumber(planting.perStation ?? 1) })
+    : null;
+
   const facts = [
     { icon: Sun, text: t(`plants.sun.${plant.sunRequirement}`) },
     { icon: Droplets, text: t(`plants.water.${plant.waterNeed}`) },
-    { icon: Ruler, text: t("planner.spacing", { value: formatNumber(plant.spacingCm) }) },
+    { icon: Ruler, text: clumpText ?? t("planner.spacing", { value: formatNumber(plant.spacingCm) }) },
   ];
 
   const neighbourChips = (ids: string[], good: boolean) => (
