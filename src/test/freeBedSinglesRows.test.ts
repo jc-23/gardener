@@ -4,7 +4,7 @@ import type { Plant } from "@/types/plant";
 import {
   kindOf, footprint, rowLengthCells, stationCount, stationCentresCm, centresInBed, fitsPlanting,
   plantCount, blockAreaM2, tooTight, anchorTopLeft, newPlanting, rotatePlanting, switchKind, refitSpacing,
-  clampRowResize, clipBed, DEFAULT_ROW_CM,
+  clampRowResize, clipBed, DEFAULT_ROW_CM, rowLengthRect,
 } from "@/lib/blocks";
 
 const cucumber = { spacingCm: 40, rowSpacingCm: 100 } as Plant;
@@ -362,5 +362,23 @@ describe("rows without a station (shorter than one spacing)", () => {
   it("clampRowResize cannot push it out of the bed", () => {
     const at = { ...g0, cellY: 17 };
     expect(clampRowResize({ ...bed, cells: [at] }, at, { x: 0, y: 25, w: 3, h: 1 }, garlic)).toEqual({ x: 0, y: 17, w: 3, h: 2 }); // one station at 180 cm, on the edge
+  });
+});
+
+describe("row length typed in the inspector", () => {
+  it("an overhanging garlic row set to the bed width moves into the bed (Beet 8)", () => {
+    expect(rowLengthRect(bed, g9, 12, garlic)).toEqual({ x: 0, y: 5, w: 12, h: 3 });
+  });
+  it("keeps the overhang when the length still fits from where it starts", () => {
+    expect(rowLengthRect(bed, g9, 14, garlic)).toEqual({ x: -1, y: 5, w: 14, h: 3 });
+  });
+  it("a row inside the bed keeps its start; the far end moves", () => {
+    expect(rowLengthRect(bed, on, 8, onion)).toEqual({ x: 0, y: 0, w: 8, h: 3 });
+  });
+  it("too long for the bed is still clamped to what fits", () => {
+    const row = { ...on, cellX: 2, spanX: 6, perStation: 1 } as CellPlanting;
+    const got = rowLengthRect(bed, row, 30, onion);
+    expect(got.w).toBeLessThan(30);
+    expect(fitsPlanting(bed, { ...row, cellX: got.x, spanX: got.w }, onion, row)).toBe(true);
   });
 });
