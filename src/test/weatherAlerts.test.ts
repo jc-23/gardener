@@ -296,6 +296,22 @@ describe("frost risk per bed (map pins, warning and weather page share it)", () 
     expect(frostRiskByBed(dated, plantMap, frost(-1))[0]?.plantIds).toEqual(["pumpkin", "bean"]);
   });
 
+  it("a leek planted out after the last frost is not pinned", () => {
+    const leek = { ...plantMap.get("leek")!, transplantWeeks: 6 };
+    const map = new Map([...plantMap, ["leek", leek]]);
+    expect(frostRiskByBed([bed("lauch", "outdoor_bed", ["leek"])], map, frost(-1))).toHaveLength(0);
+  });
+
+  it("celery and endive are pinned now", () => {
+    expect(frostRiskByBed([bed("salat", "outdoor_bed", ["celery", "endive"])], plantMap, frost(-1))[0]?.plantIds).toEqual(["celery", "endive"]);
+  });
+
+  it("a custom plant without the value counts as tender", () => {
+    const custom = { ...plantMap.get("lettuce")!, id: "custom-x", transplantWeeks: -2, harvestEndsAtFrost: undefined };
+    const map = new Map([...plantMap, ["custom-x", custom]]);
+    expect(frostRiskByBed([bed("eigen", "outdoor_bed", ["custom-x"])], map, frost(-1))[0]?.plantIds).toEqual(["custom-x"]);
+  });
+
   it("no frost, no risk", () => {
     expect(frostRiskByBed(beds, plantMap, null)).toHaveLength(0);
   });

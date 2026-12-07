@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
+import { endsAtFrost } from "@/lib/season";
 
 const plants = plantsData as Plant[];
 
@@ -79,5 +80,21 @@ describe("catalogue multisow presets (Dowding, pole bean)", () => {
 
   it("the switch is off for every catalogue plant", () => {
     expect(plants.filter((p) => p.multisow === true)).toEqual([]);
+  });
+});
+
+describe("harvest ends at the first frost (frost hardiness at harvest)", () => {
+  const TENDER = ["tomato", "pepper", "eggplant", "cucumber", "zucchini", "pumpkin", "squash", "basil", "bean", "corn", "sunflower", "celery", "endive"];
+
+  it("every catalogue plant says whether its harvest ends at the first frost", () => {
+    const catalogue = plantsData as Plant[];
+    for (const p of catalogue) expect(typeof p.harvestEndsAtFrost, p.id).toBe("boolean");
+    expect(catalogue.filter((p) => p.harvestEndsAtFrost).map((p) => p.id).sort()).toEqual([...TENDER].sort());
+  });
+
+  it("endsAtFrost: missing counts as yes", () => {
+    expect(endsAtFrost({})).toBe(true);
+    expect(endsAtFrost({ harvestEndsAtFrost: true })).toBe(true);
+    expect(endsAtFrost({ harvestEndsAtFrost: false })).toBe(false);
   });
 });
