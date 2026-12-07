@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Search, Plus, SearchX, ChevronRight } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
-import { usePlants, usePlantMap } from "@/hooks/usePlants";
+import { useBuiltinPlants, usePlants, usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
 import { useVisibleAgendaRows } from "@/components/calendar/PlantableNowList";
@@ -26,9 +26,12 @@ const categories: CategoryFilter[] = ["all", "now", "vegetable", "fruit", "berry
 export function PlantList() {
   const { t } = useTranslation();
   const plants = usePlants();
+  // "Eigene" marks plants the user created, not catalogue plants with edited values.
+  const builtinPlants = useBuiltinPlants();
+  const builtinIds = useMemo(() => new Set(builtinPlants.map((p) => p.id)), [builtinPlants]);
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
-  const { gardens, customPlants } = useStore(useShallow((s) => ({ gardens: s.gardens, customPlants: s.customPlants })));
+  const { gardens } = useStore(useShallow((s) => ({ gardens: s.gardens })));
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -105,7 +108,8 @@ export function PlantList() {
           plant={selected}
           onBack={() => openPlant(null)}
           onSelectPlant={openPlant}
-          onEdit={customPlants.some((p) => p.id === selected.id) ? () => openEdit(selected) : undefined}
+          // Every plant is editable: catalogue plants are saved as an override with their id.
+          onEdit={() => openEdit(selected)}
         />
         {form}
       </>
@@ -190,7 +194,7 @@ export function PlantList() {
         // Phones: one surface with hairlines (DESIGN_SYSTEM §4, no card per row); wider screens: a tile grid.
         <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent">
           {filtered.map((plant) => (
-            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={customPlants.some((p) => p.id === plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
+            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={!builtinIds.has(plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
           ))}
         </div>
       )}
