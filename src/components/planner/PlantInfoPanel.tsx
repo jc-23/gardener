@@ -8,6 +8,7 @@ import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { toDate } from "@/lib/format";
+import { plantedHarvestWindow } from "@/lib/season";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { useToday } from "@/hooks/useToday";
@@ -16,17 +17,19 @@ interface Props {
   plant: Plant;
   /** Weeks of frost protection of the bed (greenhouse etc.) — shifts dates earlier. */
   frostProtectionWeeks?: number;
+  /** Planting date of the selected cell (yyyy-mm-dd): shows the harvest range instead of the days. */
+  plantedDate?: string;
 }
 
 /**
  * Compact plant facts for the planner side panel: needs, dates for this
  * season (already shifted for the bed's frost protection) and neighbours.
  */
-export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtectionWeeks = 0 }: Props) {
+export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtectionWeeks = 0, plantedDate }: Props) {
   const { t } = useTranslation();
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
-  const { formatDate, formatNumber } = useFormat();
+  const { formatDate, formatDateRange, formatNumber } = useFormat();
   const { lastFrostDate } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate })));
 
   // This season's frost day, even if the stored date is from an earlier year.
@@ -40,6 +43,10 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
   add(t("plants.details.sowIndoors"), plant.sowIndoorsWeeks);
   add(t("plants.details.sowOutdoors"), plant.sowOutdoorsWeeks);
   add(t("plants.details.transplant"), plant.transplantWeeks);
+
+  const harvestWindow = plantedDate
+    ? plantedHarvestWindow(plant, [plantedDate], { lastFrostDate, now, protectionWeeks: frostProtectionWeeks })
+    : null;
 
   const facts = [
     { icon: Sun, text: t(`plants.sun.${plant.sunRequirement}`) },
@@ -76,7 +83,7 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
         ))}
       </ul>
 
-      {(timings.length > 0 || plant.harvestDaysMin > 0) && (
+      {(timings.length > 0 || plant.harvestDaysMin > 0 || harvestWindow) && (
         <div>
           <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
             <CalendarDays size={14} aria-hidden="true" />
@@ -89,10 +96,23 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
                 <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">{formatDate(tm.date, "short")}</dd>
               </div>
             ))}
-            <dt className="text-gray-500 dark:text-gray-400">{t("planner.harvestAfter")}</dt>
-            <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">
-              {t("planner.daysRange", { min: formatNumber(plant.harvestDaysMin), max: formatNumber(plant.harvestDaysMax) })}
-            </dd>
+            {plantedDate && harvestWindow ? (
+              <>
+                <dt className="text-gray-500 dark:text-gray-400">{t("planner.planted")}</dt>
+                <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">{formatDate(plantedDate, "short")}</dd>
+                <dt className="text-gray-500 dark:text-gray-400">{t("planner.harvestReady")}</dt>
+                <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">
+                  {formatDateRange(harvestWindow.start, harvestWindow.end)}
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt className="text-gray-500 dark:text-gray-400">{t("planner.harvestAfter")}</dt>
+                <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">
+                  {t("planner.daysRange", { min: formatNumber(plant.harvestDaysMin), max: formatNumber(plant.harvestDaysMax) })}
+                </dd>
+              </>
+            )}
           </dl>
         </div>
       )}

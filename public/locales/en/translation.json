@@ -509,6 +509,8 @@
     "plantRemoved": "{{name}} removed",
     "thisSeason": "Dates this season",
     "harvestAfter": "Ready to harvest after",
+    "planted": "Planted",
+    "harvestReady": "Ready to harvest",
     "daysRange": "{{min}}–{{max}} days",
     "spacing": "{{value}} cm spacing",
     "bedNamePlaceholder": "e.g. South raised bed",

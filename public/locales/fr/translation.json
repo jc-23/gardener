@@ -532,6 +532,8 @@
     "plantRemoved": "{{name}} retirée",
     "thisSeason": "Dates de cette saison",
     "harvestAfter": "Récoltable après",
+    "planted": "Planté",
+    "harvestReady": "Prêt à récolter",
     "daysRange": "{{min}}–{{max}} jours",
     "spacing": "{{value}} cm d’espacement",
     "bedNamePlaceholder": "p. ex. Carré sud",
