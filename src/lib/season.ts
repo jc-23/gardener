@@ -52,15 +52,23 @@ export function isContinuousCropper(plant: Plant): boolean {
   return CONTINUOUS.has(plant.id);
 }
 
+/** Does the harvest end with the first frost (frost-tender at harvest)? Missing counts as yes. */
+export function endsAtFrost(plant: Pick<Plant, "harvestEndsAtFrost">): boolean {
+  return plant.harvestEndsAtFrost !== false;
+}
+
 /**
- * End of a harvest window: `ownEnd` (planting + max days), or the autumn frost
- * (`seasonEnd`) for a continuous cropper. The frost date is a rough estimate;
- * when it falls before the window even opens, the crop's own days win, so a
- * window never ends before it starts.
+ * End of a harvest window from the plant's frost hardiness at harvest. Hardy
+ * (`endsAtFrost` no): its own days (`ownEnd`, planting + max days). Tender: the
+ * autumn frost (`seasonEnd`) ends it at the latest, and a continuous cropper
+ * bears right until then. The frost date is a rough estimate; when it falls
+ * before the window even opens, the crop's own days win, so a window never ends
+ * before it starts.
  */
 function harvestEnd(plant: Plant, start: Date, ownEnd: Date, seasonEnd: Date): Date {
-  if (!isContinuousCropper(plant)) return ownEnd;
-  return seasonEnd < start ? ownEnd : seasonEnd;
+  if (!endsAtFrost(plant) || seasonEnd < start) return ownEnd;
+  if (isContinuousCropper(plant)) return seasonEnd;
+  return ownEnd < seasonEnd ? ownEnd : seasonEnd;
 }
 
 export function isPerennial(plant: Plant): boolean {
@@ -109,8 +117,7 @@ export function getPhaseWindows(plant: Plant, frost: Date, opts: { frostProtecti
   if (base && plant.harvestDaysMax < 200) {
     const start = addDays(base, plant.harvestDaysMin);
     const ownEnd = addDays(addWeeks(base, transplant ? PHASE_WEEKS.transplant : PHASE_WEEKS.sowOutdoors), plant.harvestDaysMax);
-    // Continuous croppers bear until the autumn frost — not shorter, and not
-    // longer either (rosemary's 180 days would otherwise outlast its bed mates).
+    // Tender crops end at the autumn frost at the latest; continuous croppers bear until then.
     const end = harvestEnd(plant, start, ownEnd, addWeeks(estimateFirstFrost(frost), protection));
     windows.push({ phase: "harvest", start, end });
   }
@@ -154,7 +161,7 @@ export function plantedHarvestWindow(
   const start = addDays(Math.min(...times), plant.harvestDaysMin);
   let end = addDays(Math.max(...times), plant.harvestDaysMax);
   if (season) {
-    // Bears until the frost — not shorter, not longer (same rule as getPhaseWindows).
+    // Same rule as getPhaseWindows.
     end = harvestEnd(plant, start, end, addWeeks(estimateFirstFrost(seasonFrost(season.lastFrostDate, season.now)), season.protectionWeeks));
   }
   return { start, end };

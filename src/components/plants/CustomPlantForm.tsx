@@ -16,6 +16,8 @@ import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, type PlantFamily } from "@/data/plantFamilies";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { endsAtFrost } from "@/lib/season";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -55,11 +57,13 @@ interface Draft {
   rowSpacingCustom: boolean;
   harvestMin: number;
   harvestMax: number;
+  /** Frost hardiness at harvest: true = the harvest ends with the first frost. */
+  harvestEndsAtFrost: boolean;
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
-  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0,
+  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEndsAtFrost: true,
 };
 
 const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
@@ -73,7 +77,7 @@ function toDraft(p?: Plant): Draft {
     name: p.displayName ?? "", category: p.category, family: p.family ?? "", sowing: sowingDraftOf(p),
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
-    harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
+    harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax, harvestEndsAtFrost: endsAtFrost(p),
   };
 }
 
@@ -83,6 +87,7 @@ function valuesOf(d: Draft): PlantFormValues {
     name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
     spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
+    harvestEndsAtFrost: d.harvestEndsAtFrost,
     family: d.family || undefined, ...sowingFields(d.sowing),
   };
 }
@@ -147,6 +152,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       rowSpacingCm: draft.rowSpacingCm,
       harvestDaysMin: draft.harvestMin,
       harvestDaysMax: draft.harvestMax,
+      harvestEndsAtFrost: draft.harvestEndsAtFrost,
       family: draft.family || undefined,
       ...sowingFields(draft.sowing),
     };
@@ -346,6 +352,13 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
               />
             </div>
             {!harvestError && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t(draft.sowing.mode === "indoors" ? "plants.form.daysAfterTransplant" : "plants.form.daysAfterSowing")}</p>}
+            {/* Frost hardiness at harvest: on, the harvest ends with the first frost at the latest. */}
+            <Checkbox
+              className="mt-2"
+              label={t("plants.form.harvestEndsAtFrost")}
+              checked={draft.harvestEndsAtFrost}
+              onChange={(e) => patch({ harvestEndsAtFrost: e.target.checked })}
+            />
           </div>
           {/* Row spacing follows spacing + 10 cm until set by hand; the link couples it again. */}
           <div className="grid grid-cols-2 items-start gap-4">

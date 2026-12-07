@@ -13,7 +13,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useAddBed } from "@/hooks/useAddBed";
 import { useFormat } from "@/hooks/useFormat";
 import { intlLocale } from "@/lib/format";
-import { getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { endsAtFrost, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
 import { plantYieldKg } from "@/lib/metrics";
 import { PHASE_META, PhaseSwatch, phaseFill } from "@/components/ui/phase";
 import type { Plant } from "@/types/plant";
@@ -34,7 +34,6 @@ import { EnvironmentChip } from "@/components/planner/environment";
 import { useToday } from "@/hooks/useToday";
 import { useWeatherGlance } from "@/hooks/useWeatherGlance";
 import { useFrostSummary } from "@/components/weather/frost";
-import { isFrostSensitive } from "@/lib/weatherAlerts";
 import { toDate } from "@/lib/format";
 
 interface PlantDetailProps {
@@ -242,7 +241,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
     const first = frostSummary?.summary.nights.find((n) => n.tempMin <= 0);
     // Only for a crop that actually stands in a bed: no "jetzt abernten" without plants.
     const planted = gardens.some((g) => g.beds.some((bd) => bd.cells.some((c) => c.plantId === plant.id)));
-    if (!first || !planted || context.protection > 0 || !isFrostSensitive(plant)) return null;
+    if (!first || !planted || context.protection > 0 || !endsAtFrost(plant)) return null;
     const inHarvest = phases.some((p) => p.key === "harvest" && p.start <= today && p.end >= today);
     return inHarvest ? toDate(first.date) : null;
   }, [frostSummary, context.protection, plant, phases, today, gardens]);
@@ -374,6 +373,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
             ? formatNumber(plant.harvestDaysMin)
             : `${formatNumber(plant.harvestDaysMin)}–${formatNumber(plant.harvestDaysMax)}`}
           unit={t("plants.detail.harvestDaysUnit")}
+          hint={endsAtFrost(plant) ? t("plants.detail.endsAtFrost") : undefined}
         />
         <StatCard
           icon={Scale}
