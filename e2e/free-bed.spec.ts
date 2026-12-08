@@ -309,6 +309,66 @@ test.describe("free bed on the desktop", () => {
     ]);
   });
 
+  /** Resizes the stored free bed and puts `cells` in it, then opens it. */
+  async function reshapeBed(page: Page, width: number, height: number, cells: object[]) {
+    const bedId = await page.evaluate(({ width, height, cells }) => {
+      const data = JSON.parse(localStorage.getItem("gardener-storage")!);
+      const bed = data.state.gardens[0].beds[0];
+      Object.assign(bed, { width, height, cells });
+      localStorage.setItem("gardener-storage", JSON.stringify(data));
+      return bed.id as string;
+    }, { width, height, cells });
+    await page.goto(`/#/planner?bed=${bedId}`);
+    await page.reload();
+  }
+
+  async function pickPumpkin(page: Page) {
+    const palette = page.locator("aside");
+    await palette.getByPlaceholder("Pflanzen suchen …").fill("Kürbis");
+    await palette.getByRole("button", { name: /^Kürbis/ }).first().click();
+    await expect(page.getByText("Kürbis setzen").first()).toBeVisible();
+  }
+
+  test("too tight: a pumpkin goes into a 90 cm gap with ⚠; R turns it across", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const bean = (x: number, w: number) => ({ cellX: x, cellY: 0, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: 25 });
+    await reshapeBed(page, 16, 25, [bean(0, 3), bean(12, 4)]);
+    await pickPumpkin(page);
+    await cell(page, 7, 12).click();
+    await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ plantId: "pumpkin", cellX: 3, spanX: 9, spanY: 20 });
+    await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(1);
+
+    // A bed 2,5 m wide and 1,2 m long: the pumpkin only fits across.
+    await reshapeBed(page, 25, 12, []);
+    await pickPumpkin(page);
+    await cell(page, 12, 6).hover();
+    await expect(page.locator('[data-preview][data-fits="false"]')).toHaveCount(1);
+    await page.keyboard.press("r");
+    await expect(page.locator('[data-preview][data-fits="true"]')).toHaveCount(1);
+    await cell(page, 12, 6).click();
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ plantId: "pumpkin", rowDir: "width", spanX: 20, spanY: 10 });
+  });
+
+  test("dragging a pumpkin with the mouse over a gap 10 cm too narrow: red preview, nothing moves (drag stays full size)", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const bean = (x: number, w: number) => ({ cellX: x, cellY: 0, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: 25 });
+    const pumpkin = { cellX: 16, cellY: 0, plantId: "pumpkin", kind: "single", rowDir: "length", spanX: 10, spanY: 20 };
+    await reshapeBed(page, 30, 25, [bean(0, 3), bean(12, 4), pumpkin]);
+    const block = page.locator('[data-bed-grid] [data-block][data-x="16"]');
+    const from = await centre(block);
+    const to = await centre(cell(page, 7, 10));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    // Beans are good neighbours: a "good" mark in the gap would promise a drop that is then refused.
+    await expect(page.locator('[data-bed-grid] [data-hint]')).not.toHaveCount(0);
+    await expect(cell(page, 7, 10)).not.toHaveAttribute("data-hint", /.+/);
+    await page.mouse.up();
+    await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ cellX: 16, cellY: 0, spanX: 10, spanY: 20 });
+  });
+
   test("palette drag: the preview shows exactly where the drop lands, also after scrolling during the drag", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 600 });
     await seed(page);

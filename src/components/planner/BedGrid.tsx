@@ -997,13 +997,22 @@ function FreeBedCells({
         key="placement-preview"
         data-preview
         data-fits={shownPreview.fits ? "true" : "false"}
+        data-tight={shownPreview.fits && shownPreview.tight ? "true" : undefined}
         aria-hidden="true"
         className={cn(
-          "pointer-events-none z-20 m-px rounded-md border-2",
-          shownPreview.fits ? "border-positive bg-positive/15" : "border-dashed border-danger bg-danger/10",
+          "pointer-events-none relative z-20 m-px rounded-md border-2",
+          !shownPreview.fits ? "border-dashed border-danger bg-danger/10"
+            : shownPreview.tight ? "border-warning bg-warning/15" : "border-positive bg-positive/15",
         )}
         style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
-      />,
+      >
+        {/* Too tight: set smaller than the plant needs (within the limit), marked like a tight planting. */}
+        {shownPreview.fits && shownPreview.tight && (
+          <span className="absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">
+            <TriangleAlert size={10} strokeWidth={2.5} />
+          </span>
+        )}
+      </div>,
     );
   }
 

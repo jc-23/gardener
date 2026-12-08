@@ -1,6 +1,6 @@
 import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -63,7 +63,10 @@ interface Props {
   /** Free beds, touch: the first tap's cell, shown as the preview until the second tap. */
   previewAt?: CellPos | null;
   /** Free beds, touch: what the shown preview means ("tap again" / "does not fit here"). */
-  previewHint?: "again" | "noFit" | null;
+  previewHint?: "again" | "tight" | "noFit" | null;
+  /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
+  onTurn?: () => void;
+  turned?: boolean;
   onBack: () => void;
   onStopMode: () => void;
   onSelectCell: (x: number, y: number) => void;
@@ -94,7 +97,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -107,6 +110,14 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const sideBySide = bed.height > bed.width;
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
   const free = isFreeBed(bed);
+  const hintText = previewHint === "again" ? t("planner.tapAgain")
+    : previewHint === "tight" ? `${t("planner.previewTight")} ${t("planner.tapAgain")}`
+      : previewHint === "noFit" ? t("planner.previewNoFit") : null;
+  // Free beds: ↻ turns what is placed, pasted or moved (the R key does the same).
+  const turnButton = onTurn && isFreeBed(bed) ? (
+    <IconButton icon={RotateCw} label={t("planner.rotatePreview")} aria-pressed={turned} aria-keyshortcuts="R" onClick={onTurn}
+      className={turned ? "bg-garden-200 dark:bg-garden-500/30" : undefined} />
+  ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
@@ -184,11 +195,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}</span>
-              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? t(previewHint === "again" ? "planner.tapAgain" : "planner.previewNoFit") : <Trans
+              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : <Trans
                   i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                   components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
                 />}</span>
             </span>
+            {turnButton}
             <Button size="sm" onClick={onStopMode}>
               <Check size={16} aria-hidden="true" />
               {t("planner.done")}
@@ -199,11 +211,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <Move size={18} aria-hidden="true" className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{t("planner.moving", { plant: getPlantName(movingPlant.id) })}</span>
-              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? t(previewHint === "again" ? "planner.tapAgain" : "planner.previewNoFit") : <Trans
+              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : <Trans
                   i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
                   components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
                 />}</span>
             </span>
+            {turnButton}
             <Button size="sm" variant="secondary" onClick={onStopMode}>
               {t("common.cancel")}
             </Button>

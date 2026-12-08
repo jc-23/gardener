@@ -460,6 +460,8 @@
     "cmPosition": "{{x}} cm von links, {{y}} cm von oben",
     "tapAgain": "Tippe nochmal zum Setzen.",
     "previewNoFit": "Passt hier nicht.",
+    "rotatePreview": "Drehen (R)",
+    "previewTight": "Zu eng – wird kleiner gesetzt.",
     "noRoomHere": "Hier ist kein Platz für diese Pflanze.",
     "rotateNoFit": "Gedreht passt es hier nicht hin.",
     "kindNoFitSingle": "Als Einzelpflanze passt es hier nicht hin.",

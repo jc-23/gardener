@@ -479,6 +479,8 @@
     "cmPosition": "{{x}} cm desde la izquierda, {{y}} cm desde arriba",
     "tapAgain": "Toca otra vez para colocar.",
     "previewNoFit": "No cabe aquí.",
+    "rotatePreview": "Girar (R)",
+    "previewTight": "Demasiado estrecho: se coloca más pequeño.",
     "noRoomHere": "Aquí no hay sitio para esta planta.",
     "rotateNoFit": "Girado no cabe aquí.",
     "kindNoFitSingle": "Como planta individual no cabe aquí.",
