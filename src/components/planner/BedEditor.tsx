@@ -100,6 +100,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-xs dark:border-white/10 dark:bg-gray-900">
+      {/* Header and mode bar stay at the top while the grid scrolls below them; the negative top cancels <main>'s top padding (p-4, md:p-6), which would leave a gap the grid shows through. */}
+      <div data-bed-top className="sticky -top-4 z-20 md:-top-6 rounded-t-xl bg-white dark:bg-gray-900">
       {/* Header */}
       <div data-bed-header className="flex items-center gap-x-2 border-b border-gray-100 px-3 py-3 sm:gap-x-3 sm:px-4 dark:border-white/5">
         <IconButton icon={ArrowLeft} label={t("planner.allBeds")} onClick={onBack} className="-ml-1" />
@@ -145,7 +147,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* Mode bar: always says what a tap on the grid will do */}
       <div
         aria-live="polite"
-        className={`sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
+        className={`flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
           mode === "place"
             ? "border-garden-200 bg-garden-50/95 text-garden-900 backdrop-blur dark:border-garden-500/30 dark:bg-garden-950/90 dark:text-garden-100"
             : mode === "path"
@@ -187,6 +189,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <span className="min-w-0 flex-1 text-sm max-md:hidden">{fine ? t("planner.inspectHintClick") : t("planner.inspectHint")}</span>
           </>
         )}
+      </div>
       </div>
 
       {feedback && (
