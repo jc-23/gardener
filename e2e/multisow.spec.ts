@@ -92,7 +92,7 @@ test.describe("multisowing from the plant's master data", () => {
     const clump = page.getByRole("checkbox", { name: "Als Horst setzen" });
     await expect(clump).toBeChecked();
     await expect(page.getByText("5 Pflanzen je Horst · 30 × 30 cm")).toBeVisible();
-    await page.getByText("Anpassen", { exact: true }).click();
+    await page.getByRole("button", { name: "Horst anpassen" }).first().click();
     await expect(page.getByLabel("Pflanzen je Horst").first()).toHaveValue("5");
 
     // Untick: back to a single plant, no station values stored.
@@ -103,6 +103,7 @@ test.describe("multisowing from the plant's master data", () => {
     expect(cleared!.perStation).toBeUndefined();
     expect(cleared!.stationSpacingCm).toBeUndefined();
     expect(cleared!.stationRowSpacingCm).toBeUndefined();
-    await expect(page.getByText("1 Pflanze", { exact: true }).first()).toBeVisible();
+    // The count stands at the end of the inspector header: "… · 30 × 30 cm · 1 Pflanze".
+    await expect(page.getByText(/ · 1 Pflanze$/).first()).toBeVisible();
   });
 });

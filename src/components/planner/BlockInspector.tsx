@@ -10,10 +10,20 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { ClumpField } from "./ClumpField";
 import {
-  FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount, tooTight,
+  FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
+
+/** "20 Pflanzen" / "1 Horst à 5 Pflanzen" / "4 Horste à 5 = 20 Pflanzen": what a planting of a free bed holds (inspector header). */
+export function blockCountText(t: TFunction, cell: CellPlanting, plant: Plant, bed: Bed, cellCm: number): string {
+  const perStation = cell.perStation ?? 1;
+  const plants = plantCount(cell, plant, bed, cellCm);
+  if (perStation <= 1) return t("planner.blockPlants", { count: plants });
+  return kindOf(cell) === "single"
+    ? t("planner.stationSingle", { count: 1, n: perStation })
+    : t("planner.stationRow", { count: stationCount(cell, plant, cellCm), n: perStation, total: plants });
+}
 
 /** "30 × 100 cm": a planting's size, width × height as in the inspector's body, instead of the grid's "Reihe/Feld". */
 export function blockSizeText(t: TFunction, cell: CellPlanting, cellCm: number, formatNumber: (n: number) => string): string {
@@ -89,8 +99,8 @@ interface Props {
 /**
  * Inspector part for a planting of a free bed: single plant or row; a single shows
  * its size and turns, a row has its length in cm (the south or east end moves, too
- * much is clamped to what fits, with a hint) and its direction. Both: plants per
- * station with the station spacing, and the plants this gives.
+ * much is clamped to what fits, with a hint) and its direction. Both: the clump field. The
+ * plant count and a too-tight warning sit in the inspector header (blockCountText).
  */
 export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM, onResize, onRotate, onKind, onSpacing }: Props) {
   const { t } = useTranslation();
@@ -99,10 +109,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
   const rect = rectOf(cell);
   const kind = kindOf(cell);
   const alongNS = (cell.rowDir ?? "length") === "length";
-  const perStation = cell.perStation ?? 1;
-  const stations = stationCount(cell, plant, cellCm);
-  const plants = plantCount(cell, plant, bed, cellCm);
-  const tight = tooTight(cell, plant, cellCm);
   // Hint after a clamped length, tied to the rect it was given for: a change from
   // elsewhere (undo, handle drag) drops it.
   const [sizeHint, setSizeHint] = useState<{ text: string; rect: string } | null>(null);
@@ -125,12 +131,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
 
   const rowLengthCm = rowLengthCells(cell) * cellCm;
   const sizeText = t("planner.sizeCm", { w: formatNumber(rect.w * cellCm), h: formatNumber(rect.h * cellCm) });
-  const countText =
-    perStation > 1
-      ? kind === "single"
-        ? t("planner.stationSingle", { count: 1, n: perStation })
-        : t("planner.stationRow", { count: stations, n: perStation, total: plants })
-      : t("planner.blockPlants", { count: plants });
 
   return (
     <div className="space-y-3">
@@ -144,17 +144,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
           { value: "row", label: t("planner.kindRow") },
         ]}
       />
-
-      <div className="space-y-1 text-sm font-medium text-gray-900 tabular-nums dark:text-gray-100">
-        <p>{countText}</p>
-        {/* Too tight still counts normally; the warning comes on top. */}
-        {tight && (
-          <p className="flex items-center gap-1.5 text-warning">
-            <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
-            <span>{t("planner.tooTightNeeds", { w: formatNumber(tight.w * cellCm), h: formatNumber(tight.h * cellCm) })}</span>
-          </p>
-        )}
-      </div>
 
       {kind === "single" ? (
         <div className="flex items-center justify-between gap-2">

@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { RotateCcw, Settings } from "lucide-react";
 import type { CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { IconButton } from "@/components/ui/IconButton";
 import { useFormat } from "@/hooks/useFormat";
 import { blockSpacing } from "@/lib/blocks";
 import { MAX_PER_STATION, clumpAdjusted, clumpOffered, clumpUpdates, isClump } from "@/lib/multisow";
@@ -18,12 +21,14 @@ interface Props {
 
 /**
  * "Plant as a clump": the switch copies the plant's preset onto the planting (or clears it);
- * the values stay collapsed under "Adjust". Not offered for a plant that is not sown in
+ * the values stay collapsed behind the gear ("Adjust clump"). Not offered for a plant that is not sown in
  * clumps, unless the planting already is one.
  */
 export function ClumpField({ cell, plant, free, onChange }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
+  // Collapsed by default; the inspector keys this field per planting, so another planting starts closed.
+  const [open, setOpen] = useState(false);
   if (!clumpOffered(plant, cell)) return null;
 
   const on = isClump(cell);
@@ -39,13 +44,15 @@ export function ClumpField({ cell, plant, free, onChange }: Props) {
       <Checkbox label={t("planner.clump")} checked={on} onChange={(e) => onChange(clumpUpdates(plant, e.target.checked, free))} />
       {on && (
         <>
-          <p className="text-sm text-gray-700 tabular-nums dark:text-gray-300">
-            {summary}
-            {clumpAdjusted(cell, plant, free) && <span> ({t("planner.clumpAdjusted")})</span>}
-          </p>
-          <details className="space-y-3 text-sm">
-            <summary className="cursor-pointer font-medium text-gray-700 dark:text-gray-300">{t("planner.clumpAdjust")}</summary>
-            <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-gray-700 tabular-nums dark:text-gray-300">
+              {summary}
+              {clumpAdjusted(cell, plant, free) && <span> ({t("planner.clumpAdjusted")})</span>}
+            </p>
+            <IconButton icon={Settings} label={t("planner.clumpAdjust")} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
+          </div>
+          {open && (
+            <div className="space-y-3 text-sm">
               <NumberField
                 label={t("planner.perStation")}
                 value={perStation}
@@ -79,10 +86,11 @@ export function ClumpField({ cell, plant, free, onChange }: Props) {
                 </fieldset>
               )}
               <Button variant="ghost" size="sm" onClick={() => onChange(clumpUpdates(plant, true, free))}>
+                <RotateCcw size={16} aria-hidden="true" />
                 {t("planner.clumpReset")}
               </Button>
             </div>
-          </details>
+          )}
         </>
       )}
     </div>

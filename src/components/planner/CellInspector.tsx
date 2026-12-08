@@ -16,8 +16,8 @@ import { PlantInfoPanel } from "./PlantInfoPanel";
 import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 import { useFormat } from "@/hooks/useFormat";
-import { cellSizeOf, isFreeBed, type PlantingKind, type Rect } from "@/lib/blocks";
-import { BlockInspector, blockSizeText } from "./BlockInspector";
+import { cellSizeOf, isFreeBed, tooTight, type PlantingKind, type Rect } from "@/lib/blocks";
+import { BlockInspector, blockCountText, blockSizeText } from "./BlockInspector";
 import { ClumpField } from "./ClumpField";
 
 interface Props {
@@ -59,6 +59,8 @@ export const CellInspector = memo(function CellInspector({
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const free = isFreeBed(bed);
+  const cellCm = cellSizeOf(bed, gridCellSizeCm);
+  const tight = free ? tooTight(cell, plant, cellCm) : null;
   const navigate = useNavigate();
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
@@ -86,12 +88,20 @@ export const CellInspector = memo(function CellInspector({
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {bed.name} · {free
-              ? blockSizeText(t, cell, cellSizeOf(bed, gridCellSizeCm), formatNumber)
+              ? `${blockSizeText(t, cell, cellCm, formatNumber)} · ${blockCountText(t, cell, plant, bed, cellCm)}`
               : t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
           </p>
         </div>
         <IconButton icon={X} label={t("planner.closeInspector")} onClick={onClose} className="-mt-1 -mr-1" />
       </div>}
+
+      {/* Too tight still counts normally; the warning sits right under the header (the mobile peek shows only actions). */}
+      {tight && !compact && (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
+          <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
+          <span>{t("planner.tooTightNeeds", { w: formatNumber(tight.w * cellCm), h: formatNumber(tight.h * cellCm) })}</span>
+        </p>
+      )}
 
       {conflictPartners.length > 0 && (
         <div role="note" className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning dark:bg-warning/15">
@@ -147,8 +157,8 @@ export const CellInspector = memo(function CellInspector({
       ) : <>
       {free && onResizeBlock && onRotate && onKind && onSpacing && (
         <BlockInspector
-          // A new block (or a moved corner) starts without the last block's hint.
-          key={`${cell.cellX}-${cell.cellY}`}
+          // A new block (a moved corner or another plant) starts without the last block's hint and with the clump gear closed.
+          key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`}
           bed={bed}
           cell={cell}
           plant={plant}
@@ -160,7 +170,7 @@ export const CellInspector = memo(function CellInspector({
         />
       )}
       {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
-      {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
+      {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
       <div className="space-y-3">
         <Input
           label={t("planner.variety")}

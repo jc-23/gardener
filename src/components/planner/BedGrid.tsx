@@ -445,6 +445,8 @@ interface BlockCardProps {
   /** Plants of the planting (stations × plants per station). */
   plants: number;
   tooTight: boolean;
+  /** All row tags of the bed in the airy form (it fits above the icon in every row). */
+  airyRowTags: boolean;
   conflict: boolean;
   selected: boolean;
   moving: boolean;
@@ -456,6 +458,13 @@ interface BlockCardProps {
 
 /** Below this many px per plant along a row, the row is drawn as one strip instead of tiles. */
 const MIN_TILE_PX = 16;
+/** Rows: the name tag needs this much across the row; narrower north–south rows write it upright. */
+const ROW_LABEL_MIN_PX = 14;
+const ROW_LABEL_UPRIGHT_PX = 56;
+/** Airy row tags: the free height they need above the first tile's icon. */
+const ROW_TAG_AIRY_PX = 22;
+/** Small singles: from this width the tag runs across the top, narrower ones write it upright. */
+const SINGLE_TAG_ACROSS_PX = 32;
 /** The card sits 1 px inside its cells (m-px) and has a 1 px border: its content starts 2 px in. */
 const CARD_INSET = 2;
 
@@ -469,6 +478,28 @@ const DASHED: Record<Side, CSSProperties> = {
 const TILE_FILL = "bg-[color-mix(in_oklab,var(--tint)_22%,white)] dark:bg-[color-mix(in_oklab,var(--tint)_18%,var(--color-gray-900))]";
 
 /**
+ * Free height (px) above the centred icon (and ×N) of a tiled row's first tile, where its horizontal name tag
+ * sits (Infinity when its tiles show nothing to cover); null for a planting without such a tag (single, strip,
+ * upright tag, too thin for text).
+ * East–west the tag spans several tiles, so only the row's height counts.
+ */
+export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cellSize: number): number | null {
+  if (kindOf(cell) === "single") return null;
+  const full = rectOf(cell);
+  const along = (cell.rowDir ?? "length") === "length";
+  const acrossPx = (along ? full.w : full.h) * cellSize;
+  const stepPx = (blockSpacing(cell, plant).inRowCm / cellCm) * cellSize;
+  if (acrossPx < ROW_LABEL_MIN_PX || (along && acrossPx < ROW_LABEL_UPRIGHT_PX) || stepPx < MIN_TILE_PX) return null;
+  if (stationCentresCm(cell, plant, cellCm).length === 0) return null;
+  const iconPx = Math.min(stepPx, acrossPx) >= 20 ? Math.max(10, Math.min(28, Math.round(Math.min(stepPx, acrossPx) * 0.55))) : 0;
+  const multiPx = (cell.perStation ?? 1) > 1 ? 12 : 0;
+  // Tiles too small for an icon (and without ×N): the tag hides nothing, any form fits.
+  if (iconPx === 0 && multiPx === 0) return Infinity;
+  const tileH = along ? stepPx : acrossPx;
+  return (tileH - iconPx - multiPx) / 2;
+}
+
+/**
  * A planting of a free bed: one card over the part of its rect inside the bed
  * (sides that stick out over the edge are dashed). A single is one tile; a row is a
  * faint frame with one tile per plant (or a strip with the count when the tiles would be
@@ -476,7 +507,7 @@ const TILE_FILL = "bg-[color-mix(in_oklab,var(--tint)_22%,white)] dark:bg-[color
  * planting's top-left cell; while it is being moved, the tapped cell.
  */
 export const BlockCard = memo(function BlockCard({
-  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, conflict, selected, moving, draggable, cellSize, onActivate,
+  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate,
 }: BlockCardProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -507,14 +538,45 @@ export const BlockCard = memo(function BlockCard({
   };
   for (const side of overhang) Object.assign(style, DASHED[side]);
   const multi = perStation > 1 ? `×${formatNumber(perStation)}` : null;
+  const notesShown = !!cell.notes && shown.w * cellSize >= 40 && shown.h * cellSize >= 40;
+
+  // Small singles (under 3 × 3 cells, or too narrow on screen for a word under the icon) name their variety
+  // (else the plant) in a tag on top and move the icon down; narrower than a short word, the tag runs upright.
+  // The icon always stays visible below the tag; a tag without room for a couple of letters is left out.
+  // Small means on screen: a single drawn large (zoom, bed pulled wider) looks like any large one.
+  const small = shown.w * cellSize < 64 || shown.h * cellSize < 56;
+  const singleIconSize = Math.max(14, Math.min(28, Math.round(Math.min(shown.w, shown.h) * cellSize * 0.45)));
+  const [wPx, hPx] = [shown.w * cellSize, shown.h * cellSize];
+  // A too-tight single keeps its content clear of the warning badge at the bottom (16 px + 2 px gap).
+  const badgeRoom = single && tooTight ? 18 : 0;
+  const singleTag: "across" | "upright" | null = !single || !small || wPx < ROW_LABEL_MIN_PX
+    ? null
+    : wPx >= SINGLE_TAG_ACROSS_PX && hPx >= singleIconSize + 20
+      ? "across"
+      : hPx - singleIconSize - 6 - badgeRoom >= 24 ? "upright" : null;
 
   let body: ReactNode = null;
   if (single) {
-    // Small singles (under 3 × 3 cells, or too narrow on screen for a word) show only the icon.
-    const small = shown.w < 3 || shown.h < 3 || shown.w * cellSize < 64 || shown.h * cellSize < 56;
-    const iconSize = Math.max(14, Math.min(28, Math.round(Math.min(shown.w, shown.h) * cellSize * 0.45)));
+    const iconSize = singleIconSize;
     body = (
       <>
+        {/* Across: the name right above the icon, the card centres both. Upright (narrow): pinned to the
+            left edge, stopping above the icon at the bottom. */}
+        {singleTag === "across" && (
+          <span data-name-tag aria-hidden="true" className="relative max-w-full truncate px-0.5 text-[11px] leading-tight font-medium text-gray-900 dark:text-gray-100">
+            {cell.variety || name}
+          </span>
+        )}
+        {singleTag === "upright" && (
+          <span
+            data-name-tag
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 left-0.5 z-10 truncate rounded-[3px] bg-white/85 px-0.5 py-0.5 text-[11px] leading-tight font-medium text-gray-900 dark:bg-gray-900/85 dark:text-gray-100"
+            style={{ writingMode: "vertical-rl", maxHeight: `calc(100% - ${iconSize + 6 + badgeRoom}px)` }}
+          >
+            {cell.variety || name}
+          </span>
+        )}
         {plant && <span className="relative"><PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} /></span>}
         {!small && <span className="relative max-w-full truncate px-0.5 text-xs font-medium text-gray-900 dark:text-gray-100">{cell.variety || name}</span>}
         {multi && <span className="relative text-[11px] leading-tight font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
@@ -532,6 +594,8 @@ export const BlockCard = memo(function BlockCard({
       ? { top: px(fromCells, shown.y), height: lenCells * cellSize }
       : { left: px(fromCells, shown.x), width: lenCells * cellSize };
     const acrossPx = (along ? full.w : full.h) * cellSize;
+    // Text in a north–south row narrower than ~2 tiles runs upright along the row.
+    const upright = along && acrossPx < ROW_LABEL_UPRIGHT_PX;
     if (centres.length > 0 && stepPx < MIN_TILE_PX) {
       const start = (along ? centres[0].y : centres[0].x) / cellCm - stepCells / 2;
       const iconSize = Math.max(12, Math.min(24, Math.round(acrossPx * 0.4)));
@@ -543,12 +607,18 @@ export const BlockCard = memo(function BlockCard({
           style={{ ...across, ...alongBox(start, centres.length * stepCells) }}
         >
           <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />
-          <span className="text-[11px] leading-tight text-gray-800 tabular-nums dark:text-gray-200">{t("planner.blockPlants", { count: plants })}</span>
+          {/* Variety (else the plant name) and count, like a single shows its variety. */}
+          <span
+            className={cn("truncate text-[11px] leading-tight text-gray-800 tabular-nums dark:text-gray-200", upright ? "max-h-full" : "max-w-full")}
+            style={upright ? { writingMode: "vertical-rl" } : undefined}
+          >{`${cell.variety || name} · ${t("planner.blockPlants", { count: plants })}`}</span>
         </span>
       );
     } else if (centres.length > 0) {
       const iconSize = Math.max(10, Math.min(28, Math.round(Math.min(stepPx, acrossPx) * 0.55)));
       const showIcon = Math.min(stepPx, acrossPx) >= 20;
+      // One form for every row tag of the bed (see rowTagRoom): airy where it fits above the icon in all rows.
+      const airy = airyRowTags && !upright;
       body = (
         <span aria-hidden="true" className="contents">
           {centres.map((p, i) => (
@@ -562,6 +632,26 @@ export const BlockCard = memo(function BlockCard({
               {multi && <span className="text-[11px] leading-none font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
             </span>
           ))}
+          {/* Name tag at the row's (visible) start: variety, else the plant name. A north–south row narrower
+              than ~2 tiles writes upright; one too thin for text gets none (tooltip and label still name it). */}
+          {acrossPx >= ROW_LABEL_MIN_PX && (
+            <span
+              data-name-tag
+              className={cn(
+                "pointer-events-none absolute z-10 bg-white/85 font-medium text-gray-900 dark:bg-gray-900/85 dark:text-gray-100",
+                // With room above the first tile's icon the tag gets air: off the edge, padded, regular size.
+                airy
+                  ? cn("top-1 truncate rounded-md px-1.5 py-px text-xs leading-tight shadow-xs", along ? "inset-x-1 text-center" : "left-1 max-w-[60%]")
+                  // Tight: compact. East–west: the top-left corner, one tight line, so the first tile's icon stays visible below it.
+                  : cn("truncate rounded-[3px] px-0.5 text-[11px]", !along ? "top-0.5 left-0.5 max-w-[60%] leading-none" : upright ? "top-0.5 left-0.5 py-0.5 leading-tight" : "inset-x-0.5 top-0.5 leading-tight"),
+                // Upright: stop short of the too-tight badge at the row's end (bottom).
+                upright && (tooTight ? "max-h-[calc(100%-1.5rem)]" : "max-h-[60%]"),
+              )}
+              style={upright ? { writingMode: "vertical-rl" } : undefined}
+            >
+              {cell.variety || name}
+            </span>
+          )}
         </span>
       );
     } else {
@@ -609,7 +699,10 @@ export const BlockCard = memo(function BlockCard({
       // Only the mouse starts a drag (as in grid beds): Enter/Space keep selecting, touch keeps scrolling.
       onMouseDown={draggable ? (listeners?.onMouseDown as MouseEventHandler<HTMLButtonElement> | undefined) : undefined}
       className={cn(
-        "relative m-px flex min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border px-1 text-center transition-[filter] focus-visible:z-10",
+        "relative m-px flex min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-md border px-1 text-center transition-[filter] focus-visible:z-10",
+        // A narrow single with an upright tag: the icon sits at the bottom, below the tag's end.
+        singleTag === "upright" ? "justify-end" : "justify-center",
+        badgeRoom ? "pb-[18px]" : singleTag === "upright" && "pb-0.5",
         single
           ? cn("border-(--tint)/60 dark:border-[color-mix(in_oklab,var(--tint)_55%,transparent)]", TILE_FILL)
           // A row: a faint frame, the tiles carry the colour.
@@ -625,7 +718,16 @@ export const BlockCard = memo(function BlockCard({
     >
       {body}
       {tooTight && (
-        <span data-too-tight-badge aria-hidden="true" className="absolute bottom-0.5 left-0.5 z-10 flex items-center gap-0.5 rounded-sm bg-warning px-1 text-[11px] leading-4 font-medium whitespace-nowrap text-white shadow-xs dark:text-gray-950">
+        <span
+          data-too-tight-badge
+          aria-hidden="true"
+          // A row's end (bottom, or right for an east–west row) keeps it clear of the name tag at the start;
+          // left of the notes mark when that shows.
+          className={cn(
+            "absolute bottom-0.5 z-10 flex items-center gap-0.5 rounded-sm bg-warning px-1 text-[11px] leading-4 font-medium whitespace-nowrap text-white shadow-xs dark:text-gray-950",
+            single || along ? "left-0.5" : notesShown ? "right-5.5" : "right-0.5",
+          )}
+        >
           <TriangleAlert size={10} strokeWidth={2.5} />
           {shown.w * cellSize >= 56 && t("planner.tooTight")}
         </span>
@@ -635,7 +737,7 @@ export const BlockCard = memo(function BlockCard({
           <TriangleAlert size={10} strokeWidth={2.5} />
         </span>
       )}
-      {cell.notes && shown.w * cellSize >= 40 && shown.h * cellSize >= 40 && (
+      {notesShown && (
         <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 z-10 flex size-4 items-center justify-center rounded-full bg-white text-gray-600 shadow-xs ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-white/10">
           <NotebookText size={10} />
         </span>
@@ -811,6 +913,13 @@ function FreeBedCells({
   }
   // Handles: mouse only, on the selected planting, while inspecting.
   const handlesOn = finePointer && mode === "inspect" && !!onResizeBlock;
+  // One form for all row tags: the airy one only if it fits in every row that shows a horizontal tag.
+  const tagRooms = bed.cells.flatMap((c) => {
+    const p = plantMap.get(c.plantId);
+    const room = p ? rowTagRoom(c, p, cellCm, cellSize) : null;
+    return room === null ? [] : [room];
+  });
+  const airyRowTags = tagRooms.length > 0 && Math.min(...tagRooms) >= ROW_TAG_AIRY_PX;
   for (const stored of bed.cells) {
     const key = `${stored.cellX}-${stored.cellY}`;
     const previewing = selectedKey === key && resizePreview;
@@ -844,6 +953,7 @@ function FreeBedCells({
         cellCm={cellCm}
         plants={plants}
         tooTight={tight}
+        airyRowTags={airyRowTags}
         conflict={!!conflict}
         selected={selectedKey === key}
         moving={movingKey === key}

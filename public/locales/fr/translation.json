@@ -469,7 +469,7 @@
     "stationInRow": "sur le rang",
     "stationBetweenRows": "entre les rangs",
     "clump": "Planter en touffe",
-    "clumpAdjust": "Ajuster",
+    "clumpAdjust": "Ajuster la touffe",
     "clumpReset": "Reprendre la valeur de la plante",
     "clumpAdjusted": "ajusté",
     "clumpSummary": "{{n}} plantes par touffe · {{w}} × {{h}} cm",

@@ -35,6 +35,8 @@ function seed(cells: CellPlanting[] = [onionBlock, lettuce], paths: string[] = [
   useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, customPlants: [onion] });
 }
 
+// The count stands at the end of the inspector header: "Free · 30 × 100 cm · 5 Pflanzen".
+const inspectorHeader = () => document.querySelector("section h2 + p")?.textContent ?? "";
 const bedNow = () => useStore.getState().gardens[0].beds[0];
 const onionNow = () => bedNow().cells.find((c) => c.plantId === "onion")!;
 
@@ -75,6 +77,9 @@ async function selectOnion() {
   return view;
 }
 
+// The clump values sit behind the gear; the desktop inspector comes first.
+const openClump = () => userEvent.click(screen.getAllByRole("button", { name: "Horst anpassen" })[0]);
+
 async function setField(label: RegExp, value: string) {
   const input = screen.getByLabelText(label);
   await userEvent.clear(input);
@@ -85,6 +90,12 @@ const radio = (name: string) => screen.getByRole("radio", { name });
 const FIELD = /Länge \(cm\)/;
 
 describe("inspector of a row: length in cm", () => {
+  it("the mobile sheet header names size and plant count, too", async () => {
+    await selectOnion();
+    const sheetHeader = document.querySelector("[data-planner-sheet] button[aria-expanded] span.min-w-0 span:last-child");
+    expect(sheetHeader?.textContent).toMatch(/cm · 5 Pflanzen$/);
+  });
+
   it("shows kind, length, direction and the plant count instead of length and width fields", async () => {
     await selectOnion();
     expect(radio("Reihe")).toBeChecked();
@@ -93,7 +104,7 @@ describe("inspector of a row: length in cm", () => {
     expect(screen.getByLabelText(FIELD)).toHaveAttribute("step", "10");
     expect(radio("Längs")).toBeChecked();
     expect(radio("Quer")).not.toBeChecked();
-    expect(screen.getByText("5 Pflanzen")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 5 Pflanzen$/);
     expect(screen.queryByLabelText(/Breite in cm/)).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Reihen quer" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Drehen" })).not.toBeInTheDocument();
@@ -115,7 +126,7 @@ describe("inspector of a row: length in cm", () => {
     await setField(FIELD, "100");
     expect(onionNow()).toMatchObject({ cellX: 0, cellY: 0, spanX: 3, spanY: 10, rowDir: "length" });
     expect(screen.getByLabelText(FIELD)).toHaveValue(100);
-    expect(screen.getByText("10 Pflanzen")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 10 Pflanzen$/);
     await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
     expect(onionNow().spanY).toBe(5);
   });
@@ -162,7 +173,7 @@ describe("inspector of a single plant and of the kind", () => {
     await selectOnion();
     expect(radio("Einzeln")).toBeChecked();
     expect(screen.getAllByText("40 × 100 cm").length).toBeGreaterThan(0);
-    expect(screen.getByText("1 Pflanze")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 1 Pflanze$/);
     expect(screen.getByRole("button", { name: "Drehen" })).toBeInTheDocument();
     expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Quer" })).not.toBeInTheDocument();
@@ -189,14 +200,14 @@ describe("inspector of a single plant and of the kind", () => {
   it("with several plants per station: '1 Horst à 5 Pflanzen'", async () => {
     seed([{ ...single, perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30, spanX: 3, spanY: 3 }, lettuce]);
     await selectOnion();
-    expect(screen.getByText("1 Horst à 5 Pflanzen")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 1 Horst à 5 Pflanzen$/);
   });
 
   it("too small for its footprint: 'Zu eng – braucht 10 × 20 cm' and still '1 Pflanze'", async () => {
     seed([{ ...single, spanX: 1, spanY: 1 }, lettuce]);
     await selectOnion();
     expect(screen.getByText("Zu eng – braucht 10 × 20 cm")).toBeInTheDocument();
-    expect(screen.getByText("1 Pflanze")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 1 Pflanze$/);
   });
 
   it("the kind toggle calls kind: single → row and back, nothing for the current kind", async () => {
@@ -220,19 +231,32 @@ describe("inspector: multisowing", () => {
     expect(screen.queryByText(/Empfehlung/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Als Horst setzen" }));
     expect(onionNow()).toMatchObject({ perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30 });
+    await openClump();
     expect(screen.getByLabelText(/in der Reihe/)).toHaveValue(30);
     expect(screen.getByLabelText(/zwischen den Reihen/)).toHaveValue(30);
-    expect(screen.getByText("4 Horste à 5 = 20 Pflanzen")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 4 Horste à 5 = 20 Pflanzen$/);
   });
 
   it("a station spacing already set is kept; back to 1 hides the spacing fields", async () => {
     seed([{ ...onionBlock, spanY: 10, perStation: 2, stationSpacingCm: 25, stationRowSpacingCm: 25 }, lettuce]);
     await selectOnion();
+    await openClump();
     await setField(/Pflanzen je Horst/, "3");
     expect(onionNow()).toMatchObject({ perStation: 3, stationSpacingCm: 25, stationRowSpacingCm: 25 });
     await setField(/Pflanzen je Horst/, "1");
     expect(onionNow().perStation).toBe(1);
     expect(screen.queryByLabelText(/in der Reihe/)).not.toBeInTheDocument();
+  });
+
+  it("the mobile sheet header marks a too-tight planting and wraps instead of cutting the count", async () => {
+    seed([{ ...onionBlock, spanX: 2, spanY: 10, perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30 }]);
+    await selectOnion();
+    const line = document.querySelector("[data-planner-sheet] [data-sheet-meta]")!;
+    expect(line.querySelector("svg")).not.toBeNull();
+    expect(line).toHaveTextContent(/^Zu eng/);
+    expect(line).toHaveTextContent(/3 Horste à 5 = 15 Pflanzen$/);
+    expect(line).toHaveClass("line-clamp-2");
+    expect(line).not.toHaveClass("truncate");
   });
 
   it("a row too narrow for its spacing says 'Zu eng – braucht …'", async () => {
@@ -241,7 +265,7 @@ describe("inspector: multisowing", () => {
     await selectOnion();
     expect(screen.getByText("Zu eng – braucht 30 × 100 cm")).toBeInTheDocument();
     // Still counted normally: 100 cm ÷ 30 cm = 3 stations à 5.
-    expect(screen.getByText("3 Horste à 5 = 15 Pflanzen")).toBeInTheDocument();
+    expect(inspectorHeader()).toMatch(/ · 3 Horste à 5 = 15 Pflanzen$/);
   });
 });
 
