@@ -843,7 +843,23 @@
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",
-    "spacingCaption": "Spacing {{value}}"
+    "spacingCaption": "Spacing {{value}}",
+    "view": {
+      "label": "View",
+      "cards": "Tiles",
+      "table": "Table"
+    },
+    "table": {
+      "plant": "Plant",
+      "category": "Category",
+      "sun": "Sun",
+      "water": "Water",
+      "spacing": "Spacing",
+      "rowSpacing": "Row spacing",
+      "harvest": "Harvest",
+      "harvestDays": "{{min}}–{{max}} days",
+      "harvestDaysOne": "{{days}} days"
+    }
   },
   "weather": {
     "title": "Weather",
