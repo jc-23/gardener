@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, plantingAt, previewPlace, rectOf, spanRect, visiblePart, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, plantingAt, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -38,7 +38,7 @@ import { centreOnPointer, plannerCollision } from "@/lib/dndCollision";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
-import { anchorMoveTarget, blockDropTarget, cellUnderPoint, moveDropOutcome, moveRefusal, previewMove, type CellPos } from "@/lib/moveCell";
+import { anchorMoveTarget, blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, previewMove, type CellPos } from "@/lib/moveCell";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
@@ -57,14 +57,21 @@ const blockOrigin = (r: { left: number; top: number }) => ({ left: r.left - 1, t
 
 /**
  * Free beds: the drag preview of a block jumps from cell to cell exactly where
- * the drop would put its top-left (same rule as handleDragEnd). Only blocks carry `cellPx`.
+ * the drop would put its top-left, snapped into the bed at the edge (same rule as
+ * handleDragEnd). Only blocks carry `cellPx`.
  */
 const snapBlockDrag: Modifier = ({ transform, active, activatorEvent, activeNodeRect }) => {
-  const cellPx = active?.data.current?.cellPx as number | undefined;
-  if (!cellPx || !activeNodeRect || !(activatorEvent instanceof MouseEvent)) return transform;
+  const data = active?.data.current;
+  const cellPx = data?.cellPx as number | undefined;
+  if (!data || !cellPx || !activeNodeRect || !(activatorEvent instanceof MouseEvent)) return transform;
   const start = { x: activatorEvent.clientX, y: activatorEvent.clientY };
-  const to = blockDropTarget({ x: 0, y: 0 }, blockOrigin(activeNodeRect), cellPx, start, transform);
-  return { ...transform, x: to.x * cellPx, y: to.y * cellPx };
+  const origin = blockOrigin(activeNodeRect);
+  const [x, y] = [data.x as number, data.y as number];
+  const block = { x, y, w: data.w as number, h: data.h as number };
+  // Pointer outside the bed: the drop cancels, so the preview follows the cells without snapping.
+  const to = blockDragTarget(block, { width: data.bedW as number, height: data.bedH as number }, origin, cellPx, start, transform)
+    ?? blockDropTarget(block, origin, cellPx, start, transform);
+  return { ...transform, x: (to.x - x) * cellPx, y: (to.y - y) * cellPx };
 };
 
 export function GardenPlanner() {
@@ -130,7 +137,7 @@ export function GardenPlanner() {
   // Kept after the drop on purpose, so the drop itself still sees it (reset by the next drag).
   const [draggingFromBed, setDraggingFromBed] = useState(false);
   // Free beds: size (px) of the block being dragged, for a preview in its size.
-  const [dragBlockSize, setDragBlockSize] = useState<{ width: number; height: number; marginLeft: number; marginTop: number } | null>(null);
+  const [dragBlockSize, setDragBlockSize] = useState<{ width: number; height: number } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   // 1 = the bed fits its column (BedGrid measures); zoom scales from there.
   const [zoom, setZoom] = useState(1);
@@ -252,9 +259,9 @@ export function GardenPlanner() {
    * Free beds, touch: a tap inside the green preview commits it (at the tap that made it);
    * any other tap, or one into a red preview, shows the preview there instead.
    */
-  const tapTwice = (bed: Bed, tap: CellPos, commit: (at: CellPos) => void) => {
+  const tapTwice = (tap: CellPos, commit: (at: CellPos) => void) => {
     if (previewTap && tapShown?.fits) {
-      const r = visiblePart(rectOf(tapShown.planting), bed.width, bed.height).rect;
+      const r = rectOf(tapShown.planting);
       if (tap.x >= r.x && tap.x < r.x + r.w && tap.y >= r.y && tap.y < r.y + r.h) {
         setTapPreview(null);
         commit(previewTap);
@@ -525,7 +532,7 @@ export function GardenPlanner() {
           else moveAt(bed, from, to);
         };
         if (pointerFine) moveTo({ x: tapX, y: tapY });
-        else tapTwice(bed, { x: tapX, y: tapY }, moveTo);
+        else tapTwice({ x: tapX, y: tapY }, moveTo);
         return;
       }
       const refusal = moveRefusal(bed, from, { x, y });
@@ -547,7 +554,7 @@ export function GardenPlanner() {
         return;
       }
       const plantId = placingPlant.id;
-      if (isFreeBed(bed) && !pointerFine) tapTwice(bed, { x, y }, (at) => placeAt(bed, plantId, at.x, at.y));
+      if (isFreeBed(bed) && !pointerFine) tapTwice({ x, y }, (at) => placeAt(bed, plantId, at.x, at.y));
       else placeAt(bed, plantId, x, y);
       return;
     }
@@ -636,14 +643,11 @@ export function GardenPlanner() {
     const plant = plantId ? plantMap.get(plantId) ?? null : null;
     setActiveDragPlant(plant);
     setDraggingFromBed(data?.kind === "cell");
-    // Not measured yet at drag start: the block's size from its spans. dnd-kit places the overlay
-    // at the card, which over the west/north edge starts `offX`/`offY` cells into the rect: shift back.
+    // Not measured yet at drag start: the block's size from its spans.
     const cellPx = data?.kind === "cell" ? (data.cellPx as number | undefined) : undefined;
     setDragBlockSize(cellPx ? {
       width: cellPx * (data?.w as number) - 2,
       height: cellPx * (data?.h as number) - 2,
-      marginLeft: -((data?.offX as number | undefined) ?? 0) * cellPx,
-      marginTop: -((data?.offY as number | undefined) ?? 0) * cellPx,
     } : null);
     if (data?.kind === "cell") {
       const key = `${data.x as number}-${data.y as number}`;
@@ -682,16 +686,11 @@ export function GardenPlanner() {
         const initial = active.rect.current.initial;
         to = null;
         if (start instanceof MouseEvent && initial) {
-          // A planting over the bed edge is drawn from its visible part: `offX`/`offY` cells into its rect.
-          const shownAt = blockOrigin(initial);
-          const off = { x: (active.data.current.offX as number | undefined) ?? 0, y: (active.data.current.offY as number | undefined) ?? 0 };
-          const origin = { left: shownAt.left - off.x * cellPx, top: shownAt.top - off.y * cellPx };
+          const origin = blockOrigin(initial);
           const grab = { x: start.clientX, y: start.clientY };
-          const pointer = cellUnderPoint(from, origin, cellPx, { x: grab.x + event.delta.x, y: grab.y + event.delta.y });
-          // Released outside the bed: cancel quietly. Inside, a target that does not fit gets a hint.
-          if (pointer.x >= 0 && pointer.y >= 0 && pointer.x < bed.width && pointer.y < bed.height) {
-            to = blockDropTarget(from, origin, cellPx, grab, event.delta);
-          }
+          // Released outside the bed: cancel quietly (null). Inside, a target that does not fit gets a hint.
+          const { w, h } = active.data.current as { w: number; h: number };
+          to = blockDragTarget({ ...from, w, h }, bed, origin, cellPx, grab, event.delta);
         }
       }
       const dragged = isFreeBed(bed) ? bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y) : undefined;

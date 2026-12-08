@@ -214,14 +214,6 @@ describe("free bed editor: plant counts on the cards", () => {
     expect(ew.blocks()[0].querySelector("[data-too-tight-badge]")).not.toHaveClass("left-0.5");
   });
 
-  it("an overhanging row shows its tag at the visible start", async () => {
-    // Starts 1 cell west of the bed: the card begins at the edge, the tag with it.
-    const { blocks } = renderFreeGrid(await realI18n("de"), bed([{ ...onionRow, rowDir: "width", cellX: -1, spanX: 9, spanY: 3 }]));
-    expect(blocks()[0]).toHaveAttribute("data-overhang", "w");
-    expect(tag(blocks()[0])).toHaveTextContent("Stuttgarter Riesen");
-    expect(tag(blocks()[0])).toHaveClass("left-0.5");
-  });
-
   // Parsley 20 × 30 cm: a single of 2 × 3 cells (40 × 60 px in jsdom), too small for the text under the icon.
   const parsley: CellPlanting = { cellX: 0, cellY: 0, plantId: "parsley", kind: "single", rowDir: "length", spanX: 2, spanY: 3, variety: "Mooskrause" };
 

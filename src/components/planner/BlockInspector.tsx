@@ -35,7 +35,6 @@ interface NumberFieldProps {
   label: string;
   value: number;
   min: number;
-  /** Omitted for the row length: an overhanging row may be longer than the bed (rowLengthRect limits it). */
   max?: number;
   step: number;
   hint?: string;
@@ -115,6 +114,8 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
   const rectKey = (r: Rect) => `${r.x}-${r.y}-${r.w}-${r.h}`;
   if (sizeHint && sizeHint.rect !== rectKey(rect)) setSizeHint(null);
 
+  // The row ends at the bed edge at the latest (from where it starts).
+  const toEdgeCm = (alongNS ? bed.height - rect.y : bed.width - rect.x) * cellCm;
   const resizeLength = (cm: number) => {
     const cells = Math.max(1, Math.round(cm / cellCm));
     const next = rowLengthRect(bed, cell, cells, plant);
@@ -158,7 +159,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
         </div>
       ) : (
         <>
-          <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} step={cellCm} onCommit={resizeLength} />
+          <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
           {sizeHint && (
             <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
               <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />

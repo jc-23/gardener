@@ -62,12 +62,13 @@ describe("sharing links with free beds", () => {
     const bed = gardens[0].beds[0];
     expect(bed.layout).toBe("free");
     expect(bed.cellSizeCm).toBe(10);
-    expect(bed.cells).toEqual(freeBed.cells);
+    // Every field survives; only the garlic over both edges is cut to the bed (0 … 120 cm).
+    expect(bed.cells).toEqual(freeBed.cells.map((c) => (c.plantId === "garlic" ? { ...c, cellX: 0, spanX: 12 } : c)));
   });
 });
 
-describe("sharing: overhanging plantings", () => {
-  it("a garlic row at cellX -1 survives encode, decode and import unchanged", () => {
+describe("sharing: old links with overhanging plantings", () => {
+  it("a garlic row at cellX -1 is brought into the bed on import (0 … 120 cm)", () => {
     const g9 = freeBed.cells[3];
     const bed: Bed = { ...freeBed, cells: [g9] };
     const t = decodeGardenFromUrl(encodeGardenToUrl({ ...base, name: "F", beds: [bed] }))!;
@@ -79,7 +80,7 @@ describe("sharing: overhanging plantings", () => {
       (_g, _b, cell) => { gardens[0].beds[0].cells.push(cell); },
       () => ({ gardens }),
     );
-    expect(gardens[0].beds[0].cells).toEqual([g9]);
+    expect(gardens[0].beds[0].cells).toEqual([{ ...g9, cellX: 0, spanX: 12 }]);
   });
 
   it("a grid bed link has no k field", () => {

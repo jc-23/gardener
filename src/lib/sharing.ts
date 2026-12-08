@@ -1,5 +1,6 @@
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import { MAX_PER_STATION } from "@/lib/multisow";
+import { normalizeFreeBedEdges } from "@/lib/blocks";
 
 /** Block fields of a free bed's cell; only the keys that are set are written. */
 export interface SharedCellExtra {
@@ -142,7 +143,10 @@ export function importTemplateToStore(
     const currentGarden = getState().gardens.find((g) => g.id === gardenId);
     const newBed = currentGarden?.beds[currentGarden.beds.length - 1];
     if (newBed) {
-      for (const shared of bed.cells) setCell(gardenId, newBed.id, sharedToCell(shared, bed.w, bed.h, bed.layout === "free"));
+      // Old links may carry plantings over the edge of a free bed: they come into the bed.
+      const cells = bed.cells.map((shared) => sharedToCell(shared, bed.w, bed.h, bed.layout === "free"));
+      const [inBed] = normalizeFreeBedEdges([{ beds: [{ ...newBed, cells }] } as Garden]);
+      for (const cell of inBed.beds[0].cells) setCell(gardenId, newBed.id, cell);
     }
   }
   return gardenId;

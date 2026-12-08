@@ -111,11 +111,9 @@ describe("blocks", () => {
     expect(plantCount(block({ rowDir: "length" }), onion, freeBed(), 30)).toBe(10);
   });
 
-  it("rectOf and blockAreaM2 (only the part in the bed)", () => {
+  it("rectOf and blockAreaM2", () => {
     expect(rectOf({ cellX: 1, cellY: 2, plantId: "x" })).toEqual({ x: 1, y: 2, w: 1, h: 1 });
     expect(blockAreaM2(block(), freeBed(), 10)).toBeCloseTo(0.3);
-    expect(blockAreaM2(block({ cellX: -1 }), freeBed(), 10)).toBeCloseTo(0.2);
-    expect(blockAreaM2(block({ cellX: 11, cellY: 20 }), freeBed(), 10)).toBeCloseTo(0.05);
   });
 });
 

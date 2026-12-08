@@ -57,7 +57,7 @@ describe("share links: fields are clamped", () => {
     return gardens[0].beds[0];
   }
 
-  it("a huge span is clamped to twice the bed, a broken row direction, kind and cell size are dropped", () => {
+  it("a huge span is clamped (then cut to the bed), a broken row direction, kind and cell size are dropped", () => {
     const bed = importLink({
       v: 1, name: "Evil", beds: [{
         name: "F", w: 12, h: 25, env: "outdoor_bed", layout: "free", cellSizeCm: 1e9,
@@ -65,12 +65,12 @@ describe("share links: fields are clamped", () => {
       }],
     });
     expect(bed.cellSizeCm).toBe(100);
-    expect(bed.cells[0]).toEqual({ cellX: 2, cellY: 3, plantId: "onion", spanX: 24, spanY: 1, perStation: 20, stationSpacingCm: 1 });
+    expect(bed.cells[0]).toEqual({ cellX: 2, cellY: 3, plantId: "onion", spanX: 10, spanY: 1, perStation: 20, stationSpacingCm: 1 });
   });
 
-  it("positions are clamped to [-size, size - 1] in a free bed, [0, size - 1] in a grid bed", () => {
+  it("positions are clamped (a free bed then brings them in), [0, size - 1] in a grid bed", () => {
     const free = importLink({ v: 1, name: "F", beds: [{ name: "F", w: 12, h: 25, env: "outdoor_bed", layout: "free", cellSizeCm: 10, cells: [[-999, 999, "onion", { k: "row" }], [-3, -30, "onion", { k: "single" }]] }] });
-    expect(free.cells.map((c) => [c.cellX, c.cellY])).toEqual([[-12, 24], [-3, -25]]);
+    expect(free.cells.map((c) => [c.cellX, c.cellY])).toEqual([[0, 24], [0, 0]]);
     const grid = importLink({ v: 1, name: "G", beds: [{ name: "G", w: 4, h: 8, env: "outdoor_bed", cells: [[-1, 99, "tomato"]] }] });
     expect(grid.cells.map((c) => [c.cellX, c.cellY])).toEqual([[0, 7]]);
   });

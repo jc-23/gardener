@@ -20,14 +20,14 @@ const base = { cellX: 0, cellY: 0, plantId: "zucchini" } as CellPlanting;
 describe("previewPlace", () => {
   it("shows the full single, red where it would overlap the other zucchini", () => {
     expect(previewPlace(bed, { x: 1, y: 10 }, base, zucchini)).toEqual({
-      planting: expect.objectContaining({ cellX: -4, cellY: 5, spanX: 10, spanY: 10, kind: "single" }),
+      planting: expect.objectContaining({ cellX: 0, cellY: 5, spanX: 10, spanY: 10, kind: "single" }),
       fits: false,
     });
   });
 
   it("green where it fits, exactly the planting a tap would create", () => {
     expect(previewPlace(bed, { x: 1, y: 15 }, base, zucchini)).toEqual({
-      planting: expect.objectContaining({ cellX: -4, cellY: 10, spanX: 10, spanY: 10 }),
+      planting: expect.objectContaining({ cellX: 0, cellY: 10, spanX: 10, spanY: 10 }),
       fits: true,
     });
   });
@@ -35,18 +35,18 @@ describe("previewPlace", () => {
   it("a row shows its start length, line through the tapped cell", () => {
     const p = previewPlace(empty, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato", kind: "row" } as CellPlanting, potato);
     expect(p.fits).toBe(true);
-    expect(p.planting).toMatchObject({ cellX: -1, cellY: 0, spanX: 7, spanY: 10, kind: "row" });
+    expect(p.planting).toMatchObject({ cellX: 0, cellY: 0, spanX: 7, spanY: 10, kind: "row" });
   });
 
   it("a row that does not fit shows its start length in red", () => {
     const blocker = { cellX: 0, cellY: 0, plantId: "zucchini", kind: "single", rowDir: "length", spanX: 12, spanY: 24 } as CellPlanting;
     const p = previewPlace({ ...empty, cells: [blocker] }, { x: 2, y: 0 }, { cellX: 0, cellY: 0, plantId: "potato", kind: "row" } as CellPlanting, potato);
-    expect(p).toEqual({ planting: expect.objectContaining({ cellX: -1, cellY: 0, spanX: 7, spanY: 10, kind: "row" }), fits: false });
+    expect(p).toEqual({ planting: expect.objectContaining({ cellX: 0, cellY: 0, spanX: 7, spanY: 10, kind: "row" }), fits: false });
   });
 
-  it("a single over the west edge with its centre outside is red", () => {
-    const p = previewPlace(empty, { x: -1, y: 15 }, base, zucchini);
-    expect(p.fits).toBe(false);
+  it("a single tapped at the west edge snaps into the bed", () => {
+    const p = previewPlace(empty, { x: 0, y: 15 }, base, zucchini);
+    expect(p).toEqual({ planting: expect.objectContaining({ cellX: 0, cellY: 10, spanX: 10, spanY: 10 }), fits: true });
   });
 });
 

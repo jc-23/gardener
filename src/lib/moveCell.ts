@@ -1,6 +1,6 @@
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
-import { anchorTopLeft, fitsPlanting, kindOf, rectOf, type PlantingPreview } from "@/lib/blocks";
+import { anchorTopLeft, fitsPlanting, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
 
 type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm">;
 
@@ -50,14 +50,26 @@ export function moveDropOutcome(bed: Bed, from: CellPos, to: CellPos | null, pla
 }
 
 /**
+ * Top-left for moving the block at `from` to `to`, snapped so its whole rect lies in the
+ * bed (at the edge it stops there). Grid cells and a missing source: `to` unchanged.
+ */
+export function snapMoveTarget(bed: Bed, from: CellPos, to: CellPos): CellPos {
+  const src = at(bed, from);
+  if (!src || !(src.spanX || src.spanY)) return to;
+  const { w, h } = rectOf(src);
+  const r = shiftIntoBed(bed, { x: to.x, y: to.y, w, h });
+  return { x: r.x, y: r.y };
+}
+
+/**
  * Top-left a planting of the source's size lands on when tapped at `tap`: centred
- * on the tap (a row starts there along its direction). Without a source, `tap`.
+ * on the tap (a row starts there along its direction), snapped into the bed. Without a source, `tap`.
  */
 export function anchorMoveTarget(bed: Bed, from: CellPos, tap: CellPos): CellPos {
   const src = at(bed, from);
   if (!src) return tap;
   const { w, h } = rectOf(src);
-  return anchorTopLeft({ w, h }, kindOf(src), src.rowDir ?? "length", tap);
+  return snapMoveTarget(bed, from, anchorTopLeft({ w, h }, kindOf(src), src.rowDir ?? "length", tap));
 }
 
 /** Preview for moving the planting at `from` to `tap` (source ignored as obstacle); null without a source. */
@@ -89,6 +101,27 @@ export function blockDropTarget(
 ): CellPos {
   const crossed = (s: number, d: number, o: number) => Math.floor((s + d - o) / cellPx) - Math.floor((s - o) / cellPx);
   return { x: from.x + crossed(start.x, delta.x, origin.left), y: from.y + crossed(start.y, delta.y, origin.top) };
+}
+
+/**
+ * Where a dragged block lands (top-left), for the drag preview and the drop alike: by its grab
+ * point (see blockDropTarget), snapped into the bed at the edge. Null while the pointer is
+ * outside the bed: the drop then cancels, and the preview does not pretend otherwise.
+ */
+export function blockDragTarget(
+  block: { x: number; y: number; w: number; h: number },
+  bed: { width: number; height: number },
+  origin: { left: number; top: number },
+  cellPx: number,
+  start: CellPos,
+  delta: CellPos,
+): CellPos | null {
+  const from = { x: block.x, y: block.y };
+  const pointer = cellUnderPoint(from, origin, cellPx, { x: start.x + delta.x, y: start.y + delta.y });
+  if (pointer.x < 0 || pointer.y < 0 || pointer.x >= bed.width || pointer.y >= bed.height) return null;
+  const to = blockDropTarget(from, origin, cellPx, start, delta);
+  const r = shiftIntoBed(bed, { x: to.x, y: to.y, w: block.w, h: block.h });
+  return { x: r.x, y: r.y };
 }
 
 /** Bed cell under a screen point, given a block at `from` drawn from `origin` (may lie outside the bed). */

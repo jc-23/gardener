@@ -44,14 +44,8 @@ describe("bedPlantAreas", () => {
     expect(a[1].areaM2).toBeCloseTo(0.36, 10);
   });
 
-  it("credits only the part of a block inside the bed", () => {
-    const tiny: Bed = { ...freeBed, width: 1, height: 1 };
-    expect(bedPlantAreas(tiny, plantMap, 30)[0].areaM2).toBeCloseTo(0.01, 10);
-  });
-
-  it("an overhanging potato row yields 1,08 m², the part inside the bed", () => {
-    // Potato 35 x 70 cm: a N-S row 60 cm wide, 200 cm long from -20 cm; the bed is 180 cm long.
-    const bed: Bed = { ...freeBed, width: 12, height: 18, cells: [{ cellX: 3, cellY: -2, plantId: "potato", kind: "row", rowDir: "length", spanX: 6, spanY: 20 }] };
+  it("a potato row 60 cm wide and 180 cm long yields 1,08 m²", () => {
+    const bed: Bed = { ...freeBed, width: 12, height: 18, cells: [{ cellX: 3, cellY: 0, plantId: "potato", kind: "row", rowDir: "length", spanX: 6, spanY: 18 }] };
     expect(bedPlantAreas(bed, plantMap, 30)[0].areaM2).toBeCloseTo(1.08, 10);
     expect(bedForecastKg(bed, plantMap, 30)).toBeCloseTo(1.08 * plantMap.get("potato")!.expectedYieldKgPerM2!, 6);
   });
@@ -98,10 +92,10 @@ describe("forecast", () => {
 });
 
 describe("crop rotation weights", () => {
-  it("weighs a planting by the part inside the bed", () => {
-    // Potato row from -100 cm: 200 cm long, only 100 cm of it in the bed (0,4 m²); carrots 0,54 m².
+  it("weighs a planting by its area", () => {
+    // Potato row 40 × 100 cm (0,4 m²); carrots 0,54 m².
     const bed: Bed = { ...freeBed, width: 12, height: 18, cells: [
-      { cellX: 0, cellY: -10, plantId: "potato", kind: "row", rowDir: "length", spanX: 4, spanY: 20 },
+      { cellX: 0, cellY: 0, plantId: "potato", kind: "row", rowDir: "length", spanX: 4, spanY: 10 },
       { cellX: 6, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 18 },
     ] };
     const { families } = classifyBed(bed, plantMap, 30);

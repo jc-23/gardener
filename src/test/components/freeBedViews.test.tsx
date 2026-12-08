@@ -51,23 +51,6 @@ describe("MiniBedGrid", () => {
     expect(container.querySelector("[aria-hidden]")!.children).toHaveLength(2);
   });
 
-  it("draws only the visible part of a planting over the edges (cellX −1, past the east edge)", () => {
-    const bed: Bed = {
-      ...freeBed, width: 12, height: 18,
-      cells: [
-        { cellX: -1, cellY: 5, plantId: "garlic", kind: "row", rowDir: "width", spanX: 14, spanY: 3 },
-        { cellX: -1, cellY: -1, plantId: "onion", kind: "row", rowDir: "length", spanX: 3, spanY: 10 },
-      ],
-    };
-    const { container } = render(<MiniBedGrid bed={bed} plantMap={plantMap} conflicts={new Map()} />);
-    const [garlicRow, onionRow] = Array.from(container.querySelectorAll<HTMLElement>("[data-block]"));
-    // 12 of 14 cells inside: from the west edge across the whole bed, no extra columns.
-    expect(garlicRow.style.gridColumn).toBe("1 / span 12");
-    expect(garlicRow.style.gridRow).toBe("6 / span 3");
-    expect(onionRow.style.gridColumn).toBe("1 / span 2");
-    expect(onionRow.style.gridRow).toBe("1 / span 9");
-  });
-
   it("keeps a grid bed one element per cell", () => {
     const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} />);
     expect(container.querySelectorAll("[data-block]")).toHaveLength(0);
@@ -85,15 +68,6 @@ describe("GardenMap", () => {
     expect(b.h / b.w).toBeCloseTo(1, 1);
   });
 
-  it("draws only the visible part of a row that sticks out of the bed", () => {
-    const bed: Bed = { ...freeBed, width: 12, height: 18, cells: [{ cellX: -1, cellY: 5, plantId: "garlic", kind: "row", rowDir: "width", spanX: 14, spanY: 3 }] };
-    const { container } = render(<MemoryRouter><GardenMap garden={{ ...garden, beds: [bed] }} now={new Date("2026-06-01")} harvestReady={[]} frost={null} /></MemoryRouter>);
-    const block = container.querySelector<HTMLElement>("[data-block]")!;
-    const frame = block.parentElement!;
-    // 12 of the 14 cells are inside the bed: the rectangle starts at the bed's edge and is as wide as the bed.
-    expect(parseFloat(block.style.left)).toBe(0);
-    expect(parseFloat(block.style.width)).toBeCloseTo(parseFloat(frame.style.width), 5);
-  });
 });
 
 describe("PrintBedLayout", () => {
@@ -111,16 +85,6 @@ describe("PrintBedLayout", () => {
     const bed: Bed = { ...freeBed, cells: [{ cellX: 0, cellY: 0, plantId: "cucumber", kind: "single", spanX: 4, spanY: 10 }] };
     const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [bed] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
     expect(container.querySelector("[data-block]")!.textContent).not.toContain("planner.blockPlants");
-  });
-
-  it("draws only the visible part of an overhanging row and counts all its plants", () => {
-    const bed: Bed = { ...freeBed, width: 12, height: 18, cells: [{ cellX: -1, cellY: 5, plantId: "garlic", kind: "row", rowDir: "width", spanX: 14, spanY: 3 }] };
-    const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [bed] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
-    const block = container.querySelector<HTMLElement>("[data-block]")!;
-    // 16 px per 10 cm cell: 12 visible cells starting at the edge.
-    expect(parseFloat(block.style.left)).toBe(0);
-    expect(parseFloat(block.style.width)).toBeCloseTo(12 * 16, 0);
-    expect(block.textContent).toContain('"count":9');
   });
 
   it("uses the bed's own cell size for the dimensions", () => {
@@ -167,19 +131,6 @@ describe("free bed editor: singles and rows as tiles", () => {
       expect(b).toHaveAttribute("aria-label", "Gurke, Einzeln");
       expect(b.querySelectorAll("[data-tile]")).toHaveLength(0);
     }
-  });
-
-  it("draws a garlic row over both edges as one card with 9 tiles, cut at the bed edge", () => {
-    const { blocks } = renderFreeGrid(i18n, bed([g9]));
-    expect(blocks()).toHaveLength(1);
-    const card = blocks()[0];
-    expect(card).toHaveAttribute("data-kind", "row");
-    expect(card.querySelectorAll("[data-tile]")).toHaveLength(9);
-    expect(card.getAttribute("data-overhang")!.split(" ")).toEqual(expect.arrayContaining(["w", "e"]));
-    // Only the visible part takes grid cells; the tiles are aria-hidden decoration.
-    expect(card.style.gridColumn).toBe("1 / span 12");
-    expect(card.style.gridRow).toBe("6 / span 3");
-    for (const tile of card.querySelectorAll("[data-tile]")) expect(tile.closest("[aria-hidden='true']")).not.toBeNull();
   });
 
   it("draws a dense carrot row as a strip at 100 % and as tiles when zoomed in", () => {
@@ -255,10 +206,9 @@ describe("free bed editor: singles and rows as tiles", () => {
       const { container } = renderFreeGrid(i18n, bed2, { mode: "place", finePointer: true, preview });
       expect(shown(container)).toBeNull();
       hover(gridOf(container), 1, 10);
-      // x −4…5 (only 0…5 inside, overhang west), y 5…14.
+      // Snapped into the bed: x 0…9, y 5…14.
       expect(shown(container)).toHaveAttribute("data-fits", "false");
-      expect(shown(container)).toHaveAttribute("data-overhang", "w");
-      expect(shown(container)!.style.gridColumn).toBe("1 / span 6");
+      expect(shown(container)!.style.gridColumn).toBe("1 / span 10");
       expect(shown(container)!.style.gridRow).toBe("6 / span 10");
       expect(shown(container)).toHaveAttribute("aria-hidden", "true");
       hover(gridOf(container), 1, 15);
@@ -277,7 +227,7 @@ describe("free bed editor: singles and rows as tiles", () => {
       const { container } = renderFreeGrid(i18n, bed2, { mode: "place", finePointer: true, preview });
       fireEvent.focus(container.querySelector<HTMLElement>('[data-x="5"][data-y="20"]')!);
       expect(shown(container)).toHaveAttribute("data-fits", "true");
-      expect(shown(container)!.style.gridRow).toBe("16 / span 9");
+      expect(shown(container)!.style.gridRow).toBe("15 / span 10");
     });
 
     it("none without a preview function (inspecting) and none for touch hover", () => {

@@ -156,7 +156,6 @@ test.describe("free bed on the desktop", () => {
     // 70 cm wide from the single's corner, running along the bed.
     expect(r1).toMatchObject({ cellX: 1, cellY: 12, spanX: 7, rowDir: "length" });
     const plantsBefore = await row1.locator("[data-tile]").count();
-    await expect(row1).not.toHaveAttribute("data-overhang", /./);
     await page.keyboard.press("Escape");
 
     // Pull it up at the south end by 6 cells (70 → 130 cm): more plants.
@@ -262,6 +261,22 @@ test.describe("free bed on the desktop", () => {
       expect.objectContaining({ cellX: 4, cellY: 13, spanX: 8, spanY: 10 }),
     ]);
     await expect(preview).toHaveCount(0);
+  });
+
+  test("at the bed edge a planting snaps into the bed: dropped in the corner, moved with M to the far edge", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    // Cucumber 4 × 10 cells dropped on the corner cell: centred it would stick out, it lies flush in the corner.
+    await dragFromPalette(page, "Gurke", /Gurke/, "Gurke setzen", await centre(cell(page, 0, 0)));
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ cellX: 0, cellY: 0, spanX: 4, spanY: 10 });
+    await page.keyboard.press("Escape");
+    // Select, M, then a click near the east edge (16 cells wide): flush with it at x 12.
+    const cucumber = page.locator("[data-bed-grid] [data-block]").first();
+    await cucumber.click();
+    await page.keyboard.press("m");
+    await cell(page, 15, 12).click();
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ cellX: 12, cellY: 7, spanX: 4, spanY: 10 });
+    await expect(page.getByText(/passt hier nicht hin/)).toHaveCount(0);
   });
 
   test("palette drag: the preview shows exactly where the drop lands, also after scrolling during the drag", async ({ page }) => {

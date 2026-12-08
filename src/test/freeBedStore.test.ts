@@ -52,10 +52,10 @@ describe("addBed", () => {
 
 describe("placeBlock", () => {
   const potato = { id: "potato", spacingCm: 60, rowSpacingCm: 60 } as Plant;
-  it("places a single via newPlanting at the tapped cell, overhanging the edge", () => {
+  it("places a single via newPlanting at the tapped cell, snapped into the bed at the edge", () => {
     const { store, bedNow } = setup(makeBed());
     expect(store.getState().placeBlock("g1", "b1", cell(2, 0, { plantId: "potato" }), potato)).toBe(true);
-    expect(bedNow().cells[0]).toMatchObject({ kind: "single", cellX: -1, spanX: 6, spanY: 6 });
+    expect(bedNow().cells[0]).toMatchObject({ kind: "single", cellX: 0, cellY: 0, spanX: 6, spanY: 6 });
   });
   it("places a single even for a close-spaced plant (a row is pulled up later)", () => {
     const { store, bedNow } = setup(makeBed({ width: 20, height: 20 }));
@@ -178,7 +178,8 @@ describe("resizeFreeBed", () => {
   const plantMap = new Map([["kale", plant]]);
   it("clips, reports and restoreBed restores exactly", () => {
     const { store, bedNow } = setup(
-      makeBed({ cells: [cell(0, 0, { spanX: 6, spanY: 3 }), cell(15, 0, { spanX: 3, spanY: 3 })], paths: ["18-5"] }),
+      // The second block would move in onto the first: it goes.
+      makeBed({ cells: [cell(0, 0, { spanX: 8, spanY: 3 }), cell(15, 0, { spanX: 3, spanY: 3 })], paths: ["18-5"] }),
     );
     const before = bedNow();
     const res = store.getState().resizeFreeBed("g1", "b1", 10, 10, plantMap);
@@ -216,12 +217,10 @@ describe("span-aware move", () => {
     expect(moveRefusal(bed, { x: 0, y: 0 }, { x: 0, y: 0 })).toBe("same");
     expect(moveRefusal(bed, { x: 0, y: 0 }, { x: 18, y: 0 })).not.toBe("outside");
   });
-  it("moveCell overhangs the edge while centres stay inside", () => {
+  it("moveCell refuses a target over the edge", () => {
     const { store, bedNow } = setup(bed);
-    expect(store.getState().moveCell("g1", "b1", { x: 0, y: 0 }, { x: -1, y: 0 }, plant)).toBe(true);
-    expect(bedNow().cells[0]).toMatchObject({ cellX: -1, spanX: 3, spanY: 6 });
-    expect(store.getState().moveCell("g1", "b1", { x: -1, y: 0 }, { x: -4, y: 0 }, plant)).toBe(false);
-    expect(bedNow().cells[0].cellX).toBe(-1);
+    expect(store.getState().moveCell("g1", "b1", { x: 0, y: 0 }, { x: -1, y: 0 }, plant)).toBe(false);
+    expect(bedNow().cells[0].cellX).toBe(0);
   });
   it("moveCell moves keeping spans", () => {
     const { store, bedNow } = setup(bed);
@@ -238,9 +237,10 @@ describe("span-aware move", () => {
 });
 
 describe("anchorMoveTarget", () => {
-  it("centres a single on the tap (zucchini 10x10)", () => {
+  it("centres a single on the tap (zucchini 10x10), snapped into the bed at the edge", () => {
     const b = makeBed({ cells: [cell(10, 3, { kind: "single", spanX: 10, spanY: 10 })] });
-    expect(anchorMoveTarget(b, { x: 10, y: 3 }, { x: 0, y: 0 })).toEqual({ x: -5, y: -5 });
+    expect(anchorMoveTarget(b, { x: 10, y: 3 }, { x: 8, y: 5 })).toEqual({ x: 3, y: 0 }); // bed 10 high: y is flush
+    expect(anchorMoveTarget(b, { x: 10, y: 3 }, { x: 0, y: 0 })).toEqual({ x: 0, y: 0 });
   });
   it("starts a row at the tap along its direction", () => {
     const b = makeBed({ cells: [cell(10, 3, { kind: "row", rowDir: "length", spanX: 3, spanY: 6 })] });

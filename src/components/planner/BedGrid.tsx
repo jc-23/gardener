@@ -8,7 +8,7 @@ import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
-import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, spanRect, stationCentresCm, tooTight, visiblePart, type PlantingPreview, type Rect, type Side } from "@/lib/blocks";
+import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import type { CellPos } from "@/lib/moveCell";
 import { BlockHandles } from "./BlockHandles";
 import { blockSizeText } from "./BlockInspector";
@@ -446,13 +446,6 @@ const SINGLE_TAG_ACROSS_PX = 32;
 /** The card sits 1 px inside its cells (m-px) and has a 1 px border: its content starts 2 px in. */
 const CARD_INSET = 2;
 
-const DASHED: Record<Side, CSSProperties> = {
-  n: { borderTopStyle: "dashed", borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  e: { borderRightStyle: "dashed", borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-  s: { borderBottomStyle: "dashed", borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  w: { borderLeftStyle: "dashed", borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
-};
-
 const TILE_FILL = "bg-[color-mix(in_oklab,var(--tint)_22%,white)] dark:bg-[color-mix(in_oklab,var(--tint)_18%,var(--color-gray-900))]";
 
 /**
@@ -478,10 +471,9 @@ export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cel
 }
 
 /**
- * A planting of a free bed: one card over the part of its rect inside the bed
- * (sides that stick out over the edge are dashed). A single is one tile; a row is a
- * faint frame with one tile per plant (or a strip with the count when the tiles would be
- * too small), tiles placed on the whole rect and cut off at the card. A tap activates the
+ * A planting of a free bed: one card over its rect (which lies wholly in the bed).
+ * A single is one tile; a row is a faint frame with one tile per plant (or a strip with
+ * the count when the tiles would be too small). A tap activates the
  * planting's top-left cell; while it is being moved, the tapped cell.
  */
 export const BlockCard = memo(function BlockCard({
@@ -491,18 +483,16 @@ export const BlockCard = memo(function BlockCard({
   const { formatNumber } = useFormat();
   const full = rectOf(cell);
   const { x, y, w, h } = full;
-  const { rect: shown, overhang } = visiblePart(full, bedWidth, bedHeight);
   const single = kindOf(cell) === "single";
   const along = (cell.rowDir ?? "length") === "length";
   const perStation = cell.perStation ?? 1;
   // A palette drop on a planting lands on its top-left cell, which the planner treats as "the planting".
   const { setNodeRef: setDropRef, isOver: over, active } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
   const isOver = over && active?.data.current?.kind !== "cell";
-  // Moving by mouse: the same drag kind as a grid planting; the planner works out the grab
-  // offset from the card, which starts `offX`/`offY` cells into the rect when it sticks out.
+  // Moving by mouse: the same drag kind as a grid planting; the planner works out the grab offset from the card.
   const { setNodeRef: setDragRef, listeners } = useDraggable({
     id: `move-${bedId}-${x}-${y}`,
-    data: { kind: "cell", bedId, x, y, plantId: plant?.id, cellPx: cellSize, w, h, offX: shown.x - x, offY: shown.y - y },
+    data: { kind: "cell", bedId, x, y, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
     disabled: !draggable,
   });
   const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
@@ -510,21 +500,20 @@ export const BlockCard = memo(function BlockCard({
   // Screen px of a bed position (cells) inside the card.
   const px = (cells: number, start: number) => (cells - start) * cellSize - CARD_INSET;
   const style: CSSProperties & Record<"--tint", string> = {
-    gridColumn: `${shown.x + 1} / span ${shown.w}`,
-    gridRow: `${shown.y + 1} / span ${shown.h}`,
+    gridColumn: `${full.x + 1} / span ${full.w}`,
+    gridRow: `${full.y + 1} / span ${full.h}`,
     "--tint": familyTint(plant),
   };
-  for (const side of overhang) Object.assign(style, DASHED[side]);
   const multi = perStation > 1 ? `×${formatNumber(perStation)}` : null;
-  const notesShown = !!cell.notes && shown.w * cellSize >= 40 && shown.h * cellSize >= 40;
+  const notesShown = !!cell.notes && full.w * cellSize >= 40 && full.h * cellSize >= 40;
 
   // Small singles (under 3 × 3 cells, or too narrow on screen for a word under the icon) name their variety
   // (else the plant) in a tag on top and move the icon down; narrower than a short word, the tag runs upright.
   // The icon always stays visible below the tag; a tag without room for a couple of letters is left out.
   // Small means on screen: a single drawn large (zoom, bed pulled wider) looks like any large one.
-  const small = shown.w * cellSize < 64 || shown.h * cellSize < 56;
-  const singleIconSize = Math.max(14, Math.min(28, Math.round(Math.min(shown.w, shown.h) * cellSize * 0.45)));
-  const [wPx, hPx] = [shown.w * cellSize, shown.h * cellSize];
+  const small = full.w * cellSize < 64 || full.h * cellSize < 56;
+  const singleIconSize = Math.max(14, Math.min(28, Math.round(Math.min(full.w, full.h) * cellSize * 0.45)));
+  const [wPx, hPx] = [full.w * cellSize, full.h * cellSize];
   // A too-tight single keeps its content clear of the warning badge at the bottom (16 px + 2 px gap).
   const badgeRoom = single && tooTight ? 18 : 0;
   const singleTag: "across" | "upright" | null = !single || !small || wPx < ROW_LABEL_MIN_PX
@@ -566,11 +555,11 @@ export const BlockCard = memo(function BlockCard({
     const stepPx = stepCells * cellSize;
     // Across the row every tile spans the whole rect; along it, one station each.
     const across = along
-      ? { left: px(full.x, shown.x), width: full.w * cellSize }
-      : { top: px(full.y, shown.y), height: full.h * cellSize };
+      ? { left: px(full.x, full.x), width: full.w * cellSize }
+      : { top: px(full.y, full.y), height: full.h * cellSize };
     const alongBox = (fromCells: number, lenCells: number) => along
-      ? { top: px(fromCells, shown.y), height: lenCells * cellSize }
-      : { left: px(fromCells, shown.x), width: lenCells * cellSize };
+      ? { top: px(fromCells, full.y), height: lenCells * cellSize }
+      : { left: px(fromCells, full.x), width: lenCells * cellSize };
     const acrossPx = (along ? full.w : full.h) * cellSize;
     // Text in a north–south row narrower than ~2 tiles runs upright along the row.
     const upright = along && acrossPx < ROW_LABEL_UPRIGHT_PX;
@@ -610,7 +599,7 @@ export const BlockCard = memo(function BlockCard({
               {multi && <span className="text-[11px] leading-none font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
             </span>
           ))}
-          {/* Name tag at the row's (visible) start: variety, else the plant name. A north–south row narrower
+          {/* Name tag at the row's start: variety, else the plant name. A north–south row narrower
               than ~2 tiles writes upright; one too thin for text gets none (tooltip and label still name it). */}
           {acrossPx >= ROW_LABEL_MIN_PX && (
             <span
@@ -647,7 +636,6 @@ export const BlockCard = memo(function BlockCard({
       data-kind={single ? "single" : "row"}
       data-x={x}
       data-y={y}
-      data-overhang={overhang.length ? overhang.join(" ") : undefined}
       data-too-tight={tooTight ? "true" : undefined}
       data-conflict={conflict ? "true" : undefined}
       data-moving={moving ? "true" : undefined}
@@ -659,11 +647,11 @@ export const BlockCard = memo(function BlockCard({
         // centres it (a row: starts there along its direction), so a short move works by tap.
         if (moving && e.detail > 0) {
           const box = e.currentTarget.getBoundingClientRect();
-          // The card sits 1 px inside its cells (m-px) and starts at the visible part.
+          // The card sits 1 px inside its cells (m-px).
           const dx = Math.floor((e.clientX - box.left + 1) / cellSize);
           const dy = Math.floor((e.clientY - box.top + 1) / cellSize);
           // Not clamped to the rect: the planner anchors the planting on this cell.
-          onActivate(shown.x + dx, shown.y + dy);
+          onActivate(full.x + dx, full.y + dy);
           return;
         }
         // Keyboard click (detail 0) on the planting being moved: the cell it is anchored on
@@ -707,7 +695,7 @@ export const BlockCard = memo(function BlockCard({
           )}
         >
           <TriangleAlert size={10} strokeWidth={2.5} />
-          {shown.w * cellSize >= 56 && t("planner.tooTight")}
+          {full.w * cellSize >= 56 && t("planner.tooTight")}
         </span>
       )}
       {conflict && (
@@ -949,7 +937,7 @@ function FreeBedCells({
           // One stable key: a north/west step moves the top-left, and a remount would lose the focus.
           key="handles"
           rect={own}
-          shown={visiblePart(rectOf(c), bed.width, bed.height).rect}
+          shown={own}
           cellSize={cellSize}
           // Only a row's two ends resize it; a single has no handles.
           handles={row ? (along ? ["n", "s"] : ["w", "e"]) : []}
@@ -1003,20 +991,18 @@ function FreeBedCells({
             : null
     : null;
   if (shownPreview) {
-    const { rect: r, overhang } = visiblePart(rectOf(shownPreview.planting), bed.width, bed.height);
+    const r = rectOf(shownPreview.planting);
     children.push(
       <div
         key="placement-preview"
         data-preview
         data-fits={shownPreview.fits ? "true" : "false"}
-        data-overhang={overhang.length ? overhang.join(" ") : undefined}
         aria-hidden="true"
         className={cn(
           "pointer-events-none z-20 m-px rounded-md border-2",
           shownPreview.fits ? "border-positive bg-positive/15" : "border-dashed border-danger bg-danger/10",
         )}
-        // Over the bed edge: the same dashed, square edge as a placed planting.
-        style={Object.assign({ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }, ...overhang.map((side) => DASHED[side]))}
+        style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
       />,
     );
   }
@@ -1094,8 +1080,7 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
         {bed.cells.map((c) => {
           const plant = plantMap.get(c.plantId);
           const { x, y } = rectOf(c);
-          // Only the part inside the bed (a planting may stick out over the edge).
-          const { rect: { x: vx, y: vy, w, h } } = visiblePart(rectOf(c), bed.width, bed.height);
+          const { x: vx, y: vy, w, h } = rectOf(c);
           const conflict = !!plant && !!conflicts.get(`${x}-${y}`)?.partners.length;
           return (
             <span
