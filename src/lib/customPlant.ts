@@ -1,4 +1,6 @@
 import type { Plant, PlantCategory } from "@/types/plant";
+import { familyOf } from "@/data/plantFamilies";
+import { hasPlantSvg } from "@/components/ui/PlantIcon";
 
 /** How a custom plant starts: sown straight into the bed, or raised indoors and planted out. */
 export type SowMode = "direct" | "indoors";
@@ -89,3 +91,13 @@ export const CATEGORY_ICON: Record<PlantCategory, string> = {
   herb: "basil",
   flower: "sunflower",
 };
+
+/**
+ * What a copy of a plant takes over: everything except its id and name, with the
+ * family made explicit (catalogue plants keep it in data/plantFamilies) and the
+ * catalogue picture as symbol (a catalogue plant's own `icon` is an old emoji).
+ */
+export function copyBase(source: Plant): Omit<Plant, "id" | "displayName"> {
+  const { id: _id, displayName: _name, ...rest } = source;
+  return { ...rest, family: familyOf(source.id, source), icon: hasPlantSvg(source.id) ? source.id : source.icon };
+}

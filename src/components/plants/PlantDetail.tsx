@@ -6,7 +6,7 @@ import { plantCount } from "@/lib/blocks";
 import { multisowPreset, sowsInStations } from "@/lib/multisow";
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowLeft, Check, TriangleAlert, Ruler, CalendarClock, Scale, Sun, LayoutGrid, Package, Apple, Pencil, Network, Leaf, Plus,
+  ArrowLeft, Check, TriangleAlert, Ruler, CalendarClock, Scale, Sun, LayoutGrid, Package, Apple, Pencil, Copy, Network, Leaf, Plus,
 } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
@@ -45,6 +45,8 @@ interface PlantDetailProps {
   onSelectPlant: (id: string) => void;
   /** Only for custom plants. */
   onEdit?: () => void;
+  /** Opens the form for a new plant filled with this one's values. */
+  onCopy?: () => void;
 }
 
 type Phase = PhaseWindow & { key: PhaseWindow["phase"] };
@@ -188,7 +190,7 @@ function StockTile({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetailProps) {
+export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: PlantDetailProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const addBed = useAddBed();
@@ -327,6 +329,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
               <Button variant="ghost" onClick={onEdit}>
                 <Pencil size={16} aria-hidden="true" />
                 {t("common.edit")}
+              </Button>
+            )}
+            {onCopy && (
+              <Button variant="ghost" onClick={onCopy}>
+                <Copy size={16} aria-hidden="true" />
+                {t("plants.copy")}
               </Button>
             )}
           </>

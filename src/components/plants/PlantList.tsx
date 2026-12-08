@@ -39,6 +39,8 @@ export function PlantList() {
   const { ref: filterRef, fadeClass: filterFade, moreEnd: filterMore } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', category);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Plant | undefined>(undefined);
+  // The template of a copy being made (the form then creates a new plant).
+  const [copying, setCopying] = useState<Plant | undefined>(undefined);
 
   // Debounce the search input (200 ms) so typing stays smooth.
   useEffect(() => {
@@ -88,16 +90,20 @@ export function PlantList() {
 
   // Bumped on every open so the dialog starts from a fresh draft.
   const [formKey, setFormKey] = useState(0);
-  const openCreate = () => { setEditing(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
-  const openEdit = (p: Plant) => { setEditing(p); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openCreate = () => { setEditing(undefined); setCopying(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openEdit = (p: Plant) => { setEditing(p); setCopying(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openCopy = (p: Plant) => { setEditing(undefined); setCopying(p); setFormKey((k) => k + 1); setFormOpen(true); };
 
   const form = (
     <CustomPlantForm
-      key={`${editing?.id ?? "new"}-${formKey}`}
+      key={`${copying ? `copy-${copying.id}` : editing?.id ?? "new"}-${formKey}`}
       open={formOpen}
       plant={editing}
+      template={copying}
       onClose={() => setFormOpen(false)}
       onDeleted={() => openPlant(null)}
+      // A new plant (also a copy) opens its own detail view.
+      onCreated={(id) => openPlant(id)}
     />
   );
 
@@ -110,6 +116,7 @@ export function PlantList() {
           onSelectPlant={openPlant}
           // Every plant is editable: catalogue plants are saved as an override with their id.
           onEdit={() => openEdit(selected)}
+          onCopy={() => openCopy(selected)}
         />
         {form}
       </>
