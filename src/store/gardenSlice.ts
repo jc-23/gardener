@@ -3,7 +3,7 @@ import type { Garden, Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { moveRefusal, type CellPos } from "@/lib/moveCell";
 import {
-  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -25,9 +25,16 @@ export interface GardenSlice {
   moveCell: (gardenId: string, bedId: string, from: CellPos, to: CellPos, plant?: Plant) => boolean;
   togglePath: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
   /** Free beds: places a single plant or row; `cell.cellX/cellY` is the tapped cell. False, no change, if it does not fit. */
-  placeBlock: (gardenId: string, bedId: string, cell: CellPlanting, plant: Plant) => boolean;
+  placeBlock: (gardenId: string, bedId: string, cell: CellPlanting, plant: Plant, turn?: boolean) => boolean;
   /** Free beds: places a copy of `template` at the tapped cell (all but the position kept). The copy, or null, no change, if it does not fit. */
-  pasteBlock: (gardenId: string, bedId: string, tap: CellPos, template: CellPlanting, plant: Plant) => CellPlanting | null;
+  pasteBlock: (gardenId: string, bedId: string, tap: CellPos, template: CellPlanting, plant: Plant, turn?: boolean) => CellPlanting | null;
+  /** Free beds: moves the planting at `from` to the tapped cell, turned on request, too tight within the limit. The moved planting, or null, no change. */
+  moveBlock: (gardenId: string, bedId: string, from: CellPos, tap: CellPos, plant: Plant, turn: boolean) => CellPlanting | null;
+  /**
+   * Free beds: puts `next` in place of the planting at `at` (undo of moveBlock), only while that is
+   * still `expected` and `next` fits there without it. False, no change, otherwise (a late toast undo).
+   */
+  replaceBlock: (gardenId: string, bedId: string, at: CellPos, next: CellPlanting, expected: CellPlanting) => boolean;
   /** Free beds, rows only: new ends along the row (the width across must stay). False, no change, if it does not fit or is below the minimum. */
   resizeBlock: (gardenId: string, bedId: string, at: CellPos, rect: Rect, plant: Plant) => boolean;
   /** Free beds: turns the planting at `at` by 90 degrees. False, no change, if it does not fit. */
@@ -206,22 +213,41 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
     return true;
   },
 
-  placeBlock: (gardenId, bedId, cell, plant) => {
+  placeBlock: (gardenId, bedId, cell, plant, turn = false) => {
     const bed = findBed(get().gardens, gardenId, bedId);
     if (!bed || !isFreeBed(bed)) return false;
-    const block = newPlanting(bed, { x: cell.cellX, y: cell.cellY }, cell, plant);
+    const block = newPlanting(bed, { x: cell.cellX, y: cell.cellY }, cell, plant, turn);
     if (!block) return false;
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: [...b.cells, block] }));
     return true;
   },
 
-  pasteBlock: (gardenId, bedId, tap, template, plant) => {
+  pasteBlock: (gardenId, bedId, tap, template, plant, turn = false) => {
     const bed = findBed(get().gardens, gardenId, bedId);
     if (!bed || !isFreeBed(bed)) return null;
-    const block = pastedPlanting(bed, tap, template, plant);
+    const block = pastedPlanting(bed, tap, template, plant, turn);
     if (!block) return null;
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: [...b.cells, block] }));
     return block;
+  },
+
+  moveBlock: (gardenId, bedId, from, tap, plant, turn) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const src = bed?.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    if (!bed || !src || !isFreeBed(bed)) return null;
+    const got = movedPlanting(bed, src, tap, plant, turn);
+    if (!got.fits) return null;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === src ? got.planting : c)) }));
+    return got.planting;
+  },
+
+  replaceBlock: (gardenId, bedId, at, next, expected) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    const current = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    if (!bed || !current || JSON.stringify(current) !== JSON.stringify(expected)) return false;
+    if (!fitsPlanting(bed, next, undefined, current)) return false;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === current ? next : c)) }));
+    return true;
   },
 
   resizeBlock: (gardenId, bedId, at, rect, plant) => {

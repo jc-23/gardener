@@ -78,7 +78,7 @@ export function previewMove(bed: Bed, from: CellPos, tap: CellPos, plant: Spacin
   if (!src) return null;
   const to = anchorMoveTarget(bed, from, tap);
   const planting = { ...src, cellX: to.x, cellY: to.y };
-  return { planting, fits: fitsPlanting(bed, planting, plant, src) };
+  return { planting, fits: fitsPlanting(bed, planting, plant, src), tight: false };
 }
 
 /** The planting at `from` is a block of a free bed (has spans). */

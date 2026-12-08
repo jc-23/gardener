@@ -462,6 +462,8 @@
     "cmPosition": "{{x}} cm from the left, {{y}} cm from the top",
     "tapAgain": "Tap again to place.",
     "previewNoFit": "Does not fit here.",
+    "rotatePreview": "Turn (R)",
+    "previewTight": "Too tight – placed smaller.",
     "noRoomHere": "There is no room for this plant here.",
     "rotateNoFit": "Rotated, it does not fit here.",
     "kindNoFitSingle": "As a single plant it does not fit here.",

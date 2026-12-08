@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting } from "@/types/garden";
-import { pastedPlanting, previewPaste } from "@/lib/blocks";
+import { pastedPlanting, previewPaste, rectOf } from "@/lib/blocks";
 import { useStore } from "@/store";
 import { getPlacementHints } from "@/lib/placementValidation";
 
@@ -54,12 +54,12 @@ describe("pastedPlanting", () => {
 describe("previewPaste", () => {
   it("fits where pastedPlanting places it", () => {
     const bed = freeBed();
-    expect(previewPaste(bed, { x: 6, y: 2 }, row, carrot)).toEqual({ planting: pastedPlanting(bed, { x: 6, y: 2 }, row, carrot), fits: true });
+    expect(previewPaste(bed, { x: 6, y: 2 }, row, carrot)).toEqual({ planting: pastedPlanting(bed, { x: 6, y: 2 }, row, carrot), fits: true, tight: true });
   });
 
   it("shows the snapped copy as not fitting on an occupied spot", () => {
     const bed = freeBed({ cells: [{ ...row, cellX: 5, cellY: 2 }] });
-    expect(previewPaste(bed, { x: 6, y: 4 }, row, carrot)).toEqual({ planting: { ...row, cellX: 5, cellY: 4 }, fits: false });
+    expect(previewPaste(bed, { x: 6, y: 4 }, row, carrot)).toEqual({ planting: { ...row, cellX: 5, cellY: 4 }, fits: false, tight: false });
   });
 });
 
@@ -86,14 +86,21 @@ describe("store pasteBlock", () => {
 
 describe("placement hints while pasting", () => {
   const plantMap = new Map(plants.map((p) => [p.id, p]));
+  // As the planner passes it: the rect a paste at (x, y) would set.
+  const pasting = (bed: Bed, tpl: CellPlanting) => ({
+    candidateAt: (x: number, y: number) => {
+      const got = previewPaste(bed, { x, y }, tpl, carrot);
+      return got.fits ? rectOf(got.planting) : null;
+    },
+  });
   it("judge the snapped copy: a tap at the bottom edge sees the dill beside the snapped row", () => {
     // The copy tapped at (6, 18) snaps to y 12–19, x 5–7; dill right beside it at x 8.
     const bed = freeBed({ cells: [{ cellX: 8, cellY: 15, plantId: "dill", kind: "single", spanX: 1, spanY: 1 }] });
-    expect(getPlacementHints("carrot", bed, plantMap, { ...row, spanX: 3 }, { paste: true }).get("6-18")).toBe("bad");
+    expect(getPlacementHints("carrot", bed, plantMap, undefined, pasting(bed, { ...row, spanX: 3 })).get("6-18")).toBe("bad");
   });
   it("judge a row longer than the bed cut to the bed", () => {
     // Cut to 20 cells at x 5–7 (tap x 6), dill right beside it at x 8.
     const bed = freeBed({ cells: [{ cellX: 8, cellY: 10, plantId: "dill", kind: "single", spanX: 1, spanY: 1 }] });
-    expect(getPlacementHints("carrot", bed, plantMap, { ...row, spanX: 3, spanY: 30 }, { paste: true }).get("6-5")).toBe("bad");
+    expect(getPlacementHints("carrot", bed, plantMap, undefined, pasting(bed, { ...row, spanX: 3, spanY: 30 })).get("6-5")).toBe("bad");
   });
 });

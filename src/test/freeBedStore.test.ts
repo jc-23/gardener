@@ -64,7 +64,8 @@ describe("placeBlock", () => {
     expect(bedNow().cells[0]).toMatchObject({ kind: "single", rowDir: "length", spanX: 1, spanY: 3 });
   });
   it("refuses overlap and path without change", () => {
-    const { store, bedNow } = setup(makeBed({ cells: [cell(0, 0, { kind: "single", spanX: 3, spanY: 3 })], paths: ["8-0"] }));
+    // A path strip: even 20 % smaller (2 × 2) the kale would cover it.
+    const { store, bedNow } = setup(makeBed({ cells: [cell(0, 0, { kind: "single", spanX: 3, spanY: 3 })], paths: ["8-0", "8-1", "8-2"] }));
     const before = bedNow();
     expect(store.getState().placeBlock("g1", "b1", cell(2, 2), plant)).toBe(false);
     expect(store.getState().placeBlock("g1", "b1", cell(8, 0), plant)).toBe(false);
