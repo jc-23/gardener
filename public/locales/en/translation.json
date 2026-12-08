@@ -508,6 +508,11 @@
     "removePlant": "Remove",
     "moveCell": "Move",
     "moveCellShortcut": "Move (M)",
+    "copyCell": "Copy",
+    "copyCellShortcut": "Copy (Ctrl+C)",
+    "plantCopied": "{{name}} copied",
+    "pasting": "Paste copy of {{plant}}",
+    "pasteWrongBed": "The copy only fits a bed of the same kind (free or grid).",
     "resizeHandle": {
       "n": "Resize: top edge",
       "s": "Resize: bottom edge",

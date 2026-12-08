@@ -38,6 +38,8 @@ interface Props {
   gridCellSizeCm: number;
   mode: GridMode;
   placingPlant: Plant | null;
+  /** Place mode pastes a copy (Ctrl+V / "Kopieren"). */
+  pasting?: boolean;
   /** Move mode: key ("x-y") of the source cell and the plant standing there. */
   movingKey: string | null;
   movingPlant: Plant | null;
@@ -93,7 +95,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
-    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
+    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
     selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
@@ -215,7 +217,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="font-semibold">{t("planner.placing", { plant: getPlantName(placingPlant.id) })}</span>
+              <span className="font-semibold">{t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}</span>
               <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? t(previewHint === "again" ? "planner.tapAgain" : "planner.previewNoFit") : <Trans
                   i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                   components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
