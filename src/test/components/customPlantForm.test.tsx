@@ -188,3 +188,109 @@ describe("PlantList with an edited catalogue plant", () => {
     expect(useStore.getState().customPlants).toEqual([edited]);
   });
 });
+
+describe("CustomPlantForm copy", () => {
+  const zucchini = (plantsData as Plant[]).find((p) => p.id === "zucchini")!;
+  const name = () => screen.getByLabelText("plants.customName");
+
+  it("opens as a new plant filled with the template's values", () => {
+    renderForm({ template: zucchini });
+    expect(screen.getByRole("heading", { name: "plants.copyPlant" })).toBeInTheDocument();
+    expect(name()).not.toHaveValue("");
+    expect(spacing()).toHaveValue("80");
+    expect(rowSpacing()).toHaveValue("100");
+    expect(screen.getByRole("button", { name: "common.save" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "common.delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "plants.resetCatalog" })).toBeNull();
+  });
+
+  it("shows the template's picture as the chosen symbol, named after the plant", () => {
+    renderForm({ template: zucchini });
+    expect(screen.getByRole("radio", { name: "zucchini" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("saves a new plant with its own id and leaves the catalogue plant alone", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    renderForm({ template: zucchini, onCreated });
+    await user.clear(name());
+    await user.type(name(), "Zapallito");
+    await user.clear(spacing());
+    await user.type(spacing(), "60");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    const saved = useStore.getState().customPlants;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].id).toMatch(/^custom-zapallito-/);
+    expect(saved[0]).toMatchObject({ displayName: "Zapallito", spacingCm: 60, icon: "zucchini", companions: zucchini.companions, family: familyOf("zucchini") });
+    expect(saved.some((p) => p.id === "zucchini")).toBe(false);
+    expect(onCreated).toHaveBeenCalledWith(saved[0].id);
+  });
+
+  it("keeps every sowing value of the template while the sowing is untouched", async () => {
+    const user = userEvent.setup();
+    renderForm({ template: zucchini });
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants[0]).toMatchObject({ sowIndoorsWeeks: -4, sowOutdoorsWeeks: 2, transplantWeeks: 2 });
+  });
+
+  it("invents no sowing for a template that is only planted", async () => {
+    const user = userEvent.setup();
+    const strawberry = (plantsData as Plant[]).find((p) => p.id === "strawberry")!;
+    renderForm({ template: strawberry });
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants[0]).toMatchObject({
+      sowIndoorsWeeks: strawberry.sowIndoorsWeeks, sowOutdoorsWeeks: strawberry.sowOutdoorsWeeks, transplantWeeks: strawberry.transplantWeeks,
+    });
+  });
+
+  it("stores the name even when the proposed copy name is kept", async () => {
+    const user = userEvent.setup();
+    renderForm({ template: zucchini });
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants[0].displayName).toBe("plants.copyName");
+  });
+
+  it("creates nothing when cancelled", async () => {
+    const user = userEvent.setup();
+    renderForm({ template: zucchini });
+    await user.click(screen.getByRole("button", { name: "common.cancel" }));
+    expect(useStore.getState().customPlants).toEqual([]);
+  });
+
+  it("copies a custom plant under the same name and keeps the original", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [rhubarb] });
+    renderForm({ template: rhubarb });
+    await user.clear(name());
+    await user.type(name(), "Rhabarber");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    const saved = useStore.getState().customPlants;
+    expect(saved).toHaveLength(2);
+    expect(saved[0]).toEqual(rhubarb);
+    expect(saved[1].id).not.toBe(rhubarb.id);
+    expect(saved[1]).toMatchObject({ displayName: "Rhabarber", rowSpacingCm: 150 });
+  });
+});
+
+describe("PlantList copy", () => {
+  it("copies an edited catalogue plant with its edits and then shows the copy", async () => {
+    window.matchMedia ??= ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    const user = userEvent.setup();
+    const zucchini = (plantsData as Plant[]).find((p) => p.id === "zucchini")!;
+    const edited = { ...zucchini, spacingCm: 70 };
+    useStore.setState({ customPlants: [edited] });
+    render(<MemoryRouter initialEntries={["/plants?plant=zucchini"]}><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "plants.copy" }));
+    await user.clear(screen.getByLabelText("plants.customName"));
+    await user.type(screen.getByLabelText("plants.customName"), "Zapallito");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    const saved = useStore.getState().customPlants;
+    expect(saved).toHaveLength(2);
+    expect(saved[0]).toEqual(edited);
+    expect(saved[1]).toMatchObject({ displayName: "Zapallito", spacingCm: 70 });
+    expect(await screen.findByRole("heading", { level: 1, name: "Zapallito" })).toBeInTheDocument();
+  });
+});

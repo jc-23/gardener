@@ -10,11 +10,12 @@ import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useToast } from "@/components/ui/Toast";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
+import { hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
-import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
+import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, type PlantFamily } from "@/data/plantFamilies";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
@@ -28,7 +29,11 @@ interface Props {
   onClose: () => void;
   /** Set → edit this plant (custom, catalogue or edited catalogue plant); unset → create a new one. */
   plant?: Plant;
+  /** Set → create a new plant as a copy of this one (never together with `plant`). */
+  template?: Plant;
   onDeleted?: () => void;
+  /** Called with the id of a newly created plant. */
+  onCreated?: (id: string) => void;
 }
 
 /**
@@ -93,7 +98,7 @@ function valuesOf(d: Draft): PlantFormValues {
  * (usePlants prefers it), holding only what was changed on top of the catalogue.
  * Mount with a `key` per plant so the draft resets.
  */
-export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
+export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onCreated }: Props) {
   const { t } = useTranslation();
   const { toast, confirm } = useToast();
   const getPlantName = usePlantName();
@@ -104,8 +109,13 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   // The stored edit of a catalogue plant, if there is one (what "reset" removes).
   const override = builtin ? customPlants.find((p) => p.id === builtin.id) : undefined;
   // A catalogue plant shows its translated name and its catalogue family.
-  const [initial] = useState<Draft>(() =>
-    builtin && plant ? { ...toDraft(plant), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant));
+  // A copy starts from the template under "<name> (copy)", with its family and picture.
+  const [initial] = useState<Draft>(() => {
+    if (template) {
+      return { ...toDraft(template), name: t("plants.copyName", { name: getPlantName(template.id) }), family: familyOf(template.id, template), icon: copyBase(template).icon };
+    }
+    return builtin && plant ? { ...toDraft(plant), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant);
+  });
   const [draft, setDraft] = useState<Draft>(initial);
   // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more".
   const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', draft.icon);
@@ -161,11 +171,14 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       toast(t("plants.saved", { name }), "success");
     } else {
       const id = `custom-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
-      addCustomPlant({
-        id, ...fields,
-        companions: [], antagonists: [], color: "#6b7280",
-      });
+      // A copy keeps what the form does not show (neighbours, nutrition, yield, storage,
+      // seed saving) and, like a catalogue edit, every sowing value while the sowing is
+      // untouched (the form shows one mode; many plants have both, berries neither).
+      addCustomPlant(template
+        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial), valuesOf(draft)), displayName: name }
+        : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
+      onCreated?.(id);
     }
     onClose();
   };
@@ -207,7 +220,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title={builtin ? t("plants.editPlant") : plant ? t("plants.editCustom") : t("plants.addCustom")}
+      title={builtin ? t("plants.editPlant") : plant ? t("plants.editCustom") : template ? t("plants.copyPlant") : t("plants.addCustom")}
       footer={
         <>
           {override && (
@@ -234,14 +247,15 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       }
     >
       <div className="space-y-4">
-        <Input label={t("plants.customName")} value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("plants.form.namePlaceholder")} autoFocus />
+        <Input label={t("plants.customName")} value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("plants.form.namePlaceholder")} autoFocus
+          onFocus={template ? (e) => e.currentTarget.select() : undefined} />
         {/* Symbol right after the name: it is identity, not a detail. Catalogue
             plants always show their own picture (PlantIconDisplay), so they get no choice. */}
         {!builtin && <div>
           {/* The chosen symbol is named next to the label; the neutral sprout is the visible default. */}
           <span id="custom-plant-icon-label" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
             {t("plants.customIcon")}
-            <span className="font-normal text-gray-600 dark:text-gray-400">: {ICONS.includes(draft.icon) ? getPlantName(draft.icon) : t("plants.form.iconNeutral")}</span>
+            <span className="font-normal text-gray-600 dark:text-gray-400">: {hasPlantSvg(draft.icon) ? getPlantName(draft.icon) : t("plants.form.iconNeutral")}</span>
           </span>
           {/* Phones: one scrolling row, so the required fields stay above the fold; wider: 8 × 2. An old emoji icon of an edited plant replaces the sprout tile. */}
           <div ref={iconRowRef} className={`-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0 ${iconFadeClass}`} role="radiogroup" aria-labelledby="custom-plant-icon-label">
@@ -251,8 +265,8 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
                 type="button"
                 role="radio"
                 onClick={() => patch({ icon: ic, iconTouched: true })}
-                aria-label={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
-                title={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
+                aria-label={hasPlantSvg(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
+                title={hasPlantSvg(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
                 aria-checked={draft.icon === ic}
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border sm:w-auto ${
                   draft.icon === ic
