@@ -4,7 +4,7 @@ import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useFormat } from "@/hooks/useFormat";
-import { cellSizeOf, isFreeBed, kindOf, plantCount, rectOf, visiblePart } from "@/lib/blocks";
+import { cellSizeOf, isFreeBed, kindOf, plantCount, rectOf } from "@/lib/blocks";
 import type { Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { useToday } from "@/hooks/useToday";
@@ -120,8 +120,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
                       })}
                       {bed.cells.map((c) => {
                         const plant = plantMap.get(c.plantId);
-                        // Only the part inside the bed is drawn; a row's count covers all its plants.
-                        const { x, y, w, h } = visiblePart(rectOf(c), bed.width, bed.height).rect;
+                        const { x, y, w, h } = rectOf(c);
                         const bw = w * cellPx;
                         const bh = h * cellPx;
                         const plants = plant ? plantCount(c, plant, bed, gridCellSizeCm) : 0;

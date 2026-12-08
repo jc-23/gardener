@@ -110,17 +110,6 @@ describe("inspector of a row: length in cm", () => {
     expect(screen.queryByRole("button", { name: "Drehen" })).not.toBeInTheDocument();
   });
 
-  it("a 140 cm garlic row over both edges of the 120 cm bed: the length field holds 140 and is valid", async () => {
-    seed([{ cellX: -1, cellY: 5, plantId: "garlic", kind: "row", rowDir: "width", spanX: 14, spanY: 3 }, lettuce]);
-    const view = renderPlanner();
-    await userEvent.click(view.block(-1, 5));
-    const input = screen.getByLabelText<HTMLInputElement>(FIELD);
-    expect(input).toHaveValue(140);
-    expect(input.validity.rangeOverflow).toBe(false);
-    expect(input.checkValidity()).toBe(true);
-    expect(input).not.toHaveAttribute("aria-invalid", "true");
-  });
-
   it("Länge 100 moves the south end (spanY 10), with undo", async () => {
     await selectOnion();
     await setField(FIELD, "100");
@@ -360,5 +349,17 @@ describe("touch: path rectangle by two taps", () => {
     await userEvent.click(within(screen.getByText(/zweite Ecke/).parentElement!).getByRole("button", { name: "Fertig" }));
     expect(corner()).toBeNull();
     expect(bedNow().paths).toEqual([]);
+  });
+});
+
+describe("row length up to the bed edge", () => {
+  it("the field allows at most the length to the edge; more is cut there", async () => {
+    // Onion row from 50 cm in a 250 cm bed, nothing south of it: 200 cm to the edge.
+    seed([{ ...onionBlock, cellY: 5 }]);
+    const view = renderPlanner();
+    await userEvent.click(view.block(0, 5));
+    expect(screen.getByLabelText(FIELD)).toHaveAttribute("max", "200");
+    await setField(FIELD, "300");
+    expect(onionNow()).toMatchObject({ cellY: 5, spanY: 20 });
   });
 });

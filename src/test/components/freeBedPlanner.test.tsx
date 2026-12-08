@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, within, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -271,16 +271,6 @@ describe("touch: preview first, the second tap sets", () => {
     expect(preview(grid())).toHaveAttribute("data-fits", "false");
   });
 
-  it("a preview over the west edge: a tap on its visible part sets it", async () => {
-    const { grid, cell } = renderPlanner("b1", "potato");
-    // Potato single 4 × 7 centred on (1, 14): x −1…2, visible 0…2; y 11…17.
-    await userEvent.click(cell(1, 14)!);
-    expect(bedNow().cells).toEqual([cabbageBlock]);
-    expect(preview(grid())).toHaveAttribute("data-overhang", "w");
-    await userEvent.click(cell(0, 17)!);
-    expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: -1, cellY: 11, plantId: "potato", kind: "single", spanX: 4, spanY: 7 }));
-  });
-
   it("moving by tap is two-step as well", async () => {
     const { grid, cell, blocks } = renderPlanner();
     await userEvent.click(blocks()[0]);
@@ -396,14 +386,13 @@ describe("desktop gestures (fine pointer)", () => {
     expect(rowNow()).toEqual(potatoRow);
   });
 
-  it("a north drag moves the top-left (over the edge while the plant centres stay in) and keeps the row selected", async () => {
+  it("a north drag moves the top-left, stops at the bed edge and keeps the row selected", async () => {
     const { blocks } = renderPlanner();
     await userEvent.click(blocks()[0]);
     fireEvent.pointerDown(handle("n"), { clientX: 0, clientY: 100, button: 0 });
     fireEvent.pointerMove(window, { clientX: 0, clientY: 0 });
     fireEvent.pointerUp(window, { clientX: 0, clientY: 0 });
-    // 100 cm from −20 cm: 2 potatoes at 12,5 and 47,5 cm.
-    expect(rowNow()).toMatchObject({ cellX: 2, cellY: -2, spanX: 7, spanY: 10 });
+    expect(rowNow()).toMatchObject({ cellX: 2, cellY: 0, spanX: 7, spanY: 8 });
     expect(blocks()[0]).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -500,40 +489,12 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 6 });
   });
 
-  it("with the grab offset the new top-left may lie outside the bed: accepted while the centre stays in", async () => {
+  it("with the grab offset the new top-left would lie outside the bed: it snaps to the edge", async () => {
     const { blocks } = renderPlanner();
-    // Grabbed in its cell (1, 1), released 3 cells west: top-left (−1, 3), centre at 15 cm.
+    // Grabbed in its cell (1, 1), released 3 cells west: top-left (−1, 3) snaps to (0, 3).
     await dragBlock(blocks, -60, 0);
-    expect(cabbageNow()).toMatchObject({ cellX: -1, cellY: 3, spanX: 5, spanY: 6 });
+    expect(cabbageNow()).toMatchObject({ cellX: 0, cellY: 3, spanX: 5, spanY: 6 });
     expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
-  });
-
-  it("a planting over the west edge drags from its visible part: the pointer cell counts from the whole rect", async () => {
-    // Cabbage from −10 cm: the card starts at bed column 0, the rect one cell further west.
-    seed([{ ...freeBed, cells: [{ ...cabbageBlock, cellX: -1 }] }]);
-    const { blocks } = renderPlanner();
-    // Grabbed in bed column 1 (card px 30), released 20 px west: the pointer is over column 0, inside.
-    await dragBlock(blocks, -20, 0);
-    expect(cabbageNow()).toMatchObject({ cellX: -2, cellY: 3 });
-    expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
-  });
-
-  it("the drag preview of a planting over the west and north edges starts at its rect, not at its visible part", async () => {
-    // Cabbage from −20 cm west and −10 cm north: the card starts 2 cells east and 1 cell south of the rect.
-    seed([{ ...freeBed, cells: [{ ...cabbageBlock, cellX: -2, cellY: -1 }] }]);
-    const { blocks, container } = renderPlanner();
-    fireEvent.mouseDown(blocks()[0], { clientX: 30, clientY: 30, button: 0 });
-    fireEvent.mouseMove(document, { clientX: 40, clientY: 40 });
-    const preview = await waitFor(() => {
-      const el = container.ownerDocument.querySelector<HTMLElement>("[data-drag-preview]");
-      expect(el).not.toBeNull();
-      return el!;
-    });
-    // Full size (5 × 6 cells of 20 px, minus 2), moved back by the hidden part.
-    expect(preview.style.width).toBe("98px");
-    expect(preview.style.marginLeft).toBe("-40px");
-    expect(preview.style.marginTop).toBe("-20px");
-    fireEvent.mouseUp(document, { clientX: 40, clientY: 40 });
   });
 
   it("a block dropped over a path is refused with the 'does not fit' hint", async () => {
@@ -545,15 +506,12 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(screen.queryByText("planner.cellTaken")).not.toBeInTheDocument();
   });
 
-  it("over the bed edge: accepted while the centre is in, refused with the same hint once it leaves", async () => {
+  it("dragged over the east edge (pointer still in the bed): snaps to the edge", async () => {
     const { blocks } = renderPlanner();
-    // (2, 3) → (10, 3): centre at 125 cm in a 120 cm bed; the pointer stays inside.
+    // (2, 3) → (10, 3) would stick out 30 cm: it lands at (7, 3), flush with the edge.
     await dragBlock(blocks, 160, 0);
-    expect(cabbageNow()).toEqual(cabbageBlock);
-    expect(screen.getByText("planner.moveNoFit")).toBeInTheDocument();
-    // (2, 3) → (9, 3): centre at 115 cm, the tile sticks out 20 cm.
-    await dragBlock(blocks, 140, 0);
-    expect(cabbageNow()).toMatchObject({ cellX: 9, cellY: 3 });
+    expect(cabbageNow()).toMatchObject({ cellX: 7, cellY: 3 });
+    expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
   });
 
   it("a drop with the pointer outside the bed simply cancels", async () => {
@@ -639,14 +597,15 @@ describe("resizing a free bed in the dialog", () => {
   const sticking: CellPlanting = { ...potatoRow, cellX: 0, cellY: 14, spanY: 10 };
 
   it("shrinking from 2,50 to 2,00 m clips one row, removes one, and the toast undoes it exactly", async () => {
-    const outside: CellPlanting = { cellX: 8, cellY: 22, plantId: "lettuce", kind: "single", spanX: 3, spanY: 3, rowDir: "length" };
+    // A row starting beyond the new south edge has no room left: it goes.
+    const outside: CellPlanting = { cellX: 8, cellY: 22, plantId: "lettuce", kind: "row", spanX: 3, spanY: 3, rowDir: "length" };
     seed([{ ...freeBed, cells: [sticking, outside], paths: ["11-24", "11-2"] }]);
     const before = structuredClone(bedNow());
     renderWithToasts();
     await saveLength("2,00");
     expect(bedNow()).toMatchObject({ height: 20 });
     expect(bedNow().cells).toHaveLength(1);
-    expect(bedNow().cells[0].spanY).toBe(8);
+    expect(bedNow().cells[0].spanY).toBe(6);
     expect(bedNow().paths).toEqual(["11-2"]);
     expect(screen.getByText("planner.bedResizeClipped")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "common.undo" }));
@@ -692,10 +651,11 @@ describe("resizing a free bed in the dialog", () => {
 
 describe("bedResizeClipped text (real locales)", () => {
   const cases: Record<string, string[]> = {
-    de: ["1 Block gekürzt, 1 entfernt", "3 Blöcke gekürzt, 2 entfernt", "1 entfernt", "2 Blöcke gekürzt"],
-    en: ["1 block shortened, 1 removed", "3 blocks shortened, 2 removed", "1 removed", "2 blocks shortened"],
-    es: ["1 bloque acortado, 1 eliminado", "3 bloques acortados, 2 eliminados", "1 eliminado", "2 bloques acortados"],
-    fr: ["1 bloc raccourci, 1 supprimé", "3 blocs raccourcis, 2 supprimés", "1 supprimé", "2 blocs raccourcis"],
+    // "angepasst": shortened rows and singles moved in at the new edge alike.
+    de: ["1 Block angepasst, 1 entfernt", "3 Blöcke angepasst, 2 entfernt", "1 entfernt", "2 Blöcke angepasst"],
+    en: ["1 block adjusted, 1 removed", "3 blocks adjusted, 2 removed", "1 removed", "2 blocks adjusted"],
+    es: ["1 bloque ajustado, 1 eliminado", "3 bloques ajustados, 2 eliminados", "1 eliminado", "2 bloques ajustados"],
+    fr: ["1 bloc ajusté, 1 supprimé", "3 blocs ajustés, 2 supprimés", "1 supprimé", "2 blocs ajustés"],
   };
   for (const [l, expected] of Object.entries(cases)) {
     it(`reads right in ${l}`, async () => {
@@ -736,19 +696,19 @@ describe("moving by tap: the tapped cell becomes the centre (anchorMoveTarget)",
     const { blocks } = renderPlanner();
     await userEvent.click(blocks()[0]);
     await userEvent.keyboard("m");
-    // jsdom: the card's box is at 0, 20 px cells. Pointer at cell (10, 5): beyond the rect's column 7.
-    fireEvent.click(blocks()[0], { clientX: 205, clientY: 105, detail: 1 });
-    expect(zucchiniNow()).toMatchObject({ cellX: 6, cellY: 0 });
+    // jsdom: the card's box is at 0, 20 px cells. Pointer at cell (5, 14): beyond the rect's row 9.
+    fireEvent.click(blocks()[0], { clientX: 105, clientY: 285, detail: 1 });
+    expect(zucchiniNow()).toMatchObject({ cellX: 1, cellY: 9 });
   });
 
-  it("a tap that would put the centre outside the bed is refused with the hint", async () => {
+  it("a tap near the bed edge snaps the planting flush to the edge (M, then tap)", async () => {
     const { blocks } = renderPlanner();
     await userEvent.click(blocks()[0]);
     await userEvent.keyboard("m");
-    // Pointer at cell (13, 5): centre at 135 cm in a 120 cm bed.
-    fireEvent.click(blocks()[0], { clientX: 265, clientY: 105, detail: 1 });
-    expect(zucchiniNow()).toEqual(zucchini);
-    expect(screen.getByText("planner.moveNoFit")).toBeInTheDocument();
+    // Pointer at cell (11, 5): centred there the zucchini would stick out; it lands at (4, 0).
+    fireEvent.click(blocks()[0], { clientX: 225, clientY: 105, detail: 1 });
+    expect(zucchiniNow()).toMatchObject({ cellX: 4, cellY: 0 });
+    expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
   });
 });
 

@@ -7,7 +7,7 @@ import { useStore } from "@/store";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
-import { bedPlantTotal, cellSizeOf, isFreeBed, rectOf, visiblePart } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, isFreeBed, rectOf } from "@/lib/blocks";
 import { taskGroup } from "@/lib/tasks";
 import type { FrostSummary } from "@/lib/weatherAlerts";
 import { useFrostRisk } from "@/components/weather/frost";
@@ -226,8 +226,7 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
                       })}
                       {bed.cells.map((c) => {
                         const plant = plantMap.get(c.plantId);
-                        // Free beds: only the part inside the bed.
-                        const r = free ? visiblePart(rectOf(c), bed.width, bed.height).rect : rectOf(c);
+                        const r = rectOf(c);
                         const left = r.x * cu;
                         const top = r.y * cu;
                         if (free) {

@@ -1,4 +1,4 @@
-import type { Bed, CellPlanting } from "@/types/garden";
+import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { DEFAULT_STATION_CM, multisowPreset, sowsInStations } from "@/lib/multisow";
 
@@ -161,47 +161,32 @@ export function occupiedCellCount(bed: Pick<Bed, "cells">): number {
   }, 0);
 }
 
-const inRange = (v: number, max: number) => v >= -EPS && v <= max + EPS;
-
-/**
- * Every plant centre lies in the bed (on the edge allowed). A row's line across is
- * always checked; along the row its station centres, or, without a plant or without
- * a single station, the whole rect. A single: its centre.
- */
-export function centresInBed(bed: Bed, c: CellPlanting, plant: Spacing | undefined): boolean {
-  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
-  const W = bed.width * cs, H = bed.height * cs;
-  const r = rectOf(c);
-  const cx = (r.x + r.w / 2) * cs, cy = (r.y + r.h / 2) * cs;
-  if (kindOf(c) === "single") return inRange(cx, W) && inRange(cy, H);
-  const length = dirOf(c) === "length";
-  if (!(length ? inRange(cx, W) : inRange(cy, H))) return false;
-  const centres = plant ? stationCentresCm(c, plant, cs) : [];
-  if (centres.length > 0) return centres.every((p) => inRange(p.x, W) && inRange(p.y, H));
-  return length ? r.y >= 0 && r.y + r.h <= bed.height : r.x >= 0 && r.x + r.w <= bed.width;
+/** The rect lies wholly in the bed (its area ends at the edge at the latest). */
+export function rectInBed(bed: Pick<Bed, "width" | "height">, r: Rect): boolean {
+  return r.x >= 0 && r.y >= 0 && r.x + r.w <= bed.width && r.y + r.h <= bed.height;
 }
 
-/** The part of the planting inside the bed, in m². */
-export function blockAreaM2(c: CellPlanting, bed: Pick<Bed, "width" | "height">, cellSizeCm: number): number {
-  const r = rectOf(c);
-  const w = Math.max(0, Math.min(r.x + r.w, bed.width) - Math.max(r.x, 0));
-  const h = Math.max(0, Math.min(r.y + r.h, bed.height) - Math.max(r.y, 0));
-  return ((w * cellSizeCm) / 100) * ((h * cellSizeCm) / 100);
+/** `r` moved (not resized) as little as possible into the bed; wider than the bed: at 0. */
+export function shiftIntoBed(bed: Pick<Bed, "width" | "height">, r: Rect): Rect {
+  const clamp = (v: number, size: number, max: number) => Math.max(0, Math.min(v, max - size));
+  return { ...r, x: clamp(r.x, r.w, bed.width), y: clamp(r.y, r.h, bed.height) };
 }
 
-export type Side = "n" | "e" | "s" | "w";
+/** `c` placed at the rect `r`. */
+function atRect(c: CellPlanting, r: Rect): CellPlanting {
+  return { ...c, cellX: r.x, cellY: r.y, spanX: r.w, spanY: r.h };
+}
 
-/** The part of `r` inside a bed of `width` × `height` cells, and the sides where `r` sticks out. */
-export function visiblePart(r: Rect, width: number, height: number): { rect: Rect; overhang: Side[] } {
-  const x = Math.max(r.x, 0);
-  const y = Math.max(r.y, 0);
-  const rect = { x, y, w: Math.max(1, Math.min(r.x + r.w, width) - x), h: Math.max(1, Math.min(r.y + r.h, height) - y) };
-  const overhang: Side[] = [];
-  if (r.y < 0) overhang.push("n");
-  if (r.x + r.w > width) overhang.push("e");
-  if (r.y + r.h > height) overhang.push("s");
-  if (r.x < 0) overhang.push("w");
-  return { rect, overhang };
+/** `c` moved into the bed (see shiftIntoBed). */
+function snapped(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlanting {
+  return atRect(c, shiftIntoBed(bed, rectOf(c)));
+}
+
+/** The planting's area in m² (it lies wholly in the bed). */
+// `_bed` stays for the callers (the area no longer depends on the bed: plantings lie wholly in it).
+export function blockAreaM2(c: CellPlanting, _bed: Pick<Bed, "width" | "height">, cellSizeCm: number): number {
+  const r = rectOf(c);
+  return ((r.w * cellSizeCm) / 100) * ((r.h * cellSizeCm) / 100);
 }
 
 function overlaps(a: Rect, b: Rect): boolean {
@@ -209,13 +194,14 @@ function overlaps(a: Rect, b: Rect): boolean {
 }
 
 /**
- * The planting may stand here: all centres in the bed, no overlap with other
- * plantings (whole rects, also outside the bed), no path cell of the bed under it.
+ * The planting may stand here: its whole rect in the bed, no overlap with other
+ * plantings, no path cell of the bed under it.
  */
-export function fitsPlanting(bed: Bed, c: CellPlanting, plant: Spacing | undefined, ignore?: CellPlanting): boolean {
+// `_plant` stays for the callers (the rule used to look at the plant centres; now only the rect counts).
+export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefined, ignore?: CellPlanting): boolean {
   const rect = rectOf(c);
   if (rect.w < 1 || rect.h < 1) return false;
-  if (!centresInBed(bed, c, plant)) return false;
+  if (!rectInBed(bed, rect)) return false;
   if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect))) return false;
   for (const key of bed.paths ?? []) {
     const [px, py] = key.split("-").map(Number);
@@ -293,13 +279,28 @@ export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: Cell
   const fp = footprint({ ...base, kind, rowDir }, plant, cs);
   if (kind === "single") {
     const at = anchorTopLeft(fp, kind, rowDir, tap);
-    const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: fp.h };
+    const c = snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: fp.h });
     return fitsPlanting(bed, c, plant) ? c : null;
   }
   const len = Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
   const at = anchorTopLeft({ w: fp.w, h: len }, kind, rowDir, tap);
   const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: len };
-  return longestFit(bed, c, len, plant, fp.h);
+  return rowFit(bed, c, len, plant, fp.h);
+}
+
+/**
+ * A row moved into the bed: longer than the bed it is cut to the bed's length first, then the
+ * whole rect moves in (at the edge it ends there) and is shortened at its far end, down to `min`,
+ * until it fits; if even that does not fit, the shortest row moved wholly in.
+ */
+function rowFit(bed: Bed, c: CellPlanting, len: number, plant: Spacing, min: number, ignore?: CellPlanting): CellPlanting | null {
+  const room = dirOf(c) === "length" ? bed.height : bed.width;
+  const full = Math.min(len, room);
+  const moved = snapped(bed, withLength(c, full));
+  const fit = longestFit(bed, moved, full, plant, Math.min(min, full), ignore);
+  if (fit) return fit;
+  const shortest = snapped(bed, withLength(moved, Math.max(1, Math.min(min, full))));
+  return fitsPlanting(bed, shortest, plant, ignore) ? shortest : null;
 }
 
 /** A planting as it would look before placing it at `tap`, and whether it fits there. */
@@ -320,9 +321,11 @@ export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: Cel
   const kind = base.kind ?? NEW_PLANTING_KIND;
   const rowDir: RowDir = "length";
   const fp = footprint({ ...base, kind, rowDir }, plant, cs);
-  const h = kind === "single" ? fp.h : Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
+  // A red row starts at the tap (like one placed there) and ends at the bed edge at the latest.
+  const start = Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
+  const h = kind === "single" ? fp.h : Math.max(1, Math.min(start, bed.height - tap.y));
   const at = anchorTopLeft({ w: fp.w, h }, kind, rowDir, tap);
-  return { planting: { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: h }, fits: false };
+  return { planting: snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: h }), fits: false };
 }
 
 /** Turning changes something: always for a row (its direction), for a single only if its footprint is not square. */
@@ -345,9 +348,12 @@ export function rotatePlanting(bed: Bed, c: CellPlanting, plant: Spacing): CellP
   const rowDir: RowDir = dirOf(c) === "length" ? "width" : "length";
   const { w, h } = rectOf(c);
   const turned: CellPlanting = { ...c, rowDir, spanX: h, spanY: w };
-  if (kindOf(c) === "single") return fitsPlanting(bed, turned, plant, c) ? turned : null;
+  if (kindOf(c) === "single") {
+    const moved = snapped(bed, turned);
+    return fitsPlanting(bed, moved, plant, c) ? moved : null;
+  }
   const len = rowLengthCells(turned);
-  return longestFit(bed, turned, len, plant, Math.min(len, minLength(turned, plant, cs)), c);
+  return rowFit(bed, turned, len, plant, Math.min(len, minLength(turned, plant, cs)), c);
 }
 
 /**
@@ -366,14 +372,15 @@ export function switchKind(bed: Bed, c: CellPlanting, plant: Spacing, kind: Plan
     const fp = footprint({ ...c, kind, rowDir: "length" }, plant, cs);
     next = { ...c, kind, rowDir: "length", spanX: fp.w, spanY: Math.max(rectOf(c).h, fp.h) };
   }
+  next = snapped(bed, next);
   return fitsPlanting(bed, next, plant, c) ? next : null;
 }
 
 /**
  * Applies spacing-relevant updates (per station, station spacing, plant) and resizes
- * the planting to its rule (row: width across; single: tile size) when that fits.
- * Otherwise the rect stays (the planting may then be "zu eng"); a row whose station
- * centres would then leave the bed is shortened at its end until they are inside.
+ * the planting to its rule (row: width across; single: tile size) when that fits,
+ * moved into the bed if it grows over the edge. Otherwise the rect stays (the
+ * planting may then be "zu eng").
  */
 export function refitSpacing(bed: Bed, c: CellPlanting, updates: Partial<CellPlanting>, plant: Spacing): CellPlanting {
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
@@ -383,18 +390,10 @@ export function refitSpacing(bed: Bed, c: CellPlanting, updates: Partial<CellPla
   if (kindOf(next) === "single") sized = { ...next, spanX: fp.w, spanY: fp.h };
   else if (dirOf(next) === "length") sized = { ...next, spanX: fp.w };
   else sized = { ...next, spanY: fp.h };
-  if (fitsPlanting(bed, sized, plant, c)) return sized;
-  // The new spacing may move a row's end stations over the bed edge: shorten it
-  // (start kept, not below the minimum) until every centre is in the bed.
-  if (kindOf(next) === "row" && !centresInBed(bed, next, plant)) {
-    const len = rowLengthCells(next);
-    const min = Math.max(1, Math.min(len, minLength(next, plant, cs)));
-    for (let l = len - 1; l >= min; l--) {
-      const shorter = withLength(next, l);
-      if (centresInBed(bed, shorter, plant)) return shorter;
-    }
-  }
-  // Nothing better: the rect stays (marked too tight or outside).
+  // A grown planting at the edge moves into the bed.
+  const moved = snapped(bed, sized);
+  if (fitsPlanting(bed, moved, plant, c)) return moved;
+  // Nothing better: the rect stays (marked too tight).
   return next;
 }
 
@@ -437,23 +436,13 @@ export function clampRowResize(bed: Bed, c: CellPlanting, target: Rect, plant: S
 }
 
 /**
- * The rect for a row length typed in the inspector (`cells` along the row). The
- * start stays and the far end moves; if the row hangs over the start edge and that
- * keeps the length from fitting (its first plants would leave the bed), the start
- * moves into the bed instead of the length growing. Too long is clamped as usual.
+ * The rect for a row length typed in the inspector (`cells` along the row): the start
+ * stays, the far end moves; too long stops at the edge or the next planting.
  */
 export function rowLengthRect(bed: Bed, c: CellPlanting, cells: number, plant: Spacing): Rect {
   const own = rectOf(c);
-  const length = dirOf(c) === "length";
-  const at = (start: number): Rect => (length ? { ...own, y: start, h: cells } : { ...own, x: start, w: cells });
-  const got = (r: Rect) => (length ? r.h : r.w);
-  const start = length ? own.y : own.x;
-  const kept = clampRowResize(bed, c, at(start), plant);
-  if (got(kept) === cells) return kept;
-  const inside = Math.max(0, Math.min(start, (length ? bed.height : bed.width) - cells));
-  if (inside === start) return kept;
-  const moved = clampRowResize(bed, c, at(inside), plant);
-  return Math.abs(got(moved) - cells) < Math.abs(got(kept) - cells) ? moved : kept;
+  const target = dirOf(c) === "length" ? { ...own, h: cells } : { ...own, w: cells };
+  return clampRowResize(bed, c, target, plant);
 }
 
 export function rectGapCm(a: Rect, b: Rect, cellSizeCm: number): number {
@@ -463,11 +452,10 @@ export function rectGapCm(a: Rect, b: Rect, cellSizeCm: number): number {
 }
 
 /**
- * The bed resized to `width` × `height`. Singles whose centre leaves the bed are
- * removed. Rows are shortened along their direction (start fixed) until all centres
- * are in the bed; rows whose line is outside, or that fall below their minimum
- * length, are removed. Unknown plants: only the rect end is cut to the bed edge.
- * Paths outside go.
+ * The bed resized to `width` × `height`. Singles that no longer lie in the bed move in
+ * where that is free, else they are removed. Rows are shortened along their direction
+ * (start fixed) until they lie in the bed; rows sticking out across, or that would fall
+ * below their minimum length (unknown plants: 1 cell), are removed. Paths outside go.
  */
 export function clipBed(
   bed: Bed,
@@ -476,54 +464,46 @@ export function clipBed(
   plantMap: Map<string, Plant>,
 ): { bed: Bed; clipped: number; removed: CellPlanting[] } {
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
-  const sized: Bed = { ...bed, width, height };
-  const cells: CellPlanting[] = [];
-  const removed: CellPlanting[] = [];
-  let clipped = 0;
-  for (const c of bed.cells) {
-    const plant = plantMap.get(c.plantId);
-    if (kindOf(c) === "single") {
-      if (centresInBed(sized, c, plant)) cells.push(c);
-      else removed.push(c);
-      continue;
-    }
-    // Rows: the line across must stay in the bed.
-    const r = rectOf(c);
-    const length = dirOf(c) === "length";
-    const lineCm = (length ? r.x + r.w / 2 : r.y + r.h / 2) * cs;
-    if (!inRange(lineCm, (length ? width : height) * cs)) {
-      removed.push(c);
-      continue;
-    }
-    const len = rowLengthCells(c);
-    if (plant ? centresInBed(sized, c, plant) : (length ? r.y + r.h : r.x + r.w) <= (length ? height : width)) {
-      cells.push(c);
-      continue;
-    }
-    let next: CellPlanting | null = null;
-    if (plant) {
-      const min = minLength(c, plant, cs);
-      for (let l = len - 1; l >= min; l--) {
-        const cand = withLength(c, l);
-        if (centresInBed(sized, cand, plant)) {
-          next = cand;
-          break;
-        }
-      }
-    } else {
-      const l = length ? height - r.y : width - r.x;
-      if (l >= 1) next = withLength(c, l);
-    }
-    if (next) {
-      clipped++;
-      cells.push(next);
-    } else removed.push(c);
-  }
   const paths = bed.paths?.filter((key) => {
     const [x, y] = key.split("-").map(Number);
     return x < width && y < height;
   });
-  return { bed: { ...sized, cells, ...(paths ? { paths } : {}) }, clipped, removed };
+  const sized: Bed = { ...bed, width, height, ...(paths ? { paths } : {}) };
+  const cells: CellPlanting[] = [];
+  const removed: CellPlanting[] = [];
+  let clipped = 0;
+  bed.cells.forEach((c, i) => {
+    const plant = plantMap.get(c.plantId);
+    const r = rectOf(c);
+    if (rectInBed(sized, r)) {
+      cells.push(c);
+      return;
+    }
+    // Free ground: no planting kept so far, none still to come, no path.
+    const others = [...cells, ...bed.cells.slice(i + 1)];
+    const free = (n: CellPlanting) => fitsPlanting({ ...sized, cells: others }, n, plant);
+    if (kindOf(c) === "single") {
+      const moved = snapped(sized, c);
+      if (free(moved)) {
+        clipped++;
+        cells.push(moved);
+      } else removed.push(c);
+      return;
+    }
+    // A row: across it moves in (as a single does), along it is cut back at its far end.
+    const length = dirOf(c) === "length";
+    const across = shiftIntoBed(sized, r);
+    const inAcross = length ? { ...c, cellX: across.x } : { ...c, cellY: across.y };
+    const room = length ? height - r.y : width - r.x;
+    const next = withLength(inAcross, Math.min(rowLengthCells(c), room));
+    if (room < (plant ? minLength(c, plant, cs) : 1) || !rectInBed(sized, rectOf(next)) || !free(next)) {
+      removed.push(c);
+      return;
+    }
+    clipped++;
+    cells.push(next);
+  });
+  return { bed: { ...sized, cells }, clipped, removed };
 }
 
 export type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -543,4 +523,47 @@ export function resizeTarget(rect: Rect, handle: ResizeHandle, dxCells: number, 
   if (handle.includes("n")) top = Math.min(top + dyCells, bottom - 1);
   if (handle.includes("s")) bottom = Math.max(bottom + dyCells, top + 1);
   return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** The part of `r` inside the bed (w/h 0 when it lies wholly outside). */
+function cutToBed(bed: Pick<Bed, "width" | "height">, r: Rect): Rect {
+  const x = Math.max(0, r.x), y = Math.max(0, r.y);
+  return { x, y, w: Math.max(0, Math.min(r.x + r.w, bed.width) - x), h: Math.max(0, Math.min(r.y + r.h, bed.height) - y) };
+}
+
+/** One free bed with every planting wholly inside (see normalizeFreeBedEdges); the same object when nothing sticks out. */
+function bedWithoutOverhang(bed: Bed): Bed {
+  if (!isFreeBed(bed) || bed.cells.every((c) => rectInBed(bed, rectOf(c)))) return bed;
+  const cells = [...bed.cells];
+  const pathCells = (bed.paths ?? []).map((key) => key.split("-").map(Number));
+  const free = (r: Rect, i: number) =>
+    cells.every((o, j) => j === i || !overlaps(rectOf(o), r)) && !pathCells.some(([px, py]) => contains(r, px, py));
+  cells.forEach((c, i) => {
+    const r = rectOf(c);
+    if (rectInBed(bed, r)) return;
+    const moved = shiftIntoBed(bed, r);
+    if (rectInBed(bed, moved) && free(moved, i)) return void (cells[i] = atRect(c, moved));
+    const cut = cutToBed(bed, r);
+    if (cut.w > 0 && cut.h > 0) return void (cells[i] = atRect(c, cut));
+    // Wholly outside: at the nearest edge, at most bed-sized (kept, even if it now overlaps).
+    cells[i] = atRect(c, shiftIntoBed(bed, { ...r, w: Math.min(r.w, bed.width), h: Math.min(r.h, bed.height) }));
+  });
+  return { ...bed, cells };
+}
+
+/**
+ * Free beds of `gardens` with no planting over the bed edge (data from before the rule):
+ * a planting that sticks out moves into the bed when it is free there (no other planting,
+ * no path); otherwise it is cut to the part inside. Nothing is removed. Unchanged data
+ * keeps its identity (the same array, gardens and beds), so applying it twice changes nothing.
+ */
+export function normalizeFreeBedEdges(gardens: Garden[]): Garden[] {
+  let changed = false;
+  const out = gardens.map((g) => {
+    const beds = g.beds.map(bedWithoutOverhang);
+    if (beds.every((b, i) => b === g.beds[i])) return g;
+    changed = true;
+    return { ...g, beds };
+  });
+  return changed ? out : gardens;
 }

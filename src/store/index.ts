@@ -17,6 +17,7 @@ import { createWaterSlice, type WaterSlice } from "./waterSlice";
 import { createLivestockSlice, type LivestockSlice } from "./livestockSlice";
 import { createPantrySlice, type PantrySlice } from "./pantrySlice";
 import type { Garden, SeasonArchive } from "@/types/garden";
+import { normalizeFreeBedEdges } from "@/lib/blocks";
 
 export type AppStore = SettingsSlice & GardenSlice & TaskSlice & HarvestSlice & JournalSlice & WeatherSlice & CustomPlantsSlice & ExpenseSlice & SeedSlice & SoilSlice & PestSlice & WaterSlice & LivestockSlice & PantrySlice & {
   seasonArchives: SeasonArchive[];
@@ -82,7 +83,7 @@ export const useStore = create<AppStore>()(
     }),
     {
       name: "gardener-storage",
-      version: 4,
+      version: 5,
       // Synchronous in the browser; on native the first read may come from the file mirror.
       storage: createJSONStorage(() => withNativeRestore(safeLocalStorage)),
       // Only data is persisted — actions are functions and would be dropped by
@@ -115,6 +116,8 @@ export const useStore = create<AppStore>()(
         // v4 moved journal photos to IndexedDB. The entries keep whatever they
         // hold; migrateLegacyPhotos() rewrites them in the background, so a
         // half-finished migration still renders.
+        // v5: plantings of free beds lie wholly in the bed; older ones over the edge come in.
+        if (version < 5 && state.gardens) state.gardens = normalizeFreeBedEdges(state.gardens);
         return state as AppStore;
       },
     }

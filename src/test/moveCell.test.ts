@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
-import { blockDropTarget, moveDropOutcome, moveRefusal } from "@/lib/moveCell";
+import { anchorMoveTarget, blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, snapMoveTarget } from "@/lib/moveCell";
 import type { Bed, Garden } from "@/types/garden";
 
 const tomato = { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", plantedDate: "2026-05-01", notes: "3 Pflanzen" };
@@ -127,5 +127,49 @@ describe("moveDropOutcome for spanned blocks", () => {
   });
   it("a 1 × 1 grid planting outside the bed still just cancels", () => {
     expect(moveDropOutcome(bed, { x: 0, y: 0 }, { x: 4, y: 0 })).toBe("cancel");
+  });
+});
+
+describe("snapMoveTarget: a block moved over the edge snaps into the bed", () => {
+  const free: Bed = {
+    id: "f", name: "f", x: 0, y: 0, width: 12, height: 20, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed",
+    cells: [{ cellX: 4, cellY: 4, plantId: "garlic", kind: "row", rowDir: "length", spanX: 3, spanY: 6 }],
+  };
+  const from = { x: 4, y: 4 };
+
+  it("moves the target's top-left so the whole rect lies in the bed", () => {
+    expect(snapMoveTarget(free, from, { x: -2, y: 18 })).toEqual({ x: 0, y: 14 });
+    expect(snapMoveTarget(free, from, { x: 11, y: -3 })).toEqual({ x: 9, y: 0 });
+    expect(snapMoveTarget(free, from, { x: 5, y: 5 })).toEqual({ x: 5, y: 5 });
+  });
+
+  it("leaves grid cells and missing sources alone", () => {
+    expect(snapMoveTarget(bed, { x: 0, y: 0 }, { x: -1, y: 9 })).toEqual({ x: -1, y: 9 });
+    expect(snapMoveTarget(free, { x: 0, y: 0 }, { x: -2, y: 0 })).toEqual({ x: -2, y: 0 });
+  });
+
+  it("a tap at the edge anchors the block at the edge", () => {
+    expect(anchorMoveTarget(free, from, { x: 0, y: 19 })).toEqual({ x: 0, y: 14 });
+  });
+
+  it("a block dragged half over the edge moves (snapped) instead of being refused", () => {
+    expect(moveDropOutcome(free, from, snapMoveTarget(free, from, { x: -1, y: 4 }))).toBe("move");
+  });
+});
+
+describe("blockDragTarget: one rule for the drag preview and the drop", () => {
+  // Block 3 × 6 at (4, 4) in a 12 × 20 bed, drawn from (0, 0) with 20-px cells; grabbed in its cell (1, 1).
+  const block = { x: 4, y: 4, w: 3, h: 6 };
+  const bedSize = { width: 12, height: 20 };
+  const origin = { left: 0, top: 0 };
+  const start = { x: 30, y: 30 };
+
+  it("pointer in the bed: the snapped top-left", () => {
+    expect(blockDragTarget(block, bedSize, origin, 20, start, { x: -100, y: 0 })).toEqual({ x: 0, y: 4 });
+    expect(blockDragTarget(block, bedSize, origin, 20, start, { x: 20, y: 40 })).toEqual({ x: 5, y: 6 });
+  });
+
+  it("pointer outside the bed: null (the drop cancels, the preview does not snap)", () => {
+    expect(blockDragTarget(block, bedSize, origin, 20, start, { x: -200, y: 0 })).toBeNull();
   });
 });
