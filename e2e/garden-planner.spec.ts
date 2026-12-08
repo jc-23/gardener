@@ -181,3 +181,23 @@ test("can navigate to settings and see language options", async ({ page }) => {
   await expect(page.getByText("Español")).toBeVisible();
   await expect(page.getByText("Français")).toBeVisible();
 });
+
+test("planner: bed header and mode bar stay on top as one opaque block", async ({ page }) => {
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  await page.getByRole("button", { name: /Add bed/i }).first().click();
+  await page.getByRole("dialog").locator("input").first().fill("Long Bed");
+  await page.getByRole("dialog").getByRole("button", { name: /^Save$/i }).click();
+  await expect(page.getByRole("heading", { name: "Long Bed" })).toBeVisible();
+
+  // One sticky block holds the bed name and the hint, so nothing scrolls between them;
+  // it needs a background, or the grid shows through while scrolling.
+  const top = page.locator("[data-bed-top]");
+  await expect(top.getByRole("heading", { name: "Long Bed" })).toBeVisible();
+  await expect(top.getByText(/to inspect it\. To plant/)).toBeVisible();
+  const style = await top.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { position: cs.position, background: cs.backgroundColor };
+  });
+  expect(style.position).toBe("sticky");
+  expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+});

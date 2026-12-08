@@ -152,6 +152,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-xs dark:border-white/10 dark:bg-gray-900">
+      {/* From md up, header and mode bar stay at the top while the grid scrolls below them; the negative top cancels
+          <main>'s top padding (md:p-6), which would leave a gap the grid shows through. Phones need the height for the
+          grid next to the plant sheet, so there only the mode bar sticks (below; `contents` lets it stick within the whole card). */}
+      <div data-bed-top className="rounded-t-xl bg-white max-md:contents md:sticky md:-top-6 md:z-20 dark:bg-gray-900">
       {/* Header */}
       <div data-bed-header className="flex items-center gap-x-2 border-b border-gray-100 px-3 py-3 sm:gap-x-3 sm:px-4 dark:border-white/5">
         <IconButton icon={ArrowLeft} label={t("planner.allBeds")} onClick={onBack} className="-ml-1" />
@@ -197,12 +201,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* Mode bar: always says what a tap on the grid will do */}
       <div
         aria-live="polite"
-        className={`sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
+        className={`flex min-h-12 max-md:sticky max-md:-top-4 max-md:z-20 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
           mode === "place" || mode === "move"
             ? "border-garden-200 bg-garden-50/95 text-garden-900 backdrop-blur dark:border-garden-500/30 dark:bg-garden-950/90 dark:text-garden-100"
             : mode === "path"
               ? "border-gray-200 bg-gray-100/95 text-gray-900 backdrop-blur dark:border-white/10 dark:bg-gray-800/95 dark:text-gray-100"
-              : "border-gray-100 text-gray-600 dark:border-white/5 dark:text-gray-400"
+              : "border-gray-100 bg-white/95 text-gray-600 backdrop-blur dark:border-white/5 dark:bg-gray-900/95 dark:text-gray-400"
         }`}
       >
         {mode === "place" && placingPlant ? (
@@ -257,6 +261,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           </>
         )}
       </div>
+      </div>
 
       {feedback && (
         <p role="status" className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning dark:bg-warning/15">
@@ -277,7 +282,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           : "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start"}
         style={sideBySide ? ({ "--bed-col": `${bedColPx}px`, "--bed-share": `${splitShare ?? 0}%` } as CSSProperties) : undefined}
       >
-      <div className="px-3 py-4 sm:px-4">
+      {/* Cells scrolled into view (focus, tests) keep clear of the sticky header block above. */}
+      <div className="px-3 py-4 sm:px-4 [&_[data-x]]:scroll-mt-16 md:[&_[data-x]]:scroll-mt-40">
         <EditableBedGrid
           bed={bed}
           plantMap={plantMap}

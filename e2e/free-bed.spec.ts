@@ -380,6 +380,9 @@ test.describe("free bed on a phone", () => {
     // Paths: two taps on opposite corners make a 12 × 2 rectangle.
     await page.keyboard.press("Escape");
     await openPathMode(page, true);
+    // The plant sheet is still open and leaves only a sliver of the bed below the sticky mode bar; close it first.
+    const pickSheet = page.locator("[data-planner-sheet] button[aria-expanded]").last();
+    if (await pickSheet.getAttribute("aria-expanded") === "true") await pickSheet.tap();
     await cell(page, 0, 20).tap();
     await expect(page.locator("[data-path-corner]")).toBeVisible();
     await cell(page, 11, 21).tap();
