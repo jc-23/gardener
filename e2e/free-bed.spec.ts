@@ -368,7 +368,8 @@ test.describe("free bed on a phone", () => {
     await sheet.getByText("Details, Sorte & Notizen").tap();
     await sheet.getByRole("radio", { name: "Reihe" }).tap();
     await expect(row).toHaveAttribute("data-kind", "row");
-    await expect(sheet.getByText("2 Pflanzen", { exact: true })).toBeVisible();
+    // The count stands in the sheet header, after the size: "… cm · 2 Pflanzen".
+    await expect(sheet.getByText(/ · 2 Pflanzen$/)).toBeVisible();
     const length = sheet.getByLabel("Länge (cm)");
     await length.fill("100");
     await length.press("Enter");

@@ -448,7 +448,7 @@
     "stationInRow": "in the row",
     "stationBetweenRows": "between rows",
     "clump": "Plant as a clump",
-    "clumpAdjust": "Adjust",
+    "clumpAdjust": "Adjust clump",
     "clumpReset": "Use the plant's default",
     "clumpAdjusted": "adjusted",
     "clumpSummary": "{{n}} plants per clump · {{w}} × {{h}} cm",

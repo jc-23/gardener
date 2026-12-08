@@ -467,7 +467,7 @@
     "stationInRow": "en la fila",
     "stationBetweenRows": "entre filas",
     "clump": "Plantar en grupo",
-    "clumpAdjust": "Ajustar",
+    "clumpAdjust": "Ajustar grupo",
     "clumpReset": "Usar el valor de la planta",
     "clumpAdjusted": "ajustado",
     "clumpSummary": "{{n}} plantas por grupo · {{w}} × {{h}} cm",

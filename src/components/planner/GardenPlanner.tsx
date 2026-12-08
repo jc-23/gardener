@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect } fr
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard,
+  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard, TriangleAlert,
 } from "lucide-react";
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragOverlay,
@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, isFreeBed, occupiedCellCount, parseCellKey, plantingAt, previewPlace, rectOf, spanRect, visiblePart, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, plantingAt, previewPlace, rectOf, spanRect, visiblePart, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -47,7 +47,7 @@ import { PrintBedLayout } from "./PrintBedLayout";
 import { BedOverviewCard } from "./BedOverviewCard";
 import { BedEditor } from "./BedEditor";
 import { CellInspector } from "./CellInspector";
-import { blockSizeText } from "./BlockInspector";
+import { blockCountText, blockSizeText } from "./BlockInspector";
 import { AutoFillDialog, BedDialog, draftToBed, type BedDraft } from "./PlannerDialogs";
 
 type BedDialogState = { open: false } | { open: true; bedId?: string };
@@ -1158,10 +1158,21 @@ export function GardenPlanner() {
                         ? [getPlantName(inspectedPlant.id), inspectedCell.variety].filter(Boolean).join(" · ")
                         : placingPlant ? t("planner.placing", { plant: getPlantName(placingPlant.id) }) : t("planner.paletteTitle")}
                     </span>
-                    <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                    {/* Two lines before "…": the plant count stands at the end of a long size. */}
+                    <span data-sheet-meta className="line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+                      {/* A too-tight planting: the mark here, the full "Zu eng – braucht …" in the expanded sheet. */}
+                      {inspectedCell && inspectedPlant && isFreeBed(openBed) && tooTight(inspectedCell, inspectedPlant, cellSizeOf(openBed, gridCellSizeCm)) && (
+                        <span className="mr-1 inline-flex items-center text-warning">
+                          <TriangleAlert size={12} aria-hidden="true" className="inline-block" />
+                          <span className="sr-only">{t("planner.tooTight")}</span>
+                        </span>
+                      )}
                       {inspectedCell
                         ? isFreeBed(openBed)
-                          ? blockSizeText(t, inspectedCell, cellSizeOf(openBed, gridCellSizeCm), formatNumber)
+                          ? [
+                              blockSizeText(t, inspectedCell, cellSizeOf(openBed, gridCellSizeCm), formatNumber),
+                              inspectedPlant ? blockCountText(t, inspectedCell, inspectedPlant, openBed, cellSizeOf(openBed, gridCellSizeCm)) : null,
+                            ].filter(Boolean).join(" · ")
                           : t("planner.cellPosition", { row: inspectedCell.cellY + 1, col: inspectedCell.cellX + 1 })
                         : placingPlant ? t("planner.sheetChangePlant") : t("planner.sheetPickHint")}
                     </span>

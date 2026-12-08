@@ -45,6 +45,8 @@ function renderPlanner(bedId: string) {
   return { ...view, grid, cell };
 }
 
+// The clump values sit behind the gear; the desktop inspector comes first (the mobile sheet renders one, too).
+const openClump = () => userEvent.click(screen.getAllByRole("button", { name: "planner.clumpAdjust" })[0]);
 const perStationField = () => screen.queryAllByLabelText("planner.perStation")[0];
 
 async function setField(field: HTMLElement, value: string) {
@@ -75,6 +77,7 @@ describe("free bed inspector: station fields only for plants sown in stations", 
     seed(freeBed([{ ...onion, spanX: 3, spanY: 3, perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30 }]));
     const { cell } = renderPlanner("b1");
     await userEvent.click(cell(0, 0));
+    await openClump();
     expect(perStationField()).toHaveValue(5);
     expect(screen.queryAllByLabelText("planner.stationInRow")[0]).toHaveValue(30);
   });
@@ -87,6 +90,7 @@ describe("grid bed: plants per station", () => {
     expect(cell(1, 1).querySelector("[data-multi]")).toHaveTextContent("×5");
     expect(cell(1, 1)).toHaveAccessibleName(/planner\.stationSingle/);
     await userEvent.click(cell(1, 1));
+    await openClump();
     await setField(perStationField()!, "4");
     expect(cellsNow()[0].perStation).toBe(4);
     expect(cell(1, 1).querySelector("[data-multi]")).toHaveTextContent("×4");
