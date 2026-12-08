@@ -12,7 +12,7 @@ import plantsData from "@/data/plants.json";
 const catalog = plantsData as unknown as Plant[];
 const onion = catalog.find((p) => p.id === "onion")!;
 const rhubarb: Plant = {
-  id: "custom-r", displayName: "Rhabarber", category: "vegetable", icon: "🌱",
+  id: "custom-r", displayName: "Rhabarber", category: "vegetable", icon: "🌱", family: "other",
   sowIndoorsWeeks: null, sowOutdoorsWeeks: 0, transplantWeeks: null,
   harvestDaysMin: 60, harvestDaysMax: 90, spacingCm: 120, rowSpacingCm: 150,
   sunRequirement: "full", waterNeed: "medium", companions: [], antagonists: [], color: "#6b7280",

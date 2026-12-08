@@ -911,7 +911,9 @@
       "weeksAfter_many": "{{count}} semaines après la dernière gelée",
       "categoryChoose": "Choisir une catégorie…",
       "timingChoose": "Choisir le moment…",
-      "iconNeutral": "Neutre"
+      "iconNeutral": "Neutre",
+      "iconsAll": "Tous les symboles",
+      "iconsFewer": "Moins de symboles"
     },
     "detail": {
       "today": "Aujourd’hui",

@@ -263,12 +263,16 @@ describe("CustomPlantForm copy", () => {
     renderForm({ template: rhubarb });
     await user.clear(name());
     await user.type(name(), "Rhabarber");
+    // The template has no family: the copy asks for one instead of silently taking "Sonstige".
+    expect(screen.getByLabelText("plants.form.family")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "common.save" })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("plants.form.family"), "other");
     await user.click(screen.getByRole("button", { name: "common.save" }));
     const saved = useStore.getState().customPlants;
     expect(saved).toHaveLength(2);
     expect(saved[0]).toEqual(rhubarb);
     expect(saved[1].id).not.toBe(rhubarb.id);
-    expect(saved[1]).toMatchObject({ displayName: "Rhabarber", rowSpacingCm: 150 });
+    expect(saved[1]).toMatchObject({ displayName: "Rhabarber", rowSpacingCm: 150, family: "other" });
   });
 });
 
