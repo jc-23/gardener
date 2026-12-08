@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useToast } from "@/components/ui/Toast";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
+import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
@@ -58,7 +59,8 @@ const EMPTY: Draft = {
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, harvestMin: 0, harvestMax: 0,
 };
 
-const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
+/** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
+const FAMILIES: PlantFamily[] = [...(Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other"), "other"];
 
 /** Weeks relative to the last frost, as the timing selects offer them. */
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -74,15 +76,29 @@ function toDraft(p?: Plant): Draft {
 
 /** One dialog for creating and editing a custom plant. Mount with a `key` per plant so the draft resets. */
 export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast, confirm } = useToast();
   const getPlantName = usePlantName();
   const { addCustomPlant, updateCustomPlant, deleteCustomPlant } = useStore(
     useShallow((s) => ({ addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant })),
   );
   const [draft, setDraft] = useState<Draft>(() => toDraft(plant));
-  // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more".
-  const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', draft.icon);
+  // All catalogue symbols, after a click; open from the start when the chosen one is not among the 16.
+  const [allIcons, setAllIcons] = useState(() => hasPlantSvg(draft.icon) && !ICON_TILES.includes(draft.icon));
+  // Sorted in the app language, like the plant list (47 names: cheap enough for every render).
+  const collator = new Intl.Collator(i18n.resolvedLanguage ?? i18n.language);
+  const allIconTiles = [NEUTRAL_ICON, ...[...PLANT_SVG_IDS].sort((a, b) => collator.compare(getPlantName(a), getPlantName(b)))];
+  // An old emoji symbol (no SVG) stays the first tile. Collapsed, a chosen symbol outside the
+  // 16 (old emoji or one from the full list) takes the sprout's place, so the choice stays visible.
+  const oldEmoji = draft.icon !== NEUTRAL_ICON && !hasPlantSvg(draft.icon) ? draft.icon : undefined;
+  const iconTiles = allIcons
+    ? (oldEmoji ? [oldEmoji, ...allIconTiles] : allIconTiles)
+    : (ICON_TILES.includes(draft.icon) ? ICON_TILES : [draft.icon, ...ICONS]);
+  /** A catalogue symbol is named after its plant, an old emoji by itself; only the sprout is "Neutral". */
+  const iconName = (ic: string) => (hasPlantSvg(ic) ? getPlantName(ic) : ic === NEUTRAL_ICON ? t("plants.form.iconNeutral") : ic);
+  // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more";
+  // keyed on the toggle too, so collapsing scrolls the row back to the chosen symbol.
+  const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', `${draft.icon}|${allIcons}`);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
 
   const relLabel = (w: number) => (w === 0 ? t("plants.form.atFrost") : w < 0 ? t("plants.form.weeksBefore", { count: -w }) : t("plants.form.weeksAfter", { count: w }));
@@ -94,13 +110,14 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
   const valid = name.length > 0 && !harvestError && draft.spacingCm > 0 && draft.harvestMin > 0
-    && draft.category !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
+    && draft.category !== "" && draft.family !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
   // Save stays disabled until every required field is set: name what is still open.
   const plain = (label: string) => label.replace(/\s*\(.*?\)/g, "");
   const missing = [
     !name && t("plants.customName"),
     !draft.category && t("plants.form.category"),
+    !draft.family && t("plants.form.family"),
     !timingSet && t("plants.form.sowMode"),
     !(draft.harvestMin > 0) && t("plants.form.harvestMin"),
     !(draft.spacingCm > 0) && t("plants.form.spacingCm"),
@@ -109,7 +126,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   ].filter((x): x is string => !!x).map(plain);
 
   const handleSave = () => {
-    if (!valid || !draft.category || !draft.sun || !draft.water) return;
+    if (!valid || !draft.category || !draft.family || !draft.sun || !draft.water) return;
     const fields = {
       displayName: name,
       category: draft.category,
@@ -120,7 +137,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       rowSpacingCm: draft.spacingCm + 10,
       harvestDaysMin: draft.harvestMin,
       harvestDaysMax: draft.harvestMax,
-      family: draft.family || undefined,
+      family: draft.family,
       ...sowingFields(draft.sowing),
     };
     if (plant) {
@@ -180,20 +197,29 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
           {/* The chosen symbol is named next to the label; the neutral sprout is the visible default. */}
           <span id="custom-plant-icon-label" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
             {t("plants.customIcon")}
-            <span className="font-normal text-gray-600 dark:text-gray-400">: {ICONS.includes(draft.icon) ? getPlantName(draft.icon) : t("plants.form.iconNeutral")}</span>
+            <span className="font-normal text-gray-600 dark:text-gray-400">: {iconName(draft.icon)}</span>
           </span>
-          {/* Phones: one scrolling row, so the required fields stay above the fold; wider: 8 × 2. An old emoji icon of an edited plant replaces the sprout tile. */}
-          <div ref={iconRowRef} className={`-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0 ${iconFadeClass}`} role="radiogroup" aria-labelledby="custom-plant-icon-label">
-            {(ICON_TILES.includes(draft.icon) ? ICON_TILES : [draft.icon, ...ICONS]).map((ic) => (
+          {/* Phones: one scrolling row, so the required fields stay above the fold; wider: 8 × 2.
+              Opened to all symbols, a wrapping grid (6 / 8 columns). */}
+          <div
+            ref={iconRowRef}
+            className={allIcons
+              ? "grid grid-cols-6 gap-1.5 sm:grid-cols-8 sm:gap-2"
+              : `-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0 ${iconFadeClass}`}
+            id="custom-plant-icons"
+            role="radiogroup"
+            aria-labelledby="custom-plant-icon-label"
+          >
+            {iconTiles.map((ic) => (
               <button
                 key={ic}
                 type="button"
                 role="radio"
                 onClick={() => patch({ icon: ic, iconTouched: true })}
-                aria-label={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
-                title={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
+                aria-label={iconName(ic)}
+                title={iconName(ic)}
                 aria-checked={draft.icon === ic}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border sm:w-auto ${
+                className={`flex h-11 shrink-0 items-center justify-center rounded-lg border sm:w-auto ${allIcons ? "w-auto" : "w-11"} ${
                   draft.icon === ic
                     ? "border-garden-500 bg-garden-50 ring-1 ring-garden-500 dark:bg-garden-500/15"
                     : "border-gray-200 hover:bg-gray-100 dark:border-white/10 dark:hover:bg-white/10"
@@ -203,6 +229,9 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
               </button>
             ))}
           </div>
+          <Button variant="ghost" size="sm" className="mt-1" aria-expanded={allIcons} aria-controls="custom-plant-icons" onClick={() => setAllIcons((v) => !v)}>
+            {allIcons ? t("plants.form.iconsFewer") : t("plants.form.iconsAll")}
+          </Button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -218,7 +247,6 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
           />
           <Select
             label={t("plants.form.family")}
-            optional
             value={draft.family}
             placeholder={t("plants.form.familyUnknown")}
             onChange={(e) => patch({ family: e.target.value as PlantFamily | "" })}

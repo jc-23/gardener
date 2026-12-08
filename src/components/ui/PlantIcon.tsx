@@ -486,6 +486,9 @@ export const PlantIcon = memo(function PlantIcon({ plantId, size = 24, className
   );
 });
 
+/** Every plant id with its own symbol (the catalogue plants). */
+export const PLANT_SVG_IDS: readonly string[] = Object.keys(PLANT_SVGS);
+
 export function hasPlantSvg(plantId: string): boolean {
   return plantId in PLANT_SVGS;
 }

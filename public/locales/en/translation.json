@@ -794,7 +794,9 @@
       "weeksAfter_other": "{{count}} weeks after the last frost",
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
-      "iconNeutral": "Neutral"
+      "iconNeutral": "Neutral",
+      "iconsAll": "All symbols",
+      "iconsFewer": "Fewer symbols"
     },
     "detail": {
       "today": "Today",

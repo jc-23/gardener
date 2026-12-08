@@ -817,7 +817,9 @@
       "weeksAfter_many": "{{count}} semanas después de la última helada",
       "categoryChoose": "Elige una categoría…",
       "timingChoose": "Elige el momento…",
-      "iconNeutral": "Neutro"
+      "iconNeutral": "Neutro",
+      "iconsAll": "Todos los símbolos",
+      "iconsFewer": "Menos símbolos"
     },
     "detail": {
       "today": "Hoy",
