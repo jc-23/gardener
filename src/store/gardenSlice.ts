@@ -3,7 +3,7 @@ import type { Garden, Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { moveRefusal, type CellPos } from "@/lib/moveCell";
 import {
-  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, newPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -26,6 +26,8 @@ export interface GardenSlice {
   togglePath: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
   /** Free beds: places a single plant or row; `cell.cellX/cellY` is the tapped cell. False, no change, if it does not fit. */
   placeBlock: (gardenId: string, bedId: string, cell: CellPlanting, plant: Plant) => boolean;
+  /** Free beds: places a copy of `template` at the tapped cell (all but the position kept). The copy, or null, no change, if it does not fit. */
+  pasteBlock: (gardenId: string, bedId: string, tap: CellPos, template: CellPlanting, plant: Plant) => CellPlanting | null;
   /** Free beds, rows only: new ends along the row (the width across must stay). False, no change, if it does not fit or is below the minimum. */
   resizeBlock: (gardenId: string, bedId: string, at: CellPos, rect: Rect, plant: Plant) => boolean;
   /** Free beds: turns the planting at `at` by 90 degrees. False, no change, if it does not fit. */
@@ -211,6 +213,15 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
     if (!block) return false;
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: [...b.cells, block] }));
     return true;
+  },
+
+  pasteBlock: (gardenId, bedId, tap, template, plant) => {
+    const bed = findBed(get().gardens, gardenId, bedId);
+    if (!bed || !isFreeBed(bed)) return null;
+    const block = pastedPlanting(bed, tap, template, plant);
+    if (!block) return null;
+    updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: [...b.cells, block] }));
+    return block;
   },
 
   resizeBlock: (gardenId, bedId, at, rect, plant) => {

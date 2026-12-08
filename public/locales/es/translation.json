@@ -529,6 +529,11 @@
     "removePlant": "Quitar",
     "moveCell": "Mover",
     "moveCellShortcut": "Mover (M)",
+    "copyCell": "Copiar",
+    "copyCellShortcut": "Copiar (Ctrl+C)",
+    "plantCopied": "{{name}} copiado",
+    "pasting": "Pegar copia de {{plant}}",
+    "pasteWrongBed": "La copia solo cabe en un bancal del mismo tipo (libre o cuadrícula).",
     "resizeHandle": {
       "n": "Cambiar tamaño: borde superior",
       "s": "Cambiar tamaño: borde inferior",

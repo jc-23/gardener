@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, plantingAt, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, pastedPlanting, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -131,6 +131,13 @@ export function GardenPlanner() {
   // Move mode: key ("x-y") of the cell whose planting the next tap on a free cell moves.
   const [movingKey, setMovingKey] = useState<string | null>(null);
   const [inspectKey, setInspectKey] = useState<string | null>(null);
+  // Copy (Ctrl+C / "Kopieren"): the planting as a template, and the kind of bed it came from.
+  // Kept until the next copy or a reload; pasting only into a bed of the same kind.
+  const [copied, setCopied] = useState<{ cell: CellPlanting; free: boolean } | null>(null);
+  // Paste mode: place mode with the copy as template. Ends with place mode (Esc, palette, bed switch, …).
+  const [pasteOn, setPasteOn] = useState(false);
+  if (pasteOn && !placingPlant) setPasteOn(false);
+  const pasteTemplate = pasteOn && copied && placingPlant?.id === copied.cell.plantId ? copied.cell : undefined;
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
   // Dragging a planting in the bed: its preview vanishes on drop instead of flying back to the old cell.
@@ -178,7 +185,7 @@ export function GardenPlanner() {
 
   // Free beds, touch: the cell of the first tap while placing or moving. The preview shows what a
   // second tap inside it sets. Tied to the mode it was made in: any change of mode drops it.
-  const previewMode = `${bedParam ?? ""}|${placingPlant?.id ?? ""}|${movingKey ?? ""}|${pathMode}`;
+  const previewMode = `${bedParam ?? ""}|${placingPlant?.id ?? ""}|${pasteTemplate ? "paste" : ""}|${movingKey ?? ""}|${pathMode}`;
   const [tapPreview, setTapPreview] = useState<{ tap: CellPos; mode: string } | null>(null);
   const previewTap = tapPreview?.mode === previewMode ? tapPreview.tap : null;
 
@@ -240,19 +247,22 @@ export function GardenPlanner() {
       const moving = isFreeBed(openBed) ? movingCell : undefined;
       return getPlacementHints(movingCell.plantId, { ...openBed, cells: openBed.cells.filter((c) => c !== movingCell) }, plantMap, moving);
     }
-    return placingPlant ? getPlacementHints(placingPlant.id, openBed, plantMap) : undefined;
-  }, [openBed, movingCell, placingPlant, plantMap]);
+    return placingPlant
+      ? getPlacementHints(placingPlant.id, openBed, plantMap, isFreeBed(openBed) ? pasteTemplate : undefined, { paste: !!pasteTemplate })
+      : undefined;
+  }, [openBed, movingCell, placingPlant, plantMap, pasteTemplate]);
   // Free bed: what a tap (or a palette drop of `plantId`) at a cell would create, for the preview.
   const preview = useMemo(() => {
     if (!openBed || !isFreeBed(openBed)) return undefined;
     const bed = openBed;
     return (tap: CellPos, plantId?: string): PlantingPreview | null => {
       const placing = plantId ? plantMap.get(plantId) : pathMode || movingCell ? undefined : placingPlant ?? undefined;
+      if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing);
       if (placing) return previewPlace(bed, tap, { cellX: 0, cellY: 0, plantId: placing.id }, placing);
       if (movingCell && !pathMode) return previewMove(bed, { x: movingCell.cellX, y: movingCell.cellY }, tap, plantMap.get(movingCell.plantId));
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate]);
   const tapShown = previewTap && preview ? preview(previewTap) : null;
 
   /**
@@ -296,14 +306,21 @@ export function GardenPlanner() {
     return resolved;
   }, [getPlantName]);
 
-  /** Validate and place; returns false when refused (feedback explains why). */
-  const placeAt = useCallback((bed: Bed, plantId: string, x: number, y: number): boolean => {
+  /** Validate and place (with `template`: a copy of it); returns false when refused (feedback explains why). */
+  const placeAt = useCallback((bed: Bed, plantId: string, x: number, y: number, template?: CellPlanting): boolean => {
     if (!activeGardenId) return false;
     if ((bed.paths ?? []).includes(`${x}-${y}`)) {
       setFeedback(t("planner.onPath"));
       return false;
     }
-    const result = validatePlacement(plantId, x, y, bed, plantMap, gridCellSizeCm);
+    // Free bed, pasting: neighbours are judged for the copy as it lands, not for a default planting at the tap.
+    const pastePlant = template && isFreeBed(bed) ? plantMap.get(plantId) : undefined;
+    const pasted = pastePlant && template ? pastedPlanting(bed, { x, y }, template, pastePlant) : null;
+    if (pastePlant && !pasted) {
+      setFeedback(t("planner.noRoomHere"));
+      return false;
+    }
+    const result = validatePlacement(plantId, x, y, bed, plantMap, gridCellSizeCm, pasted ? rectOf(pasted) : undefined);
     const error = result.issues.find((i) => i.severity === "error");
     if (error) {
       setFeedback(t(error.messageKey, resolveParams(error.messageParams)));
@@ -315,17 +332,27 @@ export function GardenPlanner() {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
       const plant = plantMap.get(plantId);
       if (!plant) return false;
-      if (!placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() }, plant)) {
+      const done = template
+        ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant) !== null
+        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() }, plant);
+      if (!done) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
-      // The new planting is the last one; its top-left is where newPlanting put it.
+      // The new planting is the last one; its top-left is where newPlanting / pastedPlanting put it.
       const placed = useStore.getState().gardens.find((g) => g.id === gid)?.beds.find((b) => b.id === bed.id)?.cells.at(-1);
       if (!placed) return false;
       revert = () => useStore.getState().removeCell(gid, bed.id, placed.cellX, placed.cellY);
     } else {
       const previous = bed.cells.find((c) => c.cellX === x && c.cellY === y);
-      setCell(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) });
+      // A copy never overwrites a planting.
+      if (template && previous) {
+        setFeedback(t("planner.noRoomHere"));
+        return false;
+      }
+      setCell(gid, bed.id, template
+        ? { ...template, cellX: x, cellY: y }
+        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) });
       revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
     }
     pushUndo({ label: "place", undo: revert });
@@ -554,8 +581,9 @@ export function GardenPlanner() {
         return;
       }
       const plantId = placingPlant.id;
-      if (isFreeBed(bed) && !pointerFine) tapTwice({ x, y }, (at) => placeAt(bed, plantId, at.x, at.y));
-      else placeAt(bed, plantId, x, y);
+      const template = pasteTemplate;
+      if (isFreeBed(bed) && !pointerFine) tapTwice({ x, y }, (at) => placeAt(bed, plantId, at.x, at.y, template));
+      else placeAt(bed, plantId, x, y, template);
       return;
     }
     if (cell) {
@@ -575,23 +603,26 @@ export function GardenPlanner() {
   const onActivate = useCallback((x: number, y: number) => activateRef.current(x, y), []);
 
   const selectPaletteItem = useCallback((plant: Plant) => {
+    setPasteOn(false);
     setPathMode(false);
     setMovingKey(null);
     setInspectKey(null);
     setFeedback(null);
-    setPlacingPlant((prev) => (prev?.id === plant.id ? null : plant));
+    // While pasting, the copied plant from the palette starts normal placing instead of ending it.
+    setPlacingPlant((prev) => (prev?.id === plant.id && !pasteOn ? null : plant));
     setSheetOpen(false);
     revealGrid();
-  }, [revealGrid, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
+  }, [pasteOn, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
 
   const plantMore = useCallback((plant: Plant) => {
+    setPasteOn(false);
     setInspectKey(null);
     setPathMode(false);
     setMovingKey(null);
     setPlacingPlant(plant);
     setSheetOpen(false);
     revealGrid();
-  }, [revealGrid, setInspectKey, setPathMode, setMovingKey, setPlacingPlant, setSheetOpen]);
+  }, [revealGrid, setPasteOn, setInspectKey, setPathMode, setMovingKey, setPlacingPlant, setSheetOpen]);
 
   /** Inspector "Verschieben": the selected planting waits for a tap on a free cell. */
   const startMove = useCallback(() => {
@@ -602,6 +633,40 @@ export function GardenPlanner() {
     setSheetOpen(false);
     revealGrid();
   }, [inspectKey, revealGrid, setPlacingPlant, setPathMode, setFeedback, setMovingKey, setSheetOpen]);
+
+  const selectedCell = openBed && inspectKey && !placingPlant && !pathMode
+    ? openBed.cells.find((c) => `${c.cellX}-${c.cellY}` === inspectKey)
+    : undefined;
+
+  /** Ctrl+C / "Kopieren": remembers the selected planting as the copy; null if nothing is selected. */
+  const copySelected = useCallback((): { cell: CellPlanting; free: boolean } | null => {
+    if (!openBed || !selectedCell) return null;
+    const next = { cell: selectedCell, free: isFreeBed(openBed) };
+    setCopied(next);
+    toast(t("planner.plantCopied", { name: getPlantName(selectedCell.plantId) }), "success");
+    return next;
+  }, [openBed, selectedCell, setCopied, toast, t, getPlantName]);
+
+  /** Ctrl+V / "Kopieren": paste mode for the copy, in a bed of the same kind only. */
+  const startPaste = useCallback((copy: { cell: CellPlanting; free: boolean } | null) => {
+    if (!openBed || !copy) return;
+    if (copy.free !== isFreeBed(openBed)) {
+      setFeedback(t("planner.pasteWrongBed"));
+      return;
+    }
+    const plant = plantMap.get(copy.cell.plantId);
+    if (!plant) return;
+    setPathMode(false);
+    setMovingKey(null);
+    setInspectKey(null);
+    setFeedback(null);
+    setPlacingPlant(plant);
+    setPasteOn(true);
+    setSheetOpen(false);
+    revealGrid();
+  }, [openBed, plantMap, t, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
+
+  const copyAndPaste = useCallback(() => startPaste(copySelected()), [startPaste, copySelected]);
 
   // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
   // M starts (or ends) moving the selected planting.
@@ -626,6 +691,16 @@ export function GardenPlanner() {
           startMove();
         }
       }
+      // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
+      const copyKey = !typing && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
+      if (copyKey && e.key.toLowerCase() === "c" && selectedCell && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        copySelected();
+      }
+      if (copyKey && e.key.toLowerCase() === "v" && copied && openBed) {
+        e.preventDefault();
+        startPaste(copied);
+      }
       if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
         e.preventDefault();
         undo();
@@ -633,7 +708,7 @@ export function GardenPlanner() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo]);
+  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, selectedCell, copied, copySelected, startPaste]);
 
   // --- DnD ---------------------------------------------------------------
   // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
@@ -659,6 +734,7 @@ export function GardenPlanner() {
       return;
     }
     if (plant) {
+      setPasteOn(false);
       setPathMode(false);
       setMovingKey(null);
       setInspectKey(null);
@@ -995,6 +1071,7 @@ export function GardenPlanner() {
         onPlantMore={plantMore}
         onRemove={handleRemoveCell}
         onMove={startMove}
+        onCopy={copyAndPaste}
         onUpdate={(updates) => updateCell(activeGardenId, openBed.id, inspectedCell.cellX, inspectedCell.cellY, updates)}
         onResizeBlock={(rect) => handleResizeBlock({ x: inspectedCell.cellX, y: inspectedCell.cellY }, rect)}
         onRotate={() => handleRotate({ x: inspectedCell.cellX, y: inspectedCell.cellY })}
@@ -1082,6 +1159,7 @@ export function GardenPlanner() {
                 gridCellSizeCm={gridCellSizeCm}
                 mode={mode}
                 placingPlant={placingPlant}
+                pasting={!!pasteTemplate}
                 movingKey={movingKey}
                 movingPlant={movingCell ? plantMap.get(movingCell.plantId) ?? null : null}
                 hints={hints}
@@ -1155,7 +1233,7 @@ export function GardenPlanner() {
                     <span className="block truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
                       {inspectedPlant && inspectedCell
                         ? [getPlantName(inspectedPlant.id), inspectedCell.variety].filter(Boolean).join(" · ")
-                        : placingPlant ? t("planner.placing", { plant: getPlantName(placingPlant.id) }) : t("planner.paletteTitle")}
+                        : placingPlant ? t(pasteTemplate ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) }) : t("planner.paletteTitle")}
                     </span>
                     {/* Two lines before "…": the plant count stands at the end of a long size. */}
                     <span data-sheet-meta className="line-clamp-2 text-xs text-gray-500 dark:text-gray-400">

@@ -529,6 +529,11 @@
     "removePlant": "Retirer",
     "moveCell": "Déplacer",
     "moveCellShortcut": "Déplacer (M)",
+    "copyCell": "Copier",
+    "copyCellShortcut": "Copier (Ctrl+C)",
+    "plantCopied": "{{name}} copié",
+    "pasting": "Coller la copie de {{plant}}",
+    "pasteWrongBed": "La copie ne va que dans une planche du même type (libre ou grille).",
     "resizeHandle": {
       "n": "Redimensionner : bord supérieur",
       "s": "Redimensionner : bord inférieur",
