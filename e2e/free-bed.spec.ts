@@ -32,7 +32,7 @@ async function seed(page: Page, theme: "light" | "dark" = "light") {
         soilTests: [], amendments: [], pests: [], waterEntries: [], animals: [], animalProducts: [], feedEntries: [],
         healthEvents: [], pantryItems: [], seasonArchives: [],
         weatherApiKey: "", locationLat: null, locationLon: null, locationName: "",
-        lastFrostDate: "2026-04-30", gridCellSizeCm: 30, backendUrl: null, theme,
+        lastFrostDate: "2026-04-30", gridCellSizeCm: 30, backendUrl: null, theme, advancedFeatures: true,
         alerts: { frostAlertEnabled: true, frostThresholdC: 2, wateringReminders: true, greenhouseAlerts: true, weeklyDigest: true },
       },
       version: 3,

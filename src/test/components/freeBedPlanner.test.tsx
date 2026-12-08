@@ -31,7 +31,8 @@ const gridBed: Bed = { id: "b2", name: "Raster 1", x: 0, y: 1, width: 4, height:
 
 function seed(beds: Bed[]) {
   const garden: Garden = { id: "g1", name: "Garten", beds, season: "2026", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" };
-  useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, customPlants: [] });
+  // Free beds are created with the advanced features on.
+  useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, customPlants: [], advancedFeatures: true });
 }
 
 const bedNow = (id = "b1") => useStore.getState().gardens[0].beds.find((b) => b.id === id)!;
