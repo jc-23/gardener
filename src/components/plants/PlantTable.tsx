@@ -52,10 +52,13 @@ export const PlantTable = memo(function PlantTable({ plants, plantedIds, customI
   };
 
   return (
-    // Narrow (1024 px with the sidebar, long French headers): scroll sideways rather than cut.
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs dark:border-white/10 dark:bg-gray-900">
+    // Fills the space the list leaves it and scrolls on its own, both ways: down with the
+    // header sticking, sideways when narrow (1024 px with the sidebar, long French headers).
+    <div data-testid="plant-table-scroll" className="min-h-0 flex-1 overflow-auto rounded-xl border border-gray-200 bg-white shadow-xs dark:border-white/10 dark:bg-gray-900">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-gray-200 bg-gray-50 text-xs font-medium text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-400">
+        {/* Sticky: opaque background, and the bottom line as an inset shadow, since a collapsed
+            table border does not travel with a sticky header. */}
+        <thead className="sticky top-0 z-10 bg-gray-50 text-xs font-medium text-gray-600 shadow-[inset_0_-1px_0_theme(colors.gray.200)] dark:bg-gray-800 dark:text-gray-400 dark:shadow-[inset_0_-1px_0_rgb(255_255_255/0.1)]">
           <tr>
             {COLUMNS.map(({ key, label, numeric }) => {
               const active = sort.key === key;

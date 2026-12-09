@@ -102,10 +102,12 @@ describe("plant list: table view", () => {
     expect(row("tomato")).toHaveTextContent("plants.table.harvestDays");
   });
 
-  it("a narrow window scrolls the table sideways instead of cutting it", () => {
+  it("the table scrolls in its own box, both ways, with a sticky header", () => {
     localStorage.setItem(KEY, "table");
     renderList();
-    expect(table()!.parentElement).toHaveClass("overflow-x-auto");
+    // Sideways when narrow instead of cutting, down while search and filters stay put.
+    expect(table()!.parentElement).toHaveClass("overflow-auto", "flex-1", "min-h-0");
     expect(table()!.parentElement).not.toHaveClass("overflow-hidden");
+    expect(table()!.querySelector("thead")).toHaveClass("sticky", "top-0");
   });
 });

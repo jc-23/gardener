@@ -39,6 +39,20 @@ test.describe("plant table", () => {
     await page.reload();
     await expect(page.getByRole("table")).toBeVisible();
 
+    // Only the table body scrolls: search, filters and column headers stay in view.
+    const scroller = page.getByTestId("plant-table-scroll");
+    await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.locator("main").evaluate((el) => el.scrollTop)).toBe(0);
+    for (const el of [
+      page.getByRole("searchbox", { name: "Pflanzen durchsuchen" }),
+      page.getByRole("columnheader", { name: /Pflanzabstand/ }),
+    ]) await expect(el).toBeInViewport();
+    const header = await page.getByRole("columnheader", { name: /Pflanzabstand/ }).boundingBox();
+    const box = await scroller.boundingBox();
+    expect(Math.abs(header!.y - box!.y)).toBeLessThan(3);
+    await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
+
     await page.getByRole("table").getByRole("button", { name: "Erbse", exact: true }).click();
     await expect(page).toHaveURL(/plant=pea/);
 
