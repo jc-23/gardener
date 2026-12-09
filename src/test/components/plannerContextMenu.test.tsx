@@ -153,13 +153,17 @@ describe("right-click menu: free bed", () => {
     expect(screen.queryAllByText("planner.pasting")).toHaveLength(0);
   });
 
-  it("a crop hidden in the shown section counts as empty", () => {
-    // Radish then lettuce at (8, 8), both cleared before today's section: nothing stands there now.
+  it("a right click means the crop of the shown section, not one hidden under it", async () => {
+    // Radish, then lettuce at (8, 8): the shown section has the lettuce, the radish is hidden.
     const radish: CellPlanting = { cellX: 8, cellY: 8, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01", kind: "single", spanX: 3, spanY: 3 };
     const lettuce: CellPlanting = { ...radish, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" };
     seed([gridBed, { ...freeBed, cells: [carrotRow, radish, lettuce] }]);
-    const { cell, rightClick } = renderPlanner("f");
-    expect(rightClick(cell(9, 9))).toBe(true);
-    expect(menu()).toBeNull();
+    const { grid, rightClick } = renderPlanner("f");
+    const shown = grid().querySelector<HTMLElement>('[data-block][data-x="8"][data-y="8"]')!;
+    expect(shown).toHaveAttribute("aria-label", expect.stringMatching(/^lettuce/));
+    expect(rightClick(shown)).toBe(false);
+    expect(shown).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(item(/planner\.removePlant/));
+    expect(bedNow("f").cells.map((c) => c.plantId)).toEqual(["carrot", "radish"]);
   });
 });
