@@ -526,6 +526,7 @@
       "e": "Größe ändern: rechter Rand",
       "w": "Größe ändern: linker Rand"
     },
+    "removePlantShortcut": "Entfernen (Entf)",
     "plantRemoved": "{{name}} entfernt",
     "thisSeason": "Termine diese Saison",
     "harvestAfter": "Erntereif nach",

@@ -549,6 +549,7 @@
       "e": "Redimensionner : bord droit",
       "w": "Redimensionner : bord gauche"
     },
+    "removePlantShortcut": "Supprimer (Suppr)",
     "plantRemoved": "{{name}} retirée",
     "thisSeason": "Dates de cette saison",
     "harvestAfter": "Récoltable après",

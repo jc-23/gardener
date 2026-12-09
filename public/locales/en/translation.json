@@ -526,6 +526,7 @@
       "e": "Resize: right edge",
       "w": "Resize: left edge"
     },
+    "removePlantShortcut": "Remove (Del)",
     "plantRemoved": "{{name}} removed",
     "thisSeason": "Dates this season",
     "harvestAfter": "Ready to harvest after",

@@ -331,7 +331,7 @@ export const CellInspector = memo(function CellInspector({
             {t("planner.sequence.after")}
           </Button>
         )}
-        <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)}>
+                <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)} aria-keyshortcuts="Delete" title={pointerFine ? t("planner.removePlantShortcut") : undefined}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}
         </Button>

@@ -549,6 +549,7 @@
       "e": "Cambiar tamaño: borde derecho",
       "w": "Cambiar tamaño: borde izquierdo"
     },
+    "removePlantShortcut": "Eliminar (Supr)",
     "plantRemoved": "{{name}} quitada",
     "thisSeason": "Fechas de esta temporada",
     "harvestAfter": "Lista para cosechar tras",

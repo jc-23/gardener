@@ -963,55 +963,6 @@ export function GardenPlanner() {
 
   const copyAndPaste = useCallback(() => startPaste(copySelected()), [startPaste, copySelected]);
 
-  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
-  // M starts (or ends) moving the selected planting.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        if (placingPlant) setPlacingPlant(null);
-        else if (movingKey) setMovingKey(null);
-        // Touch path rectangle: Escape drops only the first corner, path mode stays.
-        else if (pathCorner) setPathCorner(null);
-        else if (pathMode) setPathMode(false);
-        else if (inspectKey) setInspectKey(null);
-      }
-      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
-        if (movingKey) {
-          e.preventDefault();
-          setMovingKey(null);
-        } else if (inspectKey && !placingPlant && !pathMode && (openBed && findByKey(openBed, inspectKey))) {
-          e.preventDefault();
-          startMove();
-        }
-      }
-      // R turns the planting being placed, pasted or moved in a free bed (its preview and what gets set).
-      if (!typing && target?.tagName !== "SELECT" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-        && e.key.toLowerCase() === "r" && !document.querySelector("dialog[open]")
-        && openBed && isFreeBed(openBed) && !pathMode && (placingPlant || movingKey)) {
-        e.preventDefault();
-        setTurned((v) => !v);
-      }
-      // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
-      const copyKey = !typing && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
-      if (copyKey && e.key.toLowerCase() === "c" && selectedCell && !window.getSelection()?.toString()) {
-        e.preventDefault();
-        copySelected();
-      }
-      if (copyKey && e.key.toLowerCase() === "v" && copied && openBed) {
-        e.preventDefault();
-        startPaste(copied);
-      }
-      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
-        e.preventDefault();
-        undo();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, selectedCell, copied, copySelected, startPaste]);
-
   // --- DnD ---------------------------------------------------------------
   // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
   /**
@@ -1194,7 +1145,9 @@ export function GardenPlanner() {
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [] });
     setInspectKey(null);
-    toast(t("planner.bedCleared"), "success", { action: { label: t("common.undo"), onClick: () => updateBed(gid, bed.id, { cells: before }) } });
+    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    pushUndo({ label: "clear", undo: revert });
+    toast(t("planner.bedCleared"), "success", { action: { label: t("common.undo"), onClick: revert } });
   };
 
   const handleRemoveCell = useCallback((cell: CellPlanting) => {
@@ -1205,10 +1158,68 @@ export function GardenPlanner() {
     removeCell(gid, bedId, ref.x, ref.y, ref.planted);
     setInspectKey(null);
     setMovingKey(null);
+    const revert = () => useStore.getState().setCell(gid, bedId, cell, []);
+    pushUndo({ label: "remove", undo: revert });
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
-      action: { label: t("common.undo"), onClick: () => useStore.getState().setCell(gid, bedId, cell, []) },
+      action: { label: t("common.undo"), onClick: revert },
     });
-  }, [activeGardenId, openBed, removeCell, toast, t, getPlantName, setInspectKey, setMovingKey]);
+  }, [activeGardenId, openBed, removeCell, pushUndo, toast, t, getPlantName, setInspectKey, setMovingKey]);
+
+  // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
+  // M starts (or ends) moving the selected planting, Delete/Backspace removes it.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (placingPlant) setPlacingPlant(null);
+        else if (movingKey) setMovingKey(null);
+        // Touch path rectangle: Escape drops only the first corner, path mode stays.
+        else if (pathCorner) setPathCorner(null);
+        else if (pathMode) setPathMode(false);
+        else if (inspectKey) setInspectKey(null);
+      }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
+        if (movingKey) {
+          e.preventDefault();
+          setMovingKey(null);
+        } else if (inspectKey && !placingPlant && !pathMode && (openBed && findByKey(openBed, inspectKey))) {
+          e.preventDefault();
+          startMove();
+        }
+      }
+      // R turns the planting being placed, pasted or moved in a free bed (its preview and what gets set).
+      if (!typing && target?.tagName !== "SELECT" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+        && e.key.toLowerCase() === "r" && !document.querySelector("dialog[open]")
+        && openBed && isFreeBed(openBed) && !pathMode && (placingPlant || movingKey)) {
+        e.preventDefault();
+        setTurned((v) => !v);
+      }
+      // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
+      const copyKey = !typing && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
+      if (copyKey && e.key.toLowerCase() === "c" && selectedCell && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        copySelected();
+      }
+      if (copyKey && e.key.toLowerCase() === "v" && copied && openBed) {
+        e.preventDefault();
+        startPaste(copied);
+      }
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "Delete" || e.key === "Backspace") && !document.querySelector("dialog[open]")) {
+        const selected = inspectKey && !placingPlant && !pathMode && openBed ? findByKey(openBed, inspectKey) : undefined;
+        if (selected) {
+          e.preventDefault();
+          handleRemoveCell(selected);
+        }
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, selectedCell, copied, copySelected, startPaste, handleRemoveCell]);
 
   const handleAutoFill = (strategy: PlantingStrategy, direction: PlantingDirection) => {
     const bed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -1221,8 +1232,10 @@ export function GardenPlanner() {
       .map((c) => ({ ...c, ...gridStation(plantMap.get(c.plantId)) }));
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [...bed.cells, ...cells] });
+    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    pushUndo({ label: "autoFill", undo: revert });
     toast(t("planner.autoFillDone", { count: cells.length }), "success", {
-      action: { label: t("common.undo"), onClick: () => updateBed(gid, bed.id, { cells: before }) },
+      action: { label: t("common.undo"), onClick: revert },
     });
   };
 
