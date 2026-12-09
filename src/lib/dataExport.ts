@@ -48,6 +48,8 @@ export interface GardenerExport {
       /** Missing in backups made before it existed. */
       locationRegion?: string;
       theme: string;
+      /** Missing in backups made before it existed. */
+      advancedFeatures?: boolean;
       alerts: AlertConfig;
     };
     weatherHistory: WeatherHistoryEntry[];
@@ -93,6 +95,7 @@ export function buildExportData(): GardenerExport {
         locationName: state.locationName,
         locationRegion: state.locationRegion,
         theme: state.theme,
+        advancedFeatures: state.advancedFeatures,
         alerts: state.alerts,
       },
       weatherHistory: state.weatherHistory,

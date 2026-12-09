@@ -153,6 +153,9 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
     return builtin && plant ? { ...toDraft(plant), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant);
   });
   const [draft, setDraft] = useState<Draft>(initial);
+  // Multisowing is an advanced feature; a plant already sown in clumps shows it anyway.
+  const advanced = useStore((s) => s.advancedFeatures);
+  const showMultisow = advanced || initial.multisow;
   // All catalogue symbols, after a click; open from the start when the chosen one is not among the 16.
   const [allIcons, setAllIcons] = useState(() => hasPlantSvg(draft.icon) && !ICON_TILES.includes(draft.icon));
   // Sorted in the app language, like the plant list (47 names: cheap enough for every render).
@@ -211,7 +214,8 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       harvestEndsAtFrost: draft.harvestEndsAtFrost,
       family: draft.family,
       ...sowingFields(draft.sowing),
-      ...multisowFields(draft),
+      // Hidden section: the plant's multisowing fields stay as they are (none added).
+      ...(showMultisow ? multisowFields(draft) : {}),
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
@@ -466,39 +470,41 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
           </div>
         </div>
         {/* Multisowing (master data): off by default; on, the plant is placed as a station with this preset. */}
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.form.multisow")}</legend>
-          <Checkbox
-            label={t("plants.form.multisowOn")}
-            checked={draft.multisow}
-            onChange={(e) => patch({ multisow: e.target.checked })}
-          />
-          {draft.multisow && (
-            <div className="mt-2 grid grid-cols-3 items-end gap-3">
-              <Input
-                label={t("plants.form.multisowPerStation")}
-                inputMode="numeric"
-                value={String(draft.multisowPerStation || "")}
-                onChange={(e) => patch({ multisowPerStation: Number(e.target.value.replace(/\D/g, "")) })}
-                onBlur={() => patch({ multisowPerStation: clampPerStation(draft.multisowPerStation) })}
-              />
-              <Input
-                label={t("plants.form.multisowInRowCm")}
-                inputMode="numeric"
-                value={String(draft.multisowInRowCm || "")}
-                onChange={(e) => patch({ multisowInRowCm: Number(e.target.value.replace(/\D/g, "")) })}
-                onBlur={() => patch({ multisowInRowCm: clampStationCm(draft.multisowInRowCm, initial.multisowInRowCm) })}
-              />
-              <Input
-                label={t("plants.form.multisowBetweenRowsCm")}
-                inputMode="numeric"
-                value={String(draft.multisowBetweenRowsCm || "")}
-                onChange={(e) => patch({ multisowBetweenRowsCm: Number(e.target.value.replace(/\D/g, "")) })}
-                onBlur={() => patch({ multisowBetweenRowsCm: clampStationCm(draft.multisowBetweenRowsCm, initial.multisowBetweenRowsCm) })}
-              />
-            </div>
-          )}
-        </fieldset>
+        {showMultisow && (
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.form.multisow")}</legend>
+            <Checkbox
+              label={t("plants.form.multisowOn")}
+              checked={draft.multisow}
+              onChange={(e) => patch({ multisow: e.target.checked })}
+            />
+            {draft.multisow && (
+              <div className="mt-2 grid grid-cols-3 items-end gap-3">
+                <Input
+                  label={t("plants.form.multisowPerStation")}
+                  inputMode="numeric"
+                  value={String(draft.multisowPerStation || "")}
+                  onChange={(e) => patch({ multisowPerStation: Number(e.target.value.replace(/\D/g, "")) })}
+                  onBlur={() => patch({ multisowPerStation: clampPerStation(draft.multisowPerStation) })}
+                />
+                <Input
+                  label={t("plants.form.multisowInRowCm")}
+                  inputMode="numeric"
+                  value={String(draft.multisowInRowCm || "")}
+                  onChange={(e) => patch({ multisowInRowCm: Number(e.target.value.replace(/\D/g, "")) })}
+                  onBlur={() => patch({ multisowInRowCm: clampStationCm(draft.multisowInRowCm, initial.multisowInRowCm) })}
+                />
+                <Input
+                  label={t("plants.form.multisowBetweenRowsCm")}
+                  inputMode="numeric"
+                  value={String(draft.multisowBetweenRowsCm || "")}
+                  onChange={(e) => patch({ multisowBetweenRowsCm: Number(e.target.value.replace(/\D/g, "")) })}
+                  onBlur={() => patch({ multisowBetweenRowsCm: clampStationCm(draft.multisowBetweenRowsCm, initial.multisowBetweenRowsCm) })}
+                />
+              </div>
+            )}
+          </fieldset>
+        )}
 
         <div>
           <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.details.sun")}</p>

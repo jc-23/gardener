@@ -31,7 +31,7 @@ const COLLECTION_KEYS = [
 
 const SETTINGS_KEYS = [
   "locale", "lastFrostDate", "gridCellSizeCm", "locationLat", "locationLon",
-  "locationName", "locationRegion", "theme", "alerts",
+  "locationName", "locationRegion", "theme", "alerts", "advancedFeatures",
 ] as const;
 
 export type SyncOutcome =

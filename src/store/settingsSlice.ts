@@ -25,6 +25,8 @@ export interface SettingsSlice {
   lastBackupDate: string | null;
   /** savedAt of the backend snapshot this device last agreed with. */
   lastSyncedAt: string | null;
+  /** Advanced features (free beds, multisowing) offered for new beds and plants; off by default. */
+  advancedFeatures: boolean;
   setLocale: (locale: "de" | "en" | "es" | "fr") => void;
   setWeatherApiKey: (key: string) => void;
   setLocation: (lat: number, lon: number, name: string, region?: string) => void;
@@ -35,6 +37,7 @@ export interface SettingsSlice {
   setAlerts: (alerts: Partial<AlertConfig>) => void;
   setLastBackupDate: (date: string) => void;
   setLastSyncedAt: (savedAt: string | null) => void;
+  setAdvancedFeatures: (on: boolean) => void;
 }
 
 export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
@@ -49,6 +52,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   backendUrl: null,
   theme: "system",
   lastSyncedAt: null,
+  advancedFeatures: false,
   alerts: {
     frostAlertEnabled: true,
     frostThresholdC: 2,
@@ -69,4 +73,5 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
     set((state) => ({ alerts: { ...state.alerts, ...updates } })),
   setLastBackupDate: (lastBackupDate) => set({ lastBackupDate }),
   setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+  setAdvancedFeatures: (advancedFeatures) => set({ advancedFeatures }),
 });

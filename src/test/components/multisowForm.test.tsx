@@ -24,7 +24,8 @@ beforeEach(() => {
     this.open = false;
     this.dispatchEvent(new Event("close"));
   });
-  useStore.setState({ customPlants: [] });
+  // Multisowing is offered in the form with the advanced features on.
+  useStore.setState({ customPlants: [], advancedFeatures: true });
 });
 
 function renderForm(plant?: Plant) {
