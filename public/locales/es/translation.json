@@ -1578,7 +1578,7 @@
   "season": {
     "current": "Temporada {{year}}",
     "archive": "Archivar temporada",
-    "archiveConfirm": "Archivar la temporada actual y comenzar de nuevo? Todos los canteros se limpiaran pero tus datos de cosecha y diario se conservan.",
+    "archiveConfirm": "¿Archivar la temporada actual y comenzar de nuevo? Los canteros se vaciarán; solo quedan las plantaciones con fecha de retirada el próximo año. Tus datos de cosecha y diario se conservan.",
     "archives": "Temporadas anteriores",
     "noArchives": "Aún no hay temporadas archivadas.",
     "beds_one": "{{count}} cantero",

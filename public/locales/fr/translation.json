@@ -1578,7 +1578,7 @@
   "season": {
     "current": "Saison {{year}}",
     "archive": "Archiver la saison",
-    "archiveConfirm": "Archiver la saison en cours et repartir à zéro ? Toutes les parcelles seront vidées mais vos données de récolte et votre journal seront conservés.",
+    "archiveConfirm": "Archiver la saison en cours et repartir à zéro ? Les parcelles seront vidées ; seules les plantations à retirer l’an prochain restent. Vos données de récolte et votre journal seront conservés.",
     "archives": "Saisons passées",
     "noArchives": "Aucune saison archivée pour le moment.",
     "beds_one": "{{count}} parcelle",

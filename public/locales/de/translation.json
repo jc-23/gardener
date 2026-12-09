@@ -1512,7 +1512,7 @@
   "season": {
     "current": "Saison {{year}}",
     "archive": "Saison archivieren",
-    "archiveConfirm": "Aktuelle Saison archivieren und neu starten? Alle Beete werden geleert, aber Erntedaten und Tagebuch bleiben erhalten.",
+    "archiveConfirm": "Aktuelle Saison archivieren und neu starten? Die Beete werden geleert – nur Pflanzungen mit einem Räumtermin im nächsten Jahr bleiben stehen. Erntedaten und Tagebuch bleiben erhalten.",
     "archives": "Vergangene Saisons",
     "noArchives": "Noch keine archivierten Saisons.",
     "beds_one": "{{count}} Beet",
