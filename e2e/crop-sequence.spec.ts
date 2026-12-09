@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 /**
  * Crop sequences (advanced features): potatoes in a free bed, cleared on 20 July, kale after them
- * through "Danach …". The section bar shows the change in July, the potatoes leave hatched with the
+ * through "Nachkultur …". The section bar shows the change in July, the potatoes leave hatched with the
  * kale as a badge, and from August only the kale stands. The plan survives a reload.
  */
 
@@ -46,8 +46,8 @@ test("potatoes until 20 July, kale after them", async ({ page }) => {
 
   const inspector = page.getByRole("region", { name: /Pflanzung: Kartoffel/ });
   await inspector.getByLabel(/Räumen/).fill("2026-07-20");
-  await inspector.getByRole("button", { name: "Danach …" }).click();
-  await expect(page.getByText("Pflanze für danach wählen")).toBeVisible();
+  await inspector.getByRole("button", { name: "Nachkultur …" }).click();
+  await expect(page.getByText("Nachkultur zu Kartoffel")).toBeVisible();
   const palette = page.locator("aside");
   await palette.getByPlaceholder("Pflanzen suchen …").fill("Grünkohl");
   await palette.getByRole("button", { name: /Grünkohl/ }).first().click();
