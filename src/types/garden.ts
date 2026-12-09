@@ -44,14 +44,41 @@ export interface CellPlanting {
   /** Free beds only: block extent in cells (default 1). */
   spanX?: number;
   spanY?: number;
-  /** Free beds only; missing = row. */
-  kind?: "single" | "row";
+  /** Free beds only; missing = row. "group": a plant group (see `group`). */
+  kind?: "single" | "row" | "group";
   /** Free beds only: a row runs along the length (N-S) or the width (E-W); a single's orientation. */
   rowDir?: "length" | "width";
   /** Plants per station (Multisaat), default 1. */
   perStation?: number;
   stationSpacingCm?: number;
   stationRowSpacingCm?: number;
+  /** Free beds only, with `kind: "group"`: several crops on the same ground at the same time (lib/plantGroup). */
+  group?: PlantGroup;
+}
+
+export type GroupRole = "corn" | "bean" | "squash";
+
+/** One crop of a plant group. `delayDays`: planted this many days after the group (missing = the role's default). */
+export interface GroupMember {
+  role: GroupRole;
+  plantId: string;
+  variety?: string;
+  delayDays?: number;
+}
+
+/** Spacing of a milpa (three sisters) group. */
+export interface MilpaSettings {
+  cornInRowCm: number;
+  cornRowsCm: number;
+  beansPerCorn: number;
+  squashCm: number;
+}
+
+export interface PlantGroup {
+  type: "milpa";
+  members: GroupMember[];
+  /** Only the values changed from the schema's defaults. */
+  settings?: Partial<MilpaSettings>;
 }
 
 export interface Bed {
