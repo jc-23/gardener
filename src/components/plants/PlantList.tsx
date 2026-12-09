@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Search, Plus, SearchX, ChevronRight } from "lucide-react";
+import { Search, Plus, SearchX, ChevronRight, LayoutGrid, Table } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { useBuiltinPlants, usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -9,6 +9,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
 import { useVisibleAgendaRows } from "@/components/calendar/PlantableNowList";
 import { PlantCard } from "./PlantCard";
+import { PlantTable } from "./PlantTable";
 import { PlantDetail } from "./PlantDetail";
 import { CustomPlantForm } from "./CustomPlantForm";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,17 @@ import type { Plant, PlantCategory } from "@/types/plant";
 
 type CategoryFilter = PlantCategory | "all" | "now";
 const categories: CategoryFilter[] = ["all", "now", "vegetable", "fruit", "berry", "herb", "flower"];
+
+/** Tiles or table (large screens only); remembered per browser, since it depends on the screen. */
+type PlantView = "cards" | "table";
+const VIEW_STORAGE = "gardener-plant-view";
+function storedView(): PlantView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE) === "table" ? "table" : "cards";
+  } catch {
+    return "cards";
+  }
+}
 
 export function PlantList() {
   const { t } = useTranslation();
@@ -37,6 +49,15 @@ export function PlantList() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const { ref: filterRef, fadeClass: filterFade, moreEnd: filterMore } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', category);
+  const [view, setViewState] = useState<PlantView>(storedView);
+  const setView = useCallback((next: PlantView) => {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_STORAGE, next);
+    } catch {
+      // Private mode or full storage: the choice just is not remembered.
+    }
+  }, []);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Plant | undefined>(undefined);
   // The template of a copy being made (the form then creates a new plant).
@@ -56,6 +77,8 @@ export function PlantList() {
     document.querySelector("main")?.scrollTo({ top: 0 });
   }, [setSearchParams]);
 
+  // Edited catalogue plants are not "custom" (same rule as the tiles).
+  const customIds = useMemo(() => new Set(plants.filter((p) => !builtinIds.has(p.id)).map((p) => p.id)), [plants, builtinIds]);
   const plantedIds = useMemo(() => {
     const ids = new Set<string>();
     for (const g of gardens) for (const b of g.beds) for (const c of b.cells) ids.add(c.plantId);
@@ -176,6 +199,19 @@ export function PlantList() {
           </button>
         )}
         </div>
+        {/* Large screens: tiles or a sortable table. Below lg there are always tiles. */}
+        <div className="hidden lg:ml-auto lg:block">
+          <SegmentedControl
+            label={t("plants.view.label")}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "cards", label: t("plants.view.cards"), icon: LayoutGrid },
+              { value: "table", label: t("plants.view.table"), icon: Table },
+            ]}
+            inline
+          />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -199,11 +235,18 @@ export function PlantList() {
         </Card>
       ) : (
         // Phones: one surface with hairlines (DESIGN_SYSTEM §4, no card per row); wider screens: a tile grid.
-        <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent">
+        <>
+        {view === "table" && (
+          <div className="hidden lg:block">
+            <PlantTable plants={filtered} plantedIds={plantedIds} customIds={customIds} onOpen={openPlant} />
+          </div>
+        )}
+        <div className={`${view === "table" ? "lg:hidden " : ""}divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent`}>
           {filtered.map((plant) => (
             <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={!builtinIds.has(plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
           ))}
         </div>
+        </>
       )}
 
       {form}

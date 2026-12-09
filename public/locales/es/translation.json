@@ -974,7 +974,23 @@
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",
-    "spacingCaption": "Marco {{value}}"
+    "spacingCaption": "Marco {{value}}",
+    "view": {
+      "label": "Vista",
+      "cards": "Mosaico",
+      "table": "Tabla"
+    },
+    "table": {
+      "plant": "Planta",
+      "category": "Categoría",
+      "sun": "Sol",
+      "water": "Agua",
+      "spacing": "Distancia",
+      "rowSpacing": "Entre filas",
+      "harvest": "Cosecha",
+      "harvestDays": "{{min}}–{{max}} días",
+      "harvestDaysOne": "{{days}} días"
+    }
   },
   "weather": {
     "title": "Tiempo",
