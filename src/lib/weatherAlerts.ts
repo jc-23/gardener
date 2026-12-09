@@ -2,6 +2,8 @@ import type { WeatherForecastItem } from "@/types/weather";
 import type { Bed, GreenhouseConfig } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { addDays } from "date-fns";
+import { toDate } from "@/lib/format";
+import { hasSuccession } from "@/lib/sequence";
 import { HARVEST_GRACE_DAYS, plantedHarvestWindow } from "@/lib/season";
 import type { Plant, WaterNeed } from "@/types/plant";
 import type { AlertConfig } from "@/store/settingsSlice";
@@ -138,9 +140,13 @@ export function frostRiskByBed(
   for (const bed of beds) {
     if (!frostReachesBed(bed, frost)) continue;
     const ids: string[] = [];
+    const sequence = hasSuccession(bed);
     for (const c of bed.cells) {
       const plant = plantMap.get(c.plantId);
       if (!plant || ids.includes(plant.id) || !isFrostSensitive(plant)) continue;
+      // A planting that was cleared already, or (in a bed with a crop sequence) is not planted yet, is not at risk.
+      if (season && c.clearedDate && toDate(c.clearedDate)!.getTime() <= season.now.getTime()) continue;
+      if (season && sequence && c.plantedDate && toDate(c.plantedDate)!.getTime() > season.now.getTime()) continue;
       if (season && c.plantedDate) {
         const w = plantedHarvestWindow(plant, [c.plantedDate], { ...season, protectionWeeks: getFrostProtectionWeeks(bed) });
         if (w && addDays(w.end, HARVEST_GRACE_DAYS) < season.now) continue;

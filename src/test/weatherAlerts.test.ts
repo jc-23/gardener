@@ -305,3 +305,26 @@ describe("frost risk per bed (map pins, warning and weather page share it)", () 
     for (const id of ["spinach", "chard", "carrot", "rosemary", "thyme", "chives", "garlic", "kale", "leek", "lambs_lettuce"]) expect(isFrostSensitive(plantMap.get(id)!), id).toBe(false);
   });
 });
+
+describe("frostRiskByBed with crop sequences", () => {
+  const plantMap = new Map((((plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[])) as Plant[]).map((p) => [p.id, p]));
+  const frost = { coldest: { date: "2026-10-11", tempMin: -1 } };
+  const season = { now: new Date(2026, 9, 9), lastFrostDate: "2026-05-18" };
+  const mk = (cells: Bed["cells"]) => [{ id: "b4", name: "b4", x: 0, y: 0, width: 4, height: 4, environmentType: "outdoor_bed", cells } as Bed];
+
+  it("skips a tender crop that was cleared in July, keeps the one that followed", () => {
+    const bed = mk([
+      { cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
+      { cellX: 0, cellY: 0, plantId: "pumpkin", plantedDate: "2026-07-20" },
+    ]);
+    expect(frostRiskByBed(bed, plantMap, frost, season)[0]?.plantIds).toEqual(["pumpkin"]);
+  });
+
+  it("does not warn for a crop that is not yet planted in a bed with a sequence", () => {
+    const bed = mk([
+      { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-04-10", clearedDate: "2026-10-20" },
+      { cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-10-20" },
+    ]);
+    expect(frostRiskByBed(bed, plantMap, frost, season)).toHaveLength(0);
+  });
+});

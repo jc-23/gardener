@@ -12,13 +12,13 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, occupiedCellCount, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedSections, defaultSection, layersIn, overlapDays, raisingStart, sectionWindow, showSequence, touches, type Layer } from "@/lib/sequence";
+import { bedCellsAt, bedSections, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, successorDates, withEndsFixed } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
@@ -146,12 +146,7 @@ export function GardenPlanner() {
   const layers = useMemo(
     () => {
       if (!openBed || !section) return undefined;
-      // Plantings that stand at no time of the season's year (old data, a later year) are shown in every section, as before.
-      const year = { start: new Date(seqYear, 0, 1), end: new Date(seqYear + 1, 0, 1) };
-      const outside = new Set(openBed.cells.filter((c) => !touches(spanOf(c), year)));
-      const inYear = outside.size > 0 ? { cells: openBed.cells.filter((c) => !outside.has(c)) } : openBed;
-      const always: Layer[] = [...outside].map((c) => ({ planting: c, span: spanOf(c), role: "fill", leaving: false, tag: null, more: 0 }));
-      return [...layersIn(inYear, sectionWindow(section, seqYear), spanOf, section.kind === "change"), ...always];
+      return sectionLayers(openBed, section, seqYear, spanOf);
     },
     [openBed, section, seqYear, spanOf],
   );
@@ -377,10 +372,10 @@ export function GardenPlanner() {
       ? getPlantableNow(plants, lastFrostDate, { frostProtectionWeeks: frostWeeks, environmentType: openBed.environmentType })
       : getGardenSowingAgenda(plants, lastFrostDate, (activeGarden?.beds ?? []).map((b) => ({
           id: b.id, name: b.name, environmentType: b.environmentType ?? "outdoor_bed", frostProtectionWeeks: getFrostProtectionWeeks(b),
-          freeCells: b.width * b.height - new Set(b.paths ?? []).size - occupiedCellCount(b),
-          plantIds: [...new Set(b.cells.map((c) => c.plantId))],
+          freeCells: freeCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today),
+          plantIds: [...new Set(bedCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today).map((c) => c.plantId))],
         }))).now.filter((r) => r.action !== "sow_indoors"),
-    [plants, lastFrostDate, frostWeeks, openBed, activeGarden?.beds],
+    [plants, plantMap, lastFrostDate, frostWeeks, openBed, activeGarden?.beds, today],
   );
   const bedFitIds = useMemo(
     () => (openBed ? getRecommendedPlants(openBed, plants, { gridCellSizeCm, lastFrostDate }).map((r) => r.plant.id) : []),
@@ -1603,6 +1598,7 @@ export function GardenPlanner() {
                           bed={bed}
                           plantMap={plantMap}
                           gridCellSizeCm={gridCellSizeCm}
+                          year={seqYear}
                           onOpen={openBedById}
                           onEdit={(id) => setBedDialog({ open: true, bedId: id })}
                           onAutoFill={setAutoFillBedId}

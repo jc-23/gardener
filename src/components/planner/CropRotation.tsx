@@ -6,6 +6,8 @@ import { classifyBed } from "@/lib/cropRotation";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { usePlantMap } from "@/hooks/usePlants";
 import { useToday } from "@/hooks/useToday";
+import { useStore } from "@/store";
+import { hasSuccession, seasonSpanOf } from "@/lib/sequence";
 
 const GROUP_KEYS = ["heavy", "medium", "light", "improver"] as const;
 
@@ -19,16 +21,23 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm 
   const family = (f: PlantFamily) => t(`planner.families.${f}`);
   const group = (i: number) => t(`planner.rotation.groups.${GROUP_KEYS[i]}`);
   const plantMap = usePlantMap();
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
 
   const beds = useMemo(
     () =>
       garden.beds
         .filter((bed) => bed.cells.length > 0)
         .map((bed) => {
-          const { families, current, next, fixed } = classifyBed(bed, plantMap, gridCellSizeCm);
+          // Crop sequences: plantings weigh by their standing time in the season; other beds as before.
+          const timed = hasSuccession(bed);
+          const { families, current, next, fixed } = classifyBed(
+            bed, plantMap, gridCellSizeCm,
+            timed ? seasonSpanOf(bed, plantMap, lastFrostDate, now) : undefined,
+            Number(garden.season) || now.getFullYear(),
+          );
           return { bed, families, current, next, fixed };
         }),
-    [garden.beds, plantMap, gridCellSizeCm],
+    [garden.beds, garden.season, plantMap, gridCellSizeCm, lastFrostDate, now],
   );
 
   if (beds.length === 0) return null;

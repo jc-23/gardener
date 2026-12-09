@@ -155,8 +155,9 @@ export function bedPlantTotal(bed: Bed, plantMap: Map<string, Plant> | null, gri
 }
 
 /** Grid cells covered by plantings (sum of the span areas; one per cell in a grid bed). */
-export function occupiedCellCount(bed: Pick<Bed, "cells">): number {
+export function occupiedCellCount(bed: Pick<Bed, "cells">, visible?: (c: CellPlanting) => boolean): number {
   return bed.cells.reduce((s, c) => {
+    if (visible && !visible(c)) return s;
     const { w, h } = rectOf(c);
     return s + w * h;
   }, 0);

@@ -15,11 +15,13 @@ interface Props {
   gridCellSizeCm: number;
   companionPairs: number;
   conflictPairs: number;
+  /** Crop sequences: only these plantings count as occupying the bed (the chosen section). */
+  visible?: (c: Bed["cells"][number]) => boolean;
   className?: string;
 }
 
 /** Bed key figures: occupancy, species, forecast yield, neighbour pairs. */
-export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, companionPairs, conflictPairs, className = "" }: Props) {
+export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, companionPairs, conflictPairs, visible, className = "" }: Props) {
   const { t } = useTranslation();
   const { formatPercent, formatWeight } = useFormat();
 
@@ -30,8 +32,8 @@ export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, 
     const yieldKg = bedForecastKg(bed, plantMap, gridCellSizeCm);
     const species = new Set<string>();
     for (const cell of bed.cells) if (plantMap.has(cell.plantId)) species.add(cell.plantId);
-    return { occupancy: occupiedCellCount(bed) / usable, species: species.size, yieldGrams: yieldKg * 1000 };
-  }, [bed, plantMap, gridCellSizeCm]);
+    return { occupancy: occupiedCellCount(bed, visible) / usable, species: species.size, yieldGrams: yieldKg * 1000 };
+  }, [bed, plantMap, gridCellSizeCm, visible]);
 
   const items = [
     { label: t("bedStats.occupancy"), value: formatPercent(stats.occupancy) },

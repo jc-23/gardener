@@ -130,6 +130,13 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
+  // Crop sequences: occupancy counts the plantings that fill their ground in the chosen section.
+  const sectionVisible = useMemo(() => {
+    if (!layers) return undefined;
+    const fill = new Set(layers.filter((l) => l.role === "fill").map((l) => l.planting));
+    return (c: CellPlanting) => fill.has(c);
+  }, [layers]);
+
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
   const conflictGroups = useMemo(() => {
     const groups = new Map<string, { a: string; b: string; pairs: ConflictPair[] }>();
@@ -366,7 +373,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
       {bed.cells.length > 0 ? (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
-          <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} />
+          <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} visible={sectionVisible} />
         </div>
       ) : free ? null : (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">

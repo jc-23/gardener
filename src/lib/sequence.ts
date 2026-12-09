@@ -1,9 +1,9 @@
 import { addDays, differenceInCalendarDays } from "date-fns";
-import type { Bed, CellPlanting } from "@/types/garden";
+import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
 import { plantedHarvestWindow } from "@/lib/season";
-import { clashes, rectOf, rectsOverlap } from "@/lib/blocks";
+import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
 
@@ -165,4 +165,43 @@ export function raisingStart(c: CellPlanting, plant: Plant): Date | null {
  */
 export function showSequence(bed: Pick<Bed, "cells">, advanced: boolean): boolean {
   return (advanced && bed.cells.some((c) => c.plantedDate)) || hasSuccession(bed);
+}
+
+/** Standing time of the plantings of `bed` outside a hook (clearing date, else the computed end). */
+export function seasonSpanOf(bed: Bed, plantMap: Map<string, Plant>, lastFrostDate: string, now: Date): (c: CellPlanting) => Span {
+  const protectionWeeks = getFrostProtectionWeeks(bed);
+  return (c) => standing(c, plantMap.get(c.plantId), { lastFrostDate, now, protectionWeeks });
+}
+
+/**
+ * The plantings shown in a section: what stands in its window, and plantings that stand at no time of the
+ * season's year (old data, a later year), which stay in every section as before.
+ */
+export function sectionLayers(bed: Pick<Bed, "cells">, section: Section, year: number, spanOf: (c: CellPlanting) => Span): Layer[] {
+  const yearWindow = { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
+  const outside = new Set(bed.cells.filter((c) => !touches(spanOf(c), yearWindow)));
+  const inYear = outside.size > 0 ? { cells: bed.cells.filter((c) => !outside.has(c)) } : bed;
+  const always: Layer[] = [...outside].map((c) => ({ planting: c, span: spanOf(c), role: "fill", leaving: false, tag: null, more: 0 }));
+  return [...layersIn(inYear, sectionWindow(section, year), spanOf, section.kind === "change"), ...always];
+}
+
+/** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
+export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): CellPlanting[] {
+  if (!hasSuccession(bed)) return bed.cells;
+  const t = at.getTime();
+  return bed.cells.filter((c) => { const s = spanOf(c); return startMs(s) <= t && t < endMs(s); });
+}
+
+/** Free cells of the bed on `at` (paths and plantings standing then do not count). */
+export function freeCellsAt(bed: Pick<Bed, "cells" | "width" | "height" | "paths">, spanOf: (c: CellPlanting) => Span, at: Date): number {
+  return bed.width * bed.height - new Set(bed.paths ?? []).size - occupiedCellCount({ cells: bedCellsAt(bed, spanOf, at) });
+}
+
+/** The bed as the overview and the print show it: the plantings of the section of today. A bed without a sequence: unchanged. */
+export function bedAtToday<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, today: Date): B {
+  if (!hasSuccession(bed)) return bed;
+  const sections = bedSections(bed, spanOf, year);
+  const section = sections[defaultSection(sections, today, year)];
+  if (!section) return bed;
+  return { ...bed, cells: sectionLayers(bed, section, year, spanOf).filter((l) => l.role === "fill").map((l) => l.planting) };
 }
