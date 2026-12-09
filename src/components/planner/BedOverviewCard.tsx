@@ -13,11 +13,16 @@ import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { PLOT_BACKDROP } from "@/components/ui/plot";
 import { EnvironmentChip } from "./environment";
 import { MiniBedGrid } from "./BedGrid";
+import { useStore } from "@/store";
+import { useToday } from "@/hooks/useToday";
+import { bedAtToday, seasonSpanOf } from "@/lib/sequence";
 
 interface Props {
   bed: Bed;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
+  /** Season year: the card shows the section of today (crop sequences). */
+  year?: number;
   onOpen: (bedId: string) => void;
   onEdit: (bedId: string) => void;
   onAutoFill: (bedId: string) => void;
@@ -26,19 +31,26 @@ interface Props {
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
-export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
+export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, year, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
 
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const today = useToday();
+  // A bed with a crop sequence shows what stands there today; every other bed as it is.
+  const view = useMemo(
+    () => bedAtToday(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear(), today),
+    [bed, plantMap, lastFrostDate, today, year],
+  );
   const { conflicts, conflictMap, species } = useMemo(() => {
-    const { conflicts } = analyzeNeighbours(bed, plantMap);
+    const { conflicts } = analyzeNeighbours(view, plantMap);
     const counts = new Map<string, number>();
-    for (const c of bed.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
+    for (const c of view.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
     const species = [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
-  }, [bed, plantMap]);
+  }, [view, plantMap]);
 
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
   // Six icons, or five plus "+n" so the row never grows past six slots.
@@ -81,7 +93,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
       {/* A picture only: clicks pass through to the card's open button (its cells are positioned and would
           otherwise sit above the button's full-card hit area). */}
       <div className={`pointer-events-none mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={bed} plantMap={plantMap} conflicts={conflictMap} />
+        <MiniBedGrid bed={view} plantMap={plantMap} conflicts={conflictMap} />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">

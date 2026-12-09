@@ -620,7 +620,30 @@
     "cropListCount_many": "{{count}} plantas",
     "cropListHarvest": "cosecha {{range}}",
     "cropListHarvestOver": "cosecha terminada ({{range}})",
-    "cropListHarvestLate": "cosecha {{range}} · cosechar ya"
+    "cropListHarvestLate": "cosecha {{range}} · cosechar ya",
+    "sequence": {
+      "sections": "Secciones del año",
+      "empty": "vacío",
+      "change": "cambio",
+      "strip": "Franja anual",
+      "until": "hasta {{date}}",
+      "from": "desde {{date}}",
+      "cleared": "Retirar",
+      "computedEnd": "Calculado: {{date}}",
+      "resetCleared": "Restablecer fecha de retirada",
+      "removeFollowerFirst": "Primero elimina el cultivo siguiente",
+      "plantedNeeded": "La fecha de plantación es necesaria para la secuencia",
+      "dateTaken": "Aquí ya hay una plantación con esta fecha",
+      "raisingFrom": "Semillero desde {{date}}",
+      "overlap_one": "Comparte {{count}} día con {{plant}}",
+      "overlap_other": "Comparte {{count}} días con {{plant}}",
+      "overlap_many": "Comparte {{count}} días con {{plant}}",
+      "after": "Después …",
+      "afterNeedsDate": "Necesita fecha de plantación y un final",
+      "afterOf": "Después de {{plant}}",
+      "afterPick": "Elige una planta para después",
+      "dateOrder": "La fecha no encaja con el orden de los cultivos"
+    }
   },
   "plants": {
     "title": "Plantas",
@@ -1592,7 +1615,7 @@
   "season": {
     "current": "Temporada {{year}}",
     "archive": "Archivar temporada",
-    "archiveConfirm": "Archivar la temporada actual y comenzar de nuevo? Todos los canteros se limpiaran pero tus datos de cosecha y diario se conservan.",
+    "archiveConfirm": "¿Archivar la temporada actual y comenzar de nuevo? Los canteros se vaciarán; solo quedan las plantaciones con fecha de retirada el próximo año. Tus datos de cosecha y diario se conservan.",
     "archives": "Temporadas anteriores",
     "noArchives": "Aún no hay temporadas archivadas.",
     "beds_one": "{{count}} cantero",
@@ -2782,5 +2805,10 @@
     "surplusNote_one": "Por encima de lo que necesita una persona, sin contar: {{items}}.",
     "surplusNote_other": "Por encima de lo que necesitan {{count}} personas, sin contar: {{items}}.",
     "surplusNote_many": "Por encima de lo que necesitan {{count}} personas, sin contar: {{items}}."
+  },
+  "raising": {
+    "title": "Siembra en semillero prevista",
+    "description": "Calculada a partir de las fechas de plantación de los cultivos siguientes.",
+    "item": "Criar {{plant}} para {{bed}} en semillero: sembrar desde el {{sow}}, plantar el {{plantOn}}."
   }
 }

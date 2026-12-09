@@ -1,0 +1,211 @@
+import { addDays, differenceInCalendarDays } from "date-fns";
+import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/garden";
+import type { Plant } from "@/types/plant";
+import { toDate } from "@/lib/format";
+import { plantedHarvestWindow } from "@/lib/season";
+import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
+
+/** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
+
+export type SeasonCtx = { lastFrostDate: string; now: Date; protectionWeeks: number };
+
+/**
+ * When a planting stands in the bed, half open [start, end): on the clearing day the ground is free.
+ * start null = no planting date (stands all year); end null = no end (perennial, or nothing to compute from).
+ */
+export type Span = { start: Date | null; end: Date | null };
+export type Window = { start: Date; end: Date };
+
+/** The end the plant's culture time gives (same rule as the harvest window); null without a date or for perennials. */
+export function computedEnd(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Date | null {
+  if (!plant || !c.plantedDate) return null;
+  return plantedHarvestWindow(plant, [c.plantedDate], season)?.end ?? null;
+}
+
+export function standing(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Span {
+  const start = c.plantedDate ? toDate(c.plantedDate) : null;
+  if (!start) return { start: null, end: null };
+  const cleared = c.clearedDate ? toDate(c.clearedDate) : null;
+  return { start, end: cleared ?? computedEnd(c, plant, season) };
+}
+
+const startMs = (s: Span) => s.start?.getTime() ?? -Infinity;
+const endMs = (s: Span) => s.end?.getTime() ?? Infinity;
+
+/** Days both stand (0 when they follow each other; Infinity when neither has bounds on that side). */
+export function overlapDays(a: Span, b: Span): number {
+  const from = Math.max(startMs(a), startMs(b));
+  const to = Math.min(endMs(a), endMs(b));
+  if (to <= from) return 0;
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return Infinity;
+  return differenceInCalendarDays(to, from);
+}
+
+/** The span stands at some time in the window. */
+export function touches(s: Span, w: Window): boolean {
+  return startMs(s) < w.end.getTime() && endMs(s) > w.start.getTime();
+}
+
+/** Two plantings on overlapping ground that may follow each other (no clash in time). */
+export function hasSuccession(bed: Pick<Bed, "cells">): boolean {
+  const cells = bed.cells;
+  for (let i = 0; i < cells.length; i++)
+    for (let j = i + 1; j < cells.length; j++)
+      if (rectsOverlap(rectOf(cells[i]), rectOf(cells[j])) && !clashes(cells[i], cells[j])) return true;
+  return false;
+}
+
+/** A section of the bed's year: quiet months with the same plantings, or one month in which crops change. Months 0–11. */
+export interface Section {
+  kind: "quiet" | "change";
+  from: number;
+  to: number;
+  plantIds: string[];
+  empty: boolean;
+}
+
+export function sectionWindow(s: Pick<Section, "from" | "to">, year: number): Window {
+  return { start: new Date(year, s.from, 1), end: new Date(year, s.to + 1, 1) };
+}
+
+export function bedSections(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number): Section[] {
+  const spans = bed.cells.map((c) => ({ c, s: spanOf(c) }));
+  const months = Array.from({ length: 12 }, (_, m) => {
+    const w = sectionWindow({ from: m, to: m }, year);
+    const here = spans.filter(({ s }) => touches(s, w));
+    const inside = (t: number) => t > w.start.getTime() && t < w.end.getTime();
+    // A change: something begins or ends inside the month while another planting with another standing time is there.
+    const sameSpan = (a: Span, b: Span) => startMs(a) === startMs(b) && endMs(a) === endMs(b);
+    const change = here.some(({ s }) => (inside(startMs(s)) || inside(endMs(s))) && here.some((o) => !sameSpan(o.s, s)));
+    return { change, here: new Set(here.map(({ c }) => c)) };
+  });
+  const sections: Section[] = [];
+  const same = (a: Set<CellPlanting>, b: Set<CellPlanting>) => a.size === b.size && [...a].every((c) => b.has(c));
+  let prev: (typeof months)[number] | null = null;
+  months.forEach((m, i) => {
+    const last = sections.at(-1);
+    if (last && prev && !m.change && !prev.change && same(m.here, prev.here)) last.to = i;
+    else {
+      const plantIds = [...new Set([...m.here].map((c) => c.plantId))].sort();
+      sections.push({ kind: m.change ? "change" : "quiet", from: i, to: i, plantIds, empty: m.here.size === 0 });
+    }
+    prev = m;
+  });
+  return sections;
+}
+
+/** Index of the section with today; outside the year the first section with plantings. */
+export function defaultSection(sections: Section[], today: Date, year: number): number {
+  if (today.getFullYear() === year) {
+    const i = sections.findIndex((s) => s.from <= today.getMonth() && today.getMonth() <= s.to);
+    if (i >= 0) return i;
+  }
+  return Math.max(0, sections.findIndex((s) => !s.empty));
+}
+
+/** How a planting is drawn in a window: filling its ground or as a badge, leaving, with a date tag. */
+export interface Layer {
+  planting: CellPlanting;
+  span: Span;
+  role: "fill" | "badge";
+  leaving: boolean;
+  tag: "until" | "from" | null;
+  /** Further plantings on this ground beyond the one badge (fill only). */
+  more: number;
+}
+
+/**
+ * The plantings standing in `window`. Where two share ground, the one with more days in the window fills
+ * (a tie: the later one), the other is a badge. Date tags only in a change step (`change`), once per
+ * crop and variety at its top-left planting.
+ */
+export function layersIn(bed: Pick<Bed, "cells">, window: Window, spanOf: (c: CellPlanting) => Span, change = false): Layer[] {
+  const w0 = window.start.getTime(), w1 = window.end.getTime();
+  const visible = bed.cells.map((c) => ({ c, s: spanOf(c) })).filter(({ s }) => touches(s, window));
+  const days = (s: Span) => Math.max(0, Math.min(endMs(s), w1) - Math.max(startMs(s), w0));
+  const beats = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
+    days(a.s) > days(b.s) || (days(a.s) === days(b.s) && startMs(a.s) > startMs(b.s));
+  const layers = visible.map((v): Layer => {
+    const partners = visible.filter((o) => o !== v && rectsOverlap(rectOf(o.c), rectOf(v.c)));
+    const badge = partners.some((o) => beats(o, v));
+    const end = endMs(v.s), start = startMs(v.s);
+    const leaving = end > w0 && end < w1;
+    const comes = start >= w0 && start < w1;
+    const tag = !change ? null : leaving ? "until" : comes ? "from" : null;
+    return { planting: v.c, span: v.s, role: badge ? "badge" : "fill", leaving, tag, more: badge ? 0 : Math.max(0, partners.length - 1) };
+  });
+  // One tag per crop and variety: at the planting with the smallest (y, x).
+  const firstOf = new Map<string, Layer>();
+  for (const l of layers) {
+    if (!l.tag) continue;
+    const k = `${l.tag}|${l.planting.plantId}|${l.planting.variety ?? ""}`;
+    const f = firstOf.get(k);
+    if (!f || l.planting.cellY < f.planting.cellY || (l.planting.cellY === f.planting.cellY && l.planting.cellX < f.planting.cellX)) firstOf.set(k, l);
+  }
+  for (const l of layers) if (l.tag && !Array.from(firstOf.values()).includes(l)) l.tag = null;
+  return layers;
+}
+
+/** Weeks of raising before planting out (sowing indoors to transplanting); null when not raised. */
+export function raisingWeeks(plant: Pick<Plant, "sowIndoorsWeeks" | "transplantWeeks">): number | null {
+  const { sowIndoorsWeeks: sow, transplantWeeks: out } = plant;
+  if (sow == null || out == null || out <= sow) return null;
+  return out - sow;
+}
+
+export function raisingStart(c: CellPlanting, plant: Plant): Date | null {
+  const weeks = raisingWeeks(plant);
+  const planted = c.plantedDate ? toDate(c.plantedDate) : null;
+  return weeks && planted ? addDays(planted, -7 * weeks) : null;
+}
+
+/**
+ * Whether a bed shows its section bar and year strip: with advanced features as soon as a planting has a
+ * date; always when it holds a crop sequence (what exists stays visible).
+ */
+/**
+ * Section bar and year strip: only for a bed with a crop sequence (two crops after each other on the same
+ * ground). A dated bed without one looks as before, with or without advanced features (Tobi 09.12.2026).
+ */
+export function showSequence(bed: Pick<Bed, "cells">): boolean {
+  return hasSuccession(bed);
+}
+
+/** Standing time of the plantings of `bed` outside a hook (clearing date, else the computed end). */
+export function seasonSpanOf(bed: Bed, plantMap: Map<string, Plant>, lastFrostDate: string, now: Date): (c: CellPlanting) => Span {
+  const protectionWeeks = getFrostProtectionWeeks(bed);
+  return (c) => standing(c, plantMap.get(c.plantId), { lastFrostDate, now, protectionWeeks });
+}
+
+/**
+ * The plantings shown in a section: what stands in its window, and plantings that stand at no time of the
+ * season's year (old data, a later year), which stay in every section as before.
+ */
+export function sectionLayers(bed: Pick<Bed, "cells">, section: Section, year: number, spanOf: (c: CellPlanting) => Span): Layer[] {
+  const yearWindow = { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
+  const outside = new Set(bed.cells.filter((c) => !touches(spanOf(c), yearWindow)));
+  const inYear = outside.size > 0 ? { cells: bed.cells.filter((c) => !outside.has(c)) } : bed;
+  const always: Layer[] = [...outside].map((c) => ({ planting: c, span: spanOf(c), role: "fill", leaving: false, tag: null, more: 0 }));
+  return [...layersIn(inYear, sectionWindow(section, year), spanOf, section.kind === "change"), ...always];
+}
+
+/** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
+export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): CellPlanting[] {
+  if (!hasSuccession(bed)) return bed.cells;
+  const t = at.getTime();
+  return bed.cells.filter((c) => { const s = spanOf(c); return startMs(s) <= t && t < endMs(s); });
+}
+
+/** Free cells of the bed on `at` (paths and plantings standing then do not count). */
+export function freeCellsAt(bed: Pick<Bed, "cells" | "width" | "height" | "paths">, spanOf: (c: CellPlanting) => Span, at: Date): number {
+  return bed.width * bed.height - new Set(bed.paths ?? []).size - occupiedCellCount({ cells: bedCellsAt(bed, spanOf, at) });
+}
+
+/** The bed as the overview and the print show it: the plantings of the section of today. A bed without a sequence: unchanged. */
+export function bedAtToday<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, today: Date): B {
+  if (!hasSuccession(bed)) return bed;
+  const sections = bedSections(bed, spanOf, year);
+  const section = sections[defaultSection(sections, today, year)];
+  if (!section) return bed;
+  return { ...bed, cells: sectionLayers(bed, section, year, spanOf).filter((l) => l.role === "fill").map((l) => l.planting) };
+}

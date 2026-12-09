@@ -16,7 +16,7 @@ const plantMap = new Map(plants.map((p) => [p.id, p]));
 
 /** Carrot row N-S, 2 cells wide, 80 cm long, top-left at (1, 1). */
 const carrotRow: CellPlanting = {
-  cellX: 1, cellY: 1, plantId: "carrot", kind: "row", rowDir: "length", spanX: 2, spanY: 8,
+  cellX: 1, cellY: 1, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8,
   variety: "Nantaise", notes: "dünn säen", plantedDate: "2026-04-01",
 };
 const tomatoCell: CellPlanting = { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", notes: "3 Pflanzen", plantedDate: "2026-05-20" };
@@ -122,12 +122,13 @@ describe("planner: copy and paste", () => {
   });
 
   it("a copy that would overlap is not placed, with a hint", async () => {
+    // Tap (4, 4): x 3–5 overlaps the carrot row at x 1–3 and a path at x 5; even 2 wide (too tight) it fits nowhere.
+    seed([{ ...freeBed, paths: ["5-4"] }, gridBed]);
     const { blocks, tap } = renderPlanner();
     await userEvent.click(blocks()[0]);
     await userEvent.keyboard(copyKeys);
     await userEvent.keyboard(pasteKeys);
-    // Tap (3, 4): x 2–3 overlaps the carrot row at x 1–2.
-    await tap(3, 4);
+    await tap(4, 4);
     expect(bedNow().cells).toEqual([carrotRow]);
     expect(screen.getAllByText("planner.previewNoFit").length).toBeGreaterThan(0);
   });
@@ -213,7 +214,7 @@ describe("planner: copy and paste", () => {
 
   it("warns about a bad neighbour of the pasted copy, not of a default planting at the tap", async () => {
     // Dill right below where the pasted row ends (y 9–16); a default carrot at (6, 9) would be far from it.
-    seed([{ ...freeBed, cells: [{ ...carrotRow, spanX: 3 }, { cellX: 6, cellY: 17, plantId: "dill", kind: "single", spanX: 1, spanY: 1 }] }, gridBed]);
+    seed([{ ...freeBed, cells: [carrotRow, { cellX: 6, cellY: 17, plantId: "dill", kind: "single", spanX: 1, spanY: 1 }] }, gridBed]);
     const { blocks, tap } = renderPlanner();
     await userEvent.click(blocks()[0]);
     await userEvent.keyboard(copyKeys);

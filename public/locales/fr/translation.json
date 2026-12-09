@@ -620,7 +620,30 @@
     "cropListCount_many": "{{count}} plantes",
     "cropListHarvest": "récolte {{range}}",
     "cropListHarvestOver": "récolte terminée ({{range}})",
-    "cropListHarvestLate": "récolte {{range}} · à récolter vite"
+    "cropListHarvestLate": "récolte {{range}} · à récolter vite",
+    "sequence": {
+      "sections": "Sections de l’année",
+      "empty": "vide",
+      "change": "changement",
+      "strip": "Bande annuelle",
+      "until": "jusqu’au {{date}}",
+      "from": "à partir du {{date}}",
+      "cleared": "Retirer le",
+      "computedEnd": "Calculé : {{date}}",
+      "resetCleared": "Réinitialiser la date de retrait",
+      "removeFollowerFirst": "Retirez d’abord la culture suivante",
+      "plantedNeeded": "La date de plantation est nécessaire à la succession",
+      "dateTaken": "Une plantation avec cette date est déjà ici",
+      "raisingFrom": "Semis en godets dès le {{date}}",
+      "overlap_one": "Partage {{count}} jour avec {{plant}}",
+      "overlap_other": "Partage {{count}} jours avec {{plant}}",
+      "overlap_many": "Partage {{count}} jours avec {{plant}}",
+      "after": "Ensuite …",
+      "afterNeedsDate": "Nécessite une date de plantation et une fin",
+      "afterOf": "Après {{plant}}",
+      "afterPick": "Choisir une plante pour ensuite",
+      "dateOrder": "La date ne respecte pas l’ordre des cultures"
+    }
   },
   "plants": {
     "title": "Plantes",
@@ -1592,7 +1615,7 @@
   "season": {
     "current": "Saison {{year}}",
     "archive": "Archiver la saison",
-    "archiveConfirm": "Archiver la saison en cours et repartir à zéro ? Toutes les parcelles seront vidées mais vos données de récolte et votre journal seront conservés.",
+    "archiveConfirm": "Archiver la saison en cours et repartir à zéro ? Les parcelles seront vidées ; seules les plantations à retirer l’an prochain restent. Vos données de récolte et votre journal seront conservés.",
     "archives": "Saisons passées",
     "noArchives": "Aucune saison archivée pour le moment.",
     "beds_one": "{{count}} parcelle",
@@ -2782,5 +2805,10 @@
     "surplusNote_one": "Au-delà des besoins d’une personne, non compté : {{items}}.",
     "surplusNote_other": "Au-delà des besoins de {{count}} personnes, non compté : {{items}}.",
     "surplusNote_many": "Au-delà des besoins de {{count}} personnes, non compté : {{items}}."
+  },
+  "raising": {
+    "title": "Semis en godets prévus",
+    "description": "Calculés à partir des dates de plantation des cultures suivantes.",
+    "item": "Préparer {{plant}} pour {{bed}} en godets : semer dès le {{sow}}, planter le {{plantOn}}."
   }
 }

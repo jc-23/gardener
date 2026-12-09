@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SeasonTimeline } from "./SeasonTimeline";
+import { PlannedRaisingList } from "./PlannedRaisingList";
 import { SuccessionPlanner } from "./SuccessionPlanner";
 
 export function CalendarPage() {
@@ -15,6 +16,7 @@ export function CalendarPage() {
       <PageHeader title={t("calendar.title")} description={t(hasBeds ? "calendar.pageSubtitle" : "calendar.pageSubtitleNoBeds")} />
       <div className="space-y-6">
         <SeasonTimeline />
+        <PlannedRaisingList />
         <SuccessionPlanner />
       </div>
     </div>

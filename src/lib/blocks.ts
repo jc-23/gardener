@@ -43,8 +43,9 @@ export function parseCellKey(key: string): { x: number; y: number } | null {
   return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
 }
 
-export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number): CellPlanting | undefined {
-  return bed.cells.find((c) => contains(rectOf(c), x, y));
+/** The planting covering (x, y); with `visible` only among those (crop sequences: the chosen section's). */
+export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number, visible?: (c: CellPlanting) => boolean): CellPlanting | undefined {
+  return bed.cells.find((c) => contains(rectOf(c), x, y) && (!visible || visible(c)));
 }
 
 /** Kind of a free-bed planting: missing means "row". */
@@ -154,8 +155,9 @@ export function bedPlantTotal(bed: Bed, plantMap: Map<string, Plant> | null, gri
 }
 
 /** Grid cells covered by plantings (sum of the span areas; one per cell in a grid bed). */
-export function occupiedCellCount(bed: Pick<Bed, "cells">): number {
+export function occupiedCellCount(bed: Pick<Bed, "cells">, visible?: (c: CellPlanting) => boolean): number {
   return bed.cells.reduce((s, c) => {
+    if (visible && !visible(c)) return s;
     const { w, h } = rectOf(c);
     return s + w * h;
   }, 0);
@@ -189,6 +191,31 @@ export function blockAreaM2(c: CellPlanting, _bed: Pick<Bed, "width" | "height">
   return ((r.w * cellSizeCm) / 100) * ((r.h * cellSizeCm) / 100);
 }
 
+/**
+ * Two plantings on the same ground clash in time unless both have a planting date, the dates differ
+ * and the earlier one has an explicit clearing date (a crop sequence; an overlap of the two is wanted).
+ */
+export function clashes(a: CellPlanting, b: CellPlanting): boolean {
+  if (!a.plantedDate || !b.plantedDate || a.plantedDate === b.plantedDate) return true;
+  const earlier = a.plantedDate < b.plantedDate ? a : b;
+  return !earlier.clearedDate;
+}
+
+/**
+ * Two plantings on the same ground stand at the same time: unless both have a planting date, the dates
+ * differ and the earlier one is cleared by the day the later one is planted. Setting, moving and pasting
+ * use this strict rule (they never make an overlap); `clashes` accepts an overlap that already stands.
+ */
+export function overlapsInTime(a: CellPlanting, b: CellPlanting): boolean {
+  if (!a.plantedDate || !b.plantedDate || a.plantedDate === b.plantedDate) return true;
+  const [earlier, later] = a.plantedDate < b.plantedDate ? [a, b] : [b, a];
+  return !earlier.clearedDate || earlier.clearedDate > later.plantedDate!;
+}
+
+export function rectsOverlap(a: Rect, b: Rect): boolean {
+  return overlaps(a, b);
+}
+
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -202,7 +229,7 @@ export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefi
   const rect = rectOf(c);
   if (rect.w < 1 || rect.h < 1) return false;
   if (!rectInBed(bed, rect)) return false;
-  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect))) return false;
+  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect) && overlapsInTime(o, c))) return false;
   for (const key of bed.paths ?? []) {
     const [px, py] = key.split("-").map(Number);
     if (contains(rect, px, py)) return false;
@@ -293,19 +320,21 @@ function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellP
 /** Free cells of a bed (paths and plantings but `ignore` taken) as a summed-area table, cached per bed. */
 const freeTables = new WeakMap<Bed, WeakMap<object, Int32Array>>();
 const NO_IGNORE = {};
-function freeCheck(bed: Bed, ignore?: CellPlanting): (r: Rect) => boolean {
+function freeCheck(bed: Bed, ignore?: CellPlanting, subject?: CellPlanting): (r: Rect) => boolean {
   const W = bed.width, H = bed.height;
+  // A following crop does not see the plantings it does not clash with; such a table is not cached.
+  const passable = subject ? bed.cells.filter((c) => c !== ignore && !overlapsInTime(c, subject)) : [];
   let perBed = freeTables.get(bed);
   if (!perBed) freeTables.set(bed, (perBed = new WeakMap()));
   const key = ignore ?? NO_IGNORE;
-  let sum = perBed.get(key);
+  let sum = passable.length > 0 ? undefined : perBed.get(key);
   if (!sum) {
     const taken = new Uint8Array(W * H);
     const mark = (r: Rect) => {
       for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++)
         for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) taken[y * W + x] = 1;
     };
-    for (const c of bed.cells) if (c !== ignore) mark(rectOf(c));
+    for (const c of bed.cells) if (c !== ignore && !passable.includes(c)) mark(rectOf(c));
     for (const k of bed.paths ?? []) {
       const [px, py] = k.split("-").map(Number);
       mark({ x: px, y: py, w: 1, h: 1 });
@@ -314,7 +343,7 @@ function freeCheck(bed: Bed, ignore?: CellPlanting): (r: Rect) => boolean {
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++)
         sum[(y + 1) * (W + 1) + x + 1] = taken[y * W + x] + sum[y * (W + 1) + x + 1] + sum[(y + 1) * (W + 1) + x] - sum[y * (W + 1) + x];
-    perBed.set(key, sum);
+    if (passable.length === 0) perBed.set(key, sum);
   }
   const t = sum;
   return (r) => {
@@ -342,7 +371,7 @@ export function fitAt(
   const at = anchorTopLeft({ w, h }, kind, rowDir, tap);
   const full = snapped(bed, { ...desired, kind, rowDir, cellX: at.x, cellY: at.y, spanX: w, spanY: h });
   const tightOf = (c: CellPlanting) => tooTight(c, plant, cs) !== null;
-  const free = freeCheck(bed, ignore);
+  const free = freeCheck(bed, ignore, desired);
   if (free(rectOf(full))) return { planting: full, fits: true, tight: tightOf(full) };
   const need = footprint(full, plant, cs);
   const single = kind === "single";
@@ -391,7 +420,8 @@ function newSingle(bed: Bed, given: CellPlanting, plant: Spacing, turn: boolean)
 /**
  * A new planting tapped at `tap`: kind from the base, else a single (see `fitAt`, turned on
  * request); rows along the length (across when turned). A row is 1 m long, shortened down to
- * its minimum length until it fits; null if nothing fits.
+ * its minimum length until it fits; if no length fits at full width, as long as possible too
+ * tight across (see `fitAt`); null if nothing fits.
  */
 export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): CellPlanting | null {
   const base = withPlantingBase(given, plant);
@@ -407,7 +437,14 @@ export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: Cell
   const spans = rowDir === "length" ? { w: fp.w, h: len } : { w: len, h: fp.w };
   const at = anchorTopLeft(spans, kind, rowDir, tap);
   const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: spans.w, spanY: spans.h };
-  return rowFit(bed, c, len, plant, fp.h);
+  const full = rowFit(bed, c, len, plant, fp.h);
+  if (full) return full;
+  const room = rowDir === "length" ? bed.height : bed.width;
+  for (let l = Math.min(len, room); l >= Math.max(1, Math.min(fp.h, room)); l--) {
+    const got = fitAt(bed, tap, withLength(c, l), plant);
+    if (got.fits) return got.planting;
+  }
+  return null;
 }
 
 /**
@@ -426,11 +463,44 @@ function rowFit(bed: Bed, c: CellPlanting, len: number, plant: Spacing, min: num
 }
 
 /**
- * Preview for pasting a copy of `template` at `tap`: all but the position kept (turned on
- * request), a row longer than the bed cut to it, then placed as `fitAt` (too tight within the limit).
+ * `c` grown back to what the plant needs where it is too tight (a single on each side, a row across;
+ * the row's length stays), so a copy of a tightly placed planting starts at full size again.
+ */
+function grownToNeed(c: CellPlanting, plant: Spacing, cellSizeCm: number): CellPlanting {
+  const need = tooTight(c, plant, cellSizeCm);
+  if (!need) return c;
+  const { w, h } = rectOf(c);
+  return { ...c, spanX: Math.max(w, need.w), spanY: Math.max(h, need.h) };
+}
+
+/**
+ * `desired` placed at `tap` as `fitAt`; a row that does not fit at full length is shortened at its far
+ * end, down to its minimum length: full width at the longest length that fits first, only then too
+ * tight across (again as long as possible). Else the full rect, marked as not fitting.
+ */
+function fitShortened(bed: Bed, tap: { x: number; y: number }, desired: CellPlanting, plant: Spacing, ignore?: CellPlanting): PlantingPreview {
+  const first = fitAt(bed, tap, desired, plant, ignore);
+  if (kindOf(desired) !== "row" || (first.fits && !first.tight)) return first;
+  const len = rowLengthCells(desired);
+  const min = Math.min(len, minLength(desired, plant, bed.cellSizeCm ?? FREE_CELL_CM));
+  let tight: PlantingPreview | null = first.fits ? first : null;
+  for (let l = len - 1; l >= Math.max(1, min); l--) {
+    const got = fitAt(bed, tap, withLength(desired, l), plant, ignore);
+    if (got.fits && !got.tight) return got;
+    if (got.fits && !tight) tight = got;
+  }
+  return tight ?? first;
+}
+
+/**
+ * Preview for pasting a copy of `template` at `tap`: all but the position kept (turned on request),
+ * except a too tight planting, which grows back to what the plant needs; a row longer than the bed
+ * cut to it, then placed as `fitShortened` (a row shortened to the room there, too tight within the
+ * limit only where the full size does not fit).
  */
 export function previewPaste(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing, turn = false): PlantingPreview {
-  return fitAt(bed, tap, rowCutToBed(bed, turn ? turnedPlanting(template) : template), plant);
+  const turned = turn ? turnedPlanting(template) : template;
+  return fitShortened(bed, tap, rowCutToBed(bed, grownToNeed(turned, plant, bed.cellSizeCm ?? FREE_CELL_CM)), plant);
 }
 
 /** The pasted copy of `template` at `tap` (see `previewPaste`), or null if it does not fit there. */
@@ -439,9 +509,13 @@ export function pastedPlanting(bed: Bed, tap: { x: number; y: number }, template
   return got.fits ? got.planting : null;
 }
 
-/** Preview for moving `src` to `tap` (turned on request; `src` is no obstacle): as `fitAt`. */
+/**
+ * Preview for moving `src` to `tap` (turned on request; `src` is no obstacle): as a pasted copy, so a
+ * too tight planting grows back where there is room and a row is shortened to the room there.
+ */
 export function movedPlanting(bed: Bed, src: CellPlanting, tap: { x: number; y: number }, plant: Spacing, turn = false): PlantingPreview {
-  return fitAt(bed, tap, rowCutToBed(bed, turn ? turnedPlanting(src) : src), plant, src);
+  const turned = turn ? turnedPlanting(src) : src;
+  return fitShortened(bed, tap, rowCutToBed(bed, grownToNeed(turned, plant, bed.cellSizeCm ?? FREE_CELL_CM)), plant, src);
 }
 
 /** A planting as it would look before placing it at `tap`, whether it fits there, and whether it is too tight. */
@@ -680,7 +754,7 @@ function bedWithoutOverhang(bed: Bed): Bed {
   const cells = [...bed.cells];
   const pathCells = (bed.paths ?? []).map((key) => key.split("-").map(Number));
   const free = (r: Rect, i: number) =>
-    cells.every((o, j) => j === i || !overlaps(rectOf(o), r)) && !pathCells.some(([px, py]) => contains(r, px, py));
+    cells.every((o, j) => j === i || !overlaps(rectOf(o), r) || !clashes(o, cells[i])) && !pathCells.some(([px, py]) => contains(r, px, py));
   cells.forEach((c, i) => {
     const r = rectOf(c);
     if (rectInBed(bed, r)) return;

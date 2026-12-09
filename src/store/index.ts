@@ -16,7 +16,10 @@ import { createPestSlice, type PestSlice } from "./pestSlice";
 import { createWaterSlice, type WaterSlice } from "./waterSlice";
 import { createLivestockSlice, type LivestockSlice } from "./livestockSlice";
 import { createPantrySlice, type PantrySlice } from "./pantrySlice";
-import type { Garden, SeasonArchive } from "@/types/garden";
+import { getFrostProtectionWeeks, type Bed, type CellPlanting, type Garden, type SeasonArchive } from "@/types/garden";
+import type { Plant } from "@/types/plant";
+import plantsData from "@/data/plants.json";
+import { standing } from "@/lib/sequence";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
 
 export type AppStore = SettingsSlice & GardenSlice & TaskSlice & HarvestSlice & JournalSlice & WeatherSlice & CustomPlantsSlice & ExpenseSlice & SeedSlice & SoilSlice & PestSlice & WaterSlice & LivestockSlice & PantrySlice & {
@@ -40,6 +43,20 @@ const PERSISTED_KEYS = [
   "lastFrostDate", "gridCellSizeCm", "backendUrl", "theme", "alerts",
   "lastBackupDate", "lastSyncedAt", "advancedFeatures",
 ] as const satisfies ReadonlyArray<keyof AppStore>;
+
+/**
+ * Crop sequences: a dated planting that stands past the season's end (its clearing date, else the end of its
+ * culture time; none for perennials) stays in the bed. Everything is archived as well. Undated plantings go, as before.
+ */
+function standsIntoNextYear(season: string, bed: Bed, plants: Map<string, Plant>, lastFrostDate: string) {
+  const yearEnd = new Date(Number(season) + 1, 0, 1).getTime();
+  const ctx = { lastFrostDate, now: new Date(), protectionWeeks: getFrostProtectionWeeks(bed) };
+  return (c: CellPlanting) => {
+    if (!c.plantedDate) return false;
+    const end = standing(c, plants.get(c.plantId), ctx).end;
+    return !end || end.getTime() > yearEnd;
+  };
+}
 
 export const useStore = create<AppStore>()(
   persist(
@@ -71,11 +88,14 @@ export const useStore = create<AppStore>()(
           archivedAt: new Date().toISOString(),
         };
         const nextYear = String(Number(garden.season) + 1);
+        const plants = new Map<string, Plant>((plantsData as Plant[]).map((p) => [p.id, p]));
+        for (const p of get().customPlants) plants.set(p.id, p);
+        const stays = (b: Bed) => standsIntoNextYear(garden.season, b, plants, get().lastFrostDate);
         set((state) => ({
           seasonArchives: [...state.seasonArchives, archive],
           gardens: state.gardens.map((g) =>
             g.id === gardenId
-              ? { ...g, season: nextYear, beds: g.beds.map((b) => ({ ...b, cells: [] })), updatedAt: new Date().toISOString() }
+              ? { ...g, season: nextYear, beds: g.beds.map((b) => ({ ...b, cells: b.cells.filter(stays(b)) })), updatedAt: new Date().toISOString() }
               : g
           ),
         }));

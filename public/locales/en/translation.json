@@ -594,7 +594,29 @@
     "cropListCount_other": "{{count}} plants",
     "cropListHarvest": "harvest {{range}}",
     "cropListHarvestOver": "harvest over ({{range}})",
-    "cropListHarvestLate": "harvest {{range}} · pick now"
+    "cropListHarvestLate": "harvest {{range}} · pick now",
+    "sequence": {
+      "sections": "Sections of the year",
+      "empty": "empty",
+      "change": "change",
+      "strip": "Year strip",
+      "until": "until {{date}}",
+      "from": "from {{date}}",
+      "cleared": "Clear by",
+      "computedEnd": "Computed: {{date}}",
+      "resetCleared": "Reset clearing date",
+      "removeFollowerFirst": "Remove the following crop first",
+      "plantedNeeded": "The planting date is needed for the sequence",
+      "dateTaken": "A planting with this date already stands here",
+      "raisingFrom": "Raise from {{date}}",
+      "overlap_one": "Shares {{count}} day with {{plant}}",
+      "overlap_other": "Shares {{count}} days with {{plant}}",
+      "after": "After …",
+      "afterNeedsDate": "Needs a planting date and an end",
+      "afterOf": "After {{plant}}",
+      "afterPick": "Choose a plant for afterwards",
+      "dateOrder": "The date does not fit the order of the crops"
+    }
   },
   "plants": {
     "title": "Plants",
@@ -1527,7 +1549,7 @@
   "season": {
     "current": "Season {{year}}",
     "archive": "Archive season",
-    "archiveConfirm": "Archive the current season and start fresh? All beds will be cleared but your harvest data and journal remain.",
+    "archiveConfirm": "Archive the current season and start fresh? The beds will be cleared – only plantings with a clearing date next year stay. Your harvest data and journal remain.",
     "archives": "Past seasons",
     "noArchives": "No archived seasons yet.",
     "beds_one": "{{count}} bed",
@@ -2651,5 +2673,10 @@
     "compositionHint": "Vegetables are low in calories – potatoes and squash raise the garden share most (see biggest levers).",
     "surplusNote_one": "Beyond what one person needs, not counted: {{items}}.",
     "surplusNote_other": "Beyond what {{count}} people need, not counted: {{items}}."
+  },
+  "raising": {
+    "title": "Raising planned",
+    "description": "Worked back from the planting dates of following crops.",
+    "item": "Raise {{plant}} for {{bed}} – sow from {{sow}}, plant out {{plantOn}}."
   }
 }

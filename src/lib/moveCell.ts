@@ -1,18 +1,16 @@
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
+import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import type { Plant } from "@/types/plant";
-import { anchorTopLeft, fitsPlanting, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
+import { anchorTopLeft, fitsPlanting, overlapsInTime, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
 
 type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm">;
 
-export interface CellPos {
-  x: number;
-  y: number;
-}
+export type { CellPos } from "@/lib/plantingRef";
 
 /** Why a planting cannot move from one cell to another (null = it can). */
 export type MoveRefusal = "empty" | "same" | "outside" | "path" | "taken" | "blocked";
 
-const at = (bed: Bed, pos: CellPos) => bed.cells.find((c) => c.cellX === pos.x && c.cellY === pos.y);
+const at = (bed: Bed, pos: CellPos) => findPlanting(bed, pos);
 
 /**
  * Checks a move within one bed: the source must hold a planting, the target
@@ -28,7 +26,7 @@ export function moveRefusal(bed: Bed, from: CellPos, to: CellPos, plant?: Spacin
   if (from.x === to.x && from.y === to.y) return "same";
   if (to.x < 0 || to.y < 0 || to.x >= bed.width || to.y >= bed.height) return "outside";
   if ((bed.paths ?? []).includes(`${to.x}-${to.y}`)) return "path";
-  if (at(bed, to)) return "taken";
+  if (bed.cells.some((c) => c !== src && c.cellX === to.x && c.cellY === to.y && overlapsInTime(c, src))) return "taken";
   return null;
 }
 
@@ -127,4 +125,14 @@ export function blockDragTarget(
 /** Bed cell under a screen point, given a block at `from` drawn from `origin` (may lie outside the bed). */
 export function cellUnderPoint(from: CellPos, origin: { left: number; top: number }, cellPx: number, point: CellPos): CellPos {
   return { x: from.x + Math.floor((point.x - origin.left) / cellPx), y: from.y + Math.floor((point.y - origin.top) / cellPx) };
+}
+
+/**
+ * The tap whose anchor (`anchorTopLeft`) is `to`: a dragged planting dropped with its top-left at `to`
+ * lands like a move tapped there (a single's middle, a row's start along it, centred across).
+ */
+export function dragTap(to: CellPos, c: CellPlanting): CellPos {
+  const { w, h } = rectOf(c);
+  if (kindOf(c) === "single") return { x: to.x + Math.floor(w / 2), y: to.y + Math.floor(h / 2) };
+  return (c.rowDir ?? "length") === "length" ? { x: to.x + Math.floor(w / 2), y: to.y } : { x: to.x, y: to.y + Math.floor(h / 2) };
 }

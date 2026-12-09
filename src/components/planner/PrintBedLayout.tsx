@@ -8,6 +8,8 @@ import { cellSizeOf, isFreeBed, kindOf, plantCount, rectOf } from "@/lib/blocks"
 import type { Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { useToday } from "@/hooks/useToday";
+import { useStore } from "@/store";
+import { bedAtToday, seasonSpanOf } from "@/lib/sequence";
 
 interface PrintBedLayoutProps {
   garden: Garden;
@@ -28,6 +30,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
   }, [plants]);
 
   const today = formatDate(now, "long");
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
 
   return (
     <>
@@ -79,7 +82,9 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
 
         {/* Beds */}
         <div className="space-y-8">
-          {garden.beds.map((bed) => {
+          {garden.beds.map((fullBed) => {
+            // A bed with a crop sequence prints what stands there today.
+            const bed = bedAtToday(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear(), now);
             const bedCellCm = cellSizeOf(bed, gridCellSizeCm);
             const widthCm = bed.width * bedCellCm;
             const heightCm = bed.height * bedCellCm;

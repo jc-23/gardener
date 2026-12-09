@@ -191,6 +191,8 @@ export function getHarvestReady(
         const planted = c.plantedDate ? toDate(c.plantedDate) : null;
         const plant = plantMap.get(c.plantId);
         if (!planted || !plant || plant.harvestDaysMax >= 365) continue;
+        // Crop sequences: a crop cleared already is gone (its ground has the next one).
+        if (c.clearedDate && toDate(c.clearedDate)! <= day) continue;
         const from = addDays(planted, plant.harvestDaysMin);
         const ownEnd = addDays(planted, plant.harvestDaysMax);
         const to = harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection));

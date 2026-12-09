@@ -1,9 +1,10 @@
 import type { StateCreator } from "zustand";
 import type { Garden, Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
-import { moveRefusal, type CellPos } from "@/lib/moveCell";
+import { moveRefusal } from "@/lib/moveCell";
+import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import {
-  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  clampRowResize, clashes, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -18,9 +19,14 @@ export interface GardenSlice {
   /** Replaces a bed wholesale (same id), unlike updateBed which merges. For exact undo. */
   replaceBed: (gardenId: string, bed: Bed) => void;
   deleteBed: (gardenId: string, bedId: string) => void;
-  setCell: (gardenId: string, bedId: string, cell: CellPlanting) => void;
-  updateCell: (gardenId: string, bedId: string, cellX: number, cellY: number, updates: Partial<CellPlanting>) => void;
-  removeCell: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
+  /**
+   * Puts `cell` at its position. Without `replaces` it replaces the plantings there that clash with it in time
+   * (all, unless it follows them in a crop sequence); with `replaces` exactly those.
+   */
+  setCell: (gardenId: string, bedId: string, cell: CellPlanting, replaces?: CellPlanting[]) => void;
+  /** `planted` picks a later planting of a crop sequence at that corner (see lib/plantingRef). */
+  updateCell: (gardenId: string, bedId: string, cellX: number, cellY: number, updates: Partial<CellPlanting>, planted?: string) => void;
+  removeCell: (gardenId: string, bedId: string, cellX: number, cellY: number, planted?: string) => void;
   /** Moves a planting within its bed to a free cell, keeping all fields. Returns false (and changes nothing) when refused. */
   moveCell: (gardenId: string, bedId: string, from: CellPos, to: CellPos, plant?: Plant) => boolean;
   togglePath: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
@@ -135,7 +141,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     })),
 
-  setCell: (gardenId, bedId, cell) =>
+  setCell: (gardenId, bedId, cell, replaces) =>
     set((state) => ({
       gardens: state.gardens.map((g) =>
         g.id === gardenId
@@ -146,7 +152,9 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
                   ? {
                       ...b,
                       cells: [
-                        ...b.cells.filter((c) => !(c.cellX === cell.cellX && c.cellY === cell.cellY)),
+                        ...b.cells.filter((c) => (replaces
+                          ? !replaces.includes(c)
+                          : !(c.cellX === cell.cellX && c.cellY === cell.cellY && clashes(c, cell)))),
                         cell,
                       ],
                     }
@@ -158,7 +166,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     })),
 
-  updateCell: (gardenId, bedId, cellX, cellY, updates) =>
+  updateCell: (gardenId, bedId, cellX, cellY, updates, planted) =>
     set((state) => ({
       gardens: state.gardens.map((g) =>
         g.id === gardenId
@@ -166,7 +174,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
               ...g,
               beds: g.beds.map((b) =>
                 b.id === bedId
-                  ? { ...b, cells: b.cells.map((c) => c.cellX === cellX && c.cellY === cellY ? { ...c, ...updates } : c) }
+                  ? ((target) => ({ ...b, cells: b.cells.map((c) => (c === target ? { ...c, ...updates } : c)) }))(findPlanting(b, { x: cellX, y: cellY, planted }))
                   : b
               ),
               updatedAt: new Date().toISOString(),
@@ -175,7 +183,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     })),
 
-  removeCell: (gardenId, bedId, cellX, cellY) =>
+  removeCell: (gardenId, bedId, cellX, cellY, planted) =>
     set((state) => ({
       gardens: state.gardens.map((g) =>
         g.id === gardenId
@@ -183,7 +191,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
               ...g,
               beds: g.beds.map((b) =>
                 b.id === bedId
-                  ? { ...b, cells: b.cells.filter((c) => !(c.cellX === cellX && c.cellY === cellY)) }
+                  ? ((target) => ({ ...b, cells: b.cells.filter((c) => c !== target) }))(findPlanting(b, { x: cellX, y: cellY, planted }))
                   : b
               ),
               updatedAt: new Date().toISOString(),
@@ -202,7 +210,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
               ...g,
               beds: g.beds.map((b) =>
                 b.id === bedId
-                  ? { ...b, cells: b.cells.map((c) => (c.cellX === from.x && c.cellY === from.y ? { ...c, cellX: to.x, cellY: to.y } : c)) }
+                  ? ((src) => ({ ...b, cells: b.cells.map((c) => (c === src ? { ...c, cellX: to.x, cellY: to.y } : c)) }))(findPlanting(b, from))
                   : b
               ),
               updatedAt: new Date().toISOString(),
@@ -233,7 +241,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   moveBlock: (gardenId, bedId, from, tap, plant, turn) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const src = bed?.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    const src = (bed && findPlanting(bed, from));
     if (!bed || !src || !isFreeBed(bed)) return null;
     const got = movedPlanting(bed, src, tap, plant, turn);
     if (!got.fits) return null;
@@ -243,7 +251,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   replaceBlock: (gardenId, bedId, at, next, expected) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const current = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const current = (bed && findPlanting(bed, at));
     if (!bed || !current || JSON.stringify(current) !== JSON.stringify(expected)) return false;
     if (!fitsPlanting(bed, next, undefined, current)) return false;
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === current ? next : c)) }));
@@ -252,7 +260,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   resizeBlock: (gardenId, bedId, at, rect, plant) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = (bed && findPlanting(bed, at));
     if (!bed || !block || !isFreeBed(bed) || kindOf(block) !== "row") return false;
     const own = rectOf(block);
     const length = (block.rowDir ?? "length") === "length";
@@ -268,7 +276,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   rotateBlock: (gardenId, bedId, at, plant) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = (bed && findPlanting(bed, at));
     if (!bed || !block || !isFreeBed(bed)) return false;
     const next = rotatePlanting(bed, block, plant);
     if (!next) return false;
@@ -278,7 +286,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   setBlockKind: (gardenId, bedId, at, kind, plant) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = (bed && findPlanting(bed, at));
     if (!bed || !block || !isFreeBed(bed)) return false;
     const next = switchKind(bed, block, plant, kind);
     if (!next) return false;
@@ -288,7 +296,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
 
   updateBlockSpacing: (gardenId, bedId, at, updates, plant) => {
     const bed = findBed(get().gardens, gardenId, bedId);
-    const block = bed?.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = (bed && findPlanting(bed, at));
     if (!bed || !block || !isFreeBed(bed)) return;
     const next = refitSpacing(bed, block, updates, plant);
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));
