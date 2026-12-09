@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { GardenPlanner } from "@/components/planner/GardenPlanner";
@@ -55,5 +55,68 @@ describe("planner with a crop sequence (Beet 4)", () => {
     const badge = grid().querySelectorAll<HTMLElement>("[data-badge]")[0];
     await userEvent.click(badge);
     expect(badge).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("placing a following crop in a later section", () => {
+  const potatoBlock: CellPlanting = { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", kind: "single", rowDir: "length", spanX: 6, spanY: 6 };
+  const freeBed = (): Bed => ({ id: "f", name: "Frei", x: 0, y: 1, width: 12, height: 12, layout: "free", cellSizeCm: 10, cells: [potatoBlock], paths: [], environmentType: "outdoor_bed" });
+  const gridBed = (): Bed => ({ id: "r", name: "Raster", x: 0, y: 2, width: 2, height: 1, environmentType: "outdoor_bed",
+    cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }] });
+  const lastSection = () => screen.getAllByRole("button", { name: /planner\.sequence\.empty/ }).at(-1)!;
+
+  it("free bed: kale on the potato ground after its end; undo restores both", async () => {
+    seed([freeBed()]);
+    const { grid } = renderPlanner("f", "kale");
+    await userEvent.click(lastSection());
+    const cell = () => grid().querySelector<HTMLElement>('[data-x="2"][data-y="2"]:not([data-block])')!;
+    await userEvent.click(cell());
+    await userEvent.click(cell());
+    const cells = bedNow("f").cells;
+    expect(cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
+      ["potato", "2026-04-10", "2026-08-08"],
+      ["kale", "2026-08-08", undefined],
+    ]);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(bedNow("f").cells).toEqual([potatoBlock]);
+  });
+
+  it("grid bed: kale on the potato cell after its end", async () => {
+    seed([gridBed()]);
+    const { cell } = renderPlanner("r", "kale");
+    await userEvent.click(lastSection());
+    await userEvent.click(cell(0, 0));
+    expect(bedNow("r").cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
+      ["potato", "2026-04-10", "2026-08-08"],
+      ["kale", "2026-08-08", undefined],
+    ]);
+  });
+
+  it("without advanced features there is no section bar and the potatoes stay alone", async () => {
+    seed([gridBed()], false);
+    const { cell } = renderPlanner("r", "kale");
+    expect(screen.queryByRole("group", { name: "planner.sequence.sections" })).toBeNull();
+    await userEvent.click(cell(0, 0));
+    expect(bedNow("r").cells).toHaveLength(1);
+  });
+});
+
+describe("neighbours count only within the chosen section", () => {
+  const bed = (): Bed => ({ id: "n", name: "N", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed", cells: [
+    { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
+    { cellX: 1, cellY: 0, plantId: "tomato", plantedDate: "2026-08-01", clearedDate: "2026-10-15" },
+  ] });
+
+  it("tomato after the potatoes: no conflict in autumn, one in the full year without the feature", async () => {
+    seed([bed()]);
+    const { cell, unmount } = renderPlanner("n");
+    const bar = screen.getByRole("group", { name: "planner.sequence.sections" });
+    await userEvent.click(within(bar).getByRole("button", { name: /tomato/i }));
+    expect(cell(1, 0).getAttribute("aria-label")).toMatch(/tomato/i);
+    expect(cell(1, 0).getAttribute("aria-label")).not.toMatch(/planner\.conflictWith/);
+    unmount();
+    seed([bed()], false);
+    const again = renderPlanner("n");
+    expect(again.cell(1, 0).getAttribute("aria-label")).toMatch(/planner\.conflictWith/);
   });
 });

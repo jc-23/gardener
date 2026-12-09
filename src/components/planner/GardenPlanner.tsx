@@ -12,13 +12,14 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, tooTight, occupiedCellCount, kindOf, movedPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, tooTight, occupiedCellCount, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
 import { bedSections, defaultSection, layersIn, sectionWindow, showSequence } from "@/lib/sequence";
+import { applyEnds, successorDates, withEndsFixed } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { Button } from "@/components/ui/Button";
@@ -146,6 +147,14 @@ export function GardenPlanner() {
     () => (openBed && section ? layersIn(openBed, sectionWindow(section, seqYear), spanOf, section.kind === "change") : undefined),
     [openBed, section, seqYear, spanOf],
   );
+  // A later section (after the first with plantings): a new planting follows what stood there before.
+  const seqPlace = useMemo(() => {
+    if (!advancedFeatures || !openBed || !sections || !section || sectionIdx <= sections.findIndex((s) => !s.empty)) return null;
+    const window = sectionWindow(section, seqYear);
+    return { window, bed: withEndsFixed(openBed, window, spanOf), start: toISODate(window.start) };
+  }, [advancedFeatures, openBed, sections, section, sectionIdx, seqYear, spanOf]);
+  // Neighbours and conflicts count among the plantings of the chosen section only.
+  const viewBed = useMemo(() => (openBed && layers ? { ...openBed, cells: layers.map((l) => l.planting) } : openBed), [openBed, layers]);
   // The plantings that fill their ground in the chosen section: what a tap on the bed means.
   const shown = useMemo(() => (layers ? new Set(layers.filter((l) => l.role === "fill").map((l) => l.planting)) : null), [layers]);
   // A deep link (?bed=…) into another garden switches to that garden.
@@ -296,7 +305,7 @@ export function GardenPlanner() {
 
   // --- Analysis of the open bed --------------------------------------------
   const frostWeeks = openBed ? getFrostProtectionWeeks(openBed) : 0;
-  const analysis = useMemo(() => (openBed ? analyzeNeighbours(openBed, plantMap) : { conflicts: [], companionPairs: 0 }), [openBed, plantMap]);
+  const analysis = useMemo(() => (viewBed ? analyzeNeighbours(viewBed, plantMap) : { conflicts: [], companionPairs: 0 }), [viewBed, plantMap]);
   const conflictMap = useMemo(() => getCellConflicts(analysis.conflicts), [analysis]);
   // Hints for the planting being moved use its bed without it: it is never its own neighbour.
   // A planting of the bed is being dragged with the mouse right now (not only "the last drag was one").
@@ -309,20 +318,21 @@ export function GardenPlanner() {
     return (tap: CellPos, plantId?: string): PlantingPreview | null => {
       const placing = plantId ? plantMap.get(plantId) : pathMode || movingCell ? undefined : placingPlant ?? undefined;
       if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing, turned);
-      if (placing) return previewPlace(bed, tap, { cellX: 0, cellY: 0, plantId: placing.id }, placing, turned);
+      if (placing) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, plantedDate: seqPlace?.start }, placing, turned);
       const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
       // A mouse drag lands at full size, unturned (blockDropTarget): its preview and hints show exactly that.
       if (movingCell && !pathMode && dragFromBed) return previewMove(bed, { x: movingCell.cellX, y: movingCell.cellY }, tap, movingPlant);
       if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace]);
   const hints = useMemo(() => {
     if (!openBed) return undefined;
     const plantId = movingCell?.plantId ?? placingPlant?.id;
     if (!plantId) return undefined;
     // The planting being moved is judged in its bed without it: it is never its own neighbour.
-    const judged = movingCell ? { ...openBed, cells: openBed.cells.filter((c) => c !== movingCell) } : openBed;
+    const view = viewBed ?? openBed;
+    const judged = movingCell ? { ...view, cells: view.cells.filter((c) => c !== movingCell) } : view;
     if (!preview) return getPlacementHints(plantId, judged, plantMap);
     return getPlacementHints(plantId, judged, plantMap, undefined, {
       candidateAt: (x, y) => {
@@ -330,7 +340,7 @@ export function GardenPlanner() {
         return got?.fits ? rectOf(got.planting) : null;
       },
     });
-  }, [openBed, movingCell, placingPlant, plantMap, preview]);
+  }, [openBed, viewBed, movingCell, placingPlant, plantMap, preview]);
   const tapShown = previewTap && preview ? preview(previewTap) : null;
 
   /**
@@ -386,16 +396,17 @@ export function GardenPlanner() {
     if (isFreeBed(bed)) {
       const plant = plantMap.get(plantId);
       if (!plant) return false;
+      const follow = !template && seqPlace && bed.id === openBed?.id ? seqPlace : null;
       const got = template
         ? previewPaste(bed, { x, y }, template, plant, turned)
-        : previewPlace(bed, { x, y }, { cellX: 0, cellY: 0, plantId }, plant, turned);
+        : previewPlace(follow?.bed ?? bed, { x, y }, { cellX: 0, cellY: 0, plantId, plantedDate: follow?.start }, plant, turned);
       if (!got.fits) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
       landing = rectOf(got.planting);
     }
-    const result = validatePlacement(plantId, x, y, bed, plantMap, gridCellSizeCm, landing);
+    const result = validatePlacement(plantId, x, y, viewBed && viewBed.id === bed.id ? viewBed : bed, plantMap, gridCellSizeCm, landing);
     const error = result.issues.find((i) => i.severity === "error");
     if (error) {
       setFeedback(t(error.messageKey, resolveParams(error.messageParams)));
@@ -403,7 +414,26 @@ export function GardenPlanner() {
     }
     const gid = activeGardenId;
     let revert: () => void;
-    if (isFreeBed(bed)) {
+    // A later section of a crop sequence: the new planting follows what stood there (its date, their clearing dates).
+    const follow = !template && seqPlace && bed.id === openBed?.id ? seqPlace : null;
+    if (follow) {
+      const plant = plantMap.get(plantId);
+      if (!plant) return false;
+      const desired: CellPlanting = { cellX: x, cellY: y, plantId, plantedDate: follow.start, ...(isFreeBed(bed) ? {} : gridStation(plant)) };
+      const landed = isFreeBed(bed) ? newPlanting(follow.bed, { x, y }, desired, plant, turned) : desired;
+      if (!landed) {
+        setFeedback(t("planner.noRoomHere"));
+        return false;
+      }
+      const dates = successorDates(bed, rectOf(landed), follow.window, spanOf);
+      const placed: CellPlanting = { ...landed, plantedDate: dates.plantedDate };
+      const fixed = applyEnds(bed.cells, dates.fixEnds);
+      // Grid: a tap replaces what still stands on the cell at that time (the plantings shown there), nothing else.
+      const kept = isFreeBed(bed) ? fixed : fixed.filter((c) => !(c.cellX === x && c.cellY === y && clashes(c, placed)));
+      const before = bed.cells;
+      useStore.getState().updateBed(gid, bed.id, { cells: [...kept, placed] });
+      revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    } else if (isFreeBed(bed)) {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
       const plant = plantMap.get(plantId);
       if (!plant) return false;
@@ -450,7 +480,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
