@@ -249,6 +249,12 @@ describe("CustomPlantForm depths and seed viability", () => {
     expect(useStore.getState().customPlants[0].seedViabilityYears).toBeNull();
   });
 
+  it("the viability placeholder is the value the plant itself carries (e.g. a copy of a catalogue plant)", () => {
+    const copied: Plant = { ...rhubarb, seedSaving: { difficulty: "easy", seedViabilityYears: 6 } };
+    renderForm({ plant: copied });
+    expect(viability()).toHaveAttribute("placeholder", "6");
+  });
+
   it("ignores an out-of-range imported viability instead of blocking save", async () => {
     const odd = { ...rhubarb, seedViabilityYears: 20, sowDepthCm: 99 };
     useStore.setState({ customPlants: [odd] });

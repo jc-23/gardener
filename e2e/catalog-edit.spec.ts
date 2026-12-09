@@ -57,4 +57,14 @@ test.describe("catalogue plant editing", () => {
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(main.getByText("Saattiefe 1,5 cm")).toBeVisible();
   });
+
+  test("opening the form does not jump into an empty optional field", async ({ page }) => {
+    await seed(page);
+    await page.goto("/#/plants?plant=corn");
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { name: "Mais" })).toBeVisible({ timeout: 10_000 });
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    // Corn has no planting depth: the empty optional field must not take the focus.
+    await expect(page.getByRole("dialog").getByLabel("Name")).toBeFocused();
+  });
 });
