@@ -489,6 +489,28 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 6 });
   });
 
+  it("a too tight block dragged into the open grows back to full size", async () => {
+    seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanY: 5 }] }]);
+    const { blocks } = renderPlanner();
+    // Top-left (4, 8), 5 × 5: the move's tap is its middle (6, 10); full size 5 × 6 is centred there.
+    await dragBlock(blocks, 40, 100);
+    expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 7, spanX: 5, spanY: 6 });
+    expect(blocks()[0]).not.toHaveAttribute("data-too-tight");
+  });
+
+  it("R while dragging turns the block, as with M", async () => {
+    const { blocks } = renderPlanner();
+    const el = blocks()[0];
+    fireEvent.mouseDown(el, { clientX: 30, clientY: 30, button: 0 });
+    fireEvent.mouseMove(document, { clientX: 40, clientY: 40 });
+    fireEvent.mouseMove(document, { clientX: 70, clientY: 130 });
+    fireEvent.keyDown(window, { key: "r" });
+    fireEvent.mouseUp(document, { clientX: 70, clientY: 130 });
+    await new Promise((r) => setTimeout(r, 0));
+    // Tap (6, 11), turned 6 × 5 centred there.
+    expect(cabbageNow()).toMatchObject({ rowDir: "width", cellX: 3, cellY: 9, spanX: 6, spanY: 5 });
+  });
+
   it("with the grab offset the new top-left would lie outside the bed: it snaps to the edge", async () => {
     const { blocks } = renderPlanner();
     // Grabbed in its cell (1, 1), released 3 cells west: top-left (−1, 3) snaps to (0, 3).
@@ -497,9 +519,17 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
   });
 
-  it("a block dropped over a path is refused with the 'does not fit' hint", async () => {
+  it("a block dropped over a path lands too tight beside it, like a move with M", async () => {
     const { blocks } = renderPlanner();
-    // (2, 3) → (8, 20): the block would cover the path 11-24.
+    // (2, 3) → (7, 19) snapped: the full 5 × 6 would cover the path 11-24; 5 × 5 above it is the largest that fits.
+    await dragBlock(blocks, 120, 340);
+    expect(cabbageNow()).toMatchObject({ cellX: 7, cellY: 19, spanX: 5, spanY: 5 });
+    expect(blocks()[0]).toHaveAttribute("data-too-tight", "true");
+  });
+
+  it("a block dropped where even the tight size crosses a path is refused with the 'does not fit' hint", async () => {
+    seed([{ ...freeBed, paths: ["7-21", "8-21", "9-21", "10-21", "11-21"] }]);
+    const { blocks } = renderPlanner();
     await dragBlock(blocks, 120, 340);
     expect(cabbageNow()).toEqual(cabbageBlock);
     expect(screen.getByText("planner.moveNoFit")).toBeInTheDocument();

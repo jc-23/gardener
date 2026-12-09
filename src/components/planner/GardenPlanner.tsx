@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragOverlay,
-  type DragStartEvent, type DragEndEvent, type Modifier,
+  type DragStartEvent, type DragEndEvent, type DragMoveEvent, type Modifier,
 } from "@dnd-kit/core";
 import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
@@ -38,7 +38,7 @@ import { centreOnPointer, plannerCollision } from "@/lib/dndCollision";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
-import { blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, previewMove, type CellPos } from "@/lib/moveCell";
+import { blockDragTarget, blockDropTarget, dragTap, moveDropOutcome, moveRefusal, type CellPos } from "@/lib/moveCell";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
@@ -148,6 +148,8 @@ export function GardenPlanner() {
   }
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
+  // Free beds, mouse drag of a planting: the tap its drop stands for (see dragTap), for the preview; null outside the bed.
+  const [blockDragTap, setBlockDragTap] = useState<CellPos | null>(null);
   // Dragging a planting in the bed: its preview vanishes on drop instead of flying back to the old cell.
   // Kept after the drop on purpose, so the drop itself still sees it (reset by the next drag).
   const [draggingFromBed, setDraggingFromBed] = useState(false);
@@ -261,12 +263,11 @@ export function GardenPlanner() {
       if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing, turned);
       if (placing) return previewPlace(bed, tap, { cellX: 0, cellY: 0, plantId: placing.id }, placing, turned);
       const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
-      // A mouse drag lands at full size, unturned (blockDropTarget): its preview and hints show exactly that.
-      if (movingCell && !pathMode && dragFromBed) return previewMove(bed, { x: movingCell.cellX, y: movingCell.cellY }, tap, movingPlant);
+      // Moving, by tap or mouse drag alike: full size where it fits, else too tight within the limit, turned on request.
       if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned]);
   const hints = useMemo(() => {
     if (!openBed) return undefined;
     const plantId = movingCell?.plantId ?? placingPlant?.id;
@@ -790,6 +791,32 @@ export function GardenPlanner() {
 
   // --- DnD ---------------------------------------------------------------
   // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
+  /**
+   * Free beds: the tap a planting dragged with the mouse stands for, from its grab point (blockDragTarget, the
+   * top-left it lands on) turned into the tap of a move (dragTap). Null outside the bed or for anything else.
+   */
+  const blockDragTapOf = (event: DragMoveEvent | DragEndEvent): CellPos | null => {
+    const data = event.active.data.current;
+    const bed = openBed;
+    const cellPx = data?.cellPx as number | undefined;
+    if (data?.kind !== "cell" || !bed || !isFreeBed(bed) || !cellPx) return null;
+    const start = event.activatorEvent;
+    const initial = event.active.rect.current.initial;
+    if (!(start instanceof MouseEvent) || !initial) return null;
+    const from = { x: data.x as number, y: data.y as number };
+    const source = bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    if (!source) return null;
+    const { w, h } = data as { w: number; h: number };
+    const to = blockDragTarget({ ...from, w, h }, bed, blockOrigin(initial), cellPx, { x: start.clientX, y: start.clientY }, event.delta);
+    return to ? dragTap(to, source) : null;
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    if (event.active.data.current?.kind !== "cell") return;
+    const next = blockDragTapOf(event);
+    setBlockDragTap((prev) => (prev?.x === next?.x && prev?.y === next?.y ? prev : next));
+  };
+
   const handleDragStart = (event: DragStartEvent) => {
     const data = event.active.data.current;
     const plantId = data?.plantId as string | undefined;
@@ -823,6 +850,7 @@ export function GardenPlanner() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragPlant(null);
+    setBlockDragTap(null);
     const { active, over } = event;
     if (active.data.current?.kind === "cell") {
       const bed = openBed;
@@ -830,25 +858,26 @@ export function GardenPlanner() {
         setMovingKey(null);
         return;
       }
+      // Free bed: lands like a move tapped there (M), turned on request, too tight within the limit;
+      // released outside the bed it cancels quietly, on itself unchanged nothing happens.
+      if (isFreeBed(bed) && active.data.current.cellPx) {
+        const tap = blockDragTapOf(event);
+        const source = bed.cells.find((c) => c.cellX === active.data.current?.x && c.cellY === active.data.current?.y);
+        const plant = source ? plantMap.get(source.plantId) : undefined;
+        if (!tap || !source || !plant) { setMovingKey(null); return; }
+        const got = movedPlanting(bed, source, tap, plant, turned);
+        const r = rectOf(got.planting), own = rectOf(source);
+        const unchanged = got.fits && r.x === own.x && r.y === own.y && r.w === own.w && r.h === own.h
+          && ((got.planting.rowDir ?? "length") === (source.rowDir ?? "length") || (kindOf(source) === "single" && r.w === r.h));
+        if (unchanged) setMovingKey(null);
+        else if (!moveBlockAt(bed, source, tap)) setMovingKey(null);
+        return;
+      }
+      // Grid bed: the cell under the pointer.
       const from = { x: active.data.current.x as number, y: active.data.current.y as number };
       const target = over?.data.current;
-      let to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
-      // A free-bed block lands by its grab point: the cell under the pointer minus the cell it was held by.
-      const cellPx = active.data.current.cellPx as number | undefined;
-      if (cellPx && isFreeBed(bed)) {
-        const start = event.activatorEvent;
-        const initial = active.rect.current.initial;
-        to = null;
-        if (start instanceof MouseEvent && initial) {
-          const origin = blockOrigin(initial);
-          const grab = { x: start.clientX, y: start.clientY };
-          // Released outside the bed: cancel quietly (null). Inside, a target that does not fit gets a hint.
-          const { w, h } = active.data.current as { w: number; h: number };
-          to = blockDragTarget({ ...from, w, h }, bed, origin, cellPx, grab, event.delta);
-        }
-      }
-      const dragged = isFreeBed(bed) ? bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y) : undefined;
-      const outcome = moveDropOutcome(bed, from, to, dragged ? plantMap.get(dragged.plantId) : undefined);
+      const to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
+      const outcome = moveDropOutcome(bed, from, to);
       if (outcome === "move" && to) {
         moveAt(bed, from, to);
         return;
@@ -886,6 +915,7 @@ export function GardenPlanner() {
 
   const handleDragCancel = () => {
     setActiveDragPlant(null);
+    setBlockDragTap(null);
     setMovingKey(null);
   };
 
@@ -1178,7 +1208,7 @@ export function GardenPlanner() {
     );
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
+    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={handleDragStart} onDragMove={handleDragMove} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
       <div>
         {/* Mobile bed view: the top bar already names the page; every pixel goes to the bed. */}
         <div className={openBed ? "max-md:hidden" : undefined}>
@@ -1254,7 +1284,7 @@ export function GardenPlanner() {
                 onRotate={handleRotate}
                 pathCorner={pathCorner}
                 preview={preview}
-                previewAt={previewTap}
+                previewAt={dragFromBed ? blockDragTap : previewTap}
                 previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
                 onTurn={pathMode ? undefined : toggleTurn}
                 turned={turned}
