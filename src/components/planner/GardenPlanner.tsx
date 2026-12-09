@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, kindOf, movedPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, tooTight, occupiedCellCount, kindOf, movedPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -385,18 +385,28 @@ export function GardenPlanner() {
       // The new planting is the last one; its top-left is where newPlanting / pastedPlanting put it.
       const placed = useStore.getState().gardens.find((g) => g.id === gid)?.beds.find((b) => b.id === bed.id)?.cells.at(-1);
       if (!placed) return false;
-      revert = () => useStore.getState().removeCell(gid, bed.id, placed.cellX, placed.cellY);
+      revert = () => {
+        const now = bedNow(gid, bed.id);
+        const ref = now && refOf(now, placed);
+        if (ref) useStore.getState().removeCell(gid, bed.id, ref.x, ref.y, ref.planted);
+      };
     } else {
-      const previous = bed.cells.find((c) => c.cellX === x && c.cellY === y);
+      const next: CellPlanting = template
+        ? { ...template, cellX: x, cellY: y }
+        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) };
+      // The plantings the new one replaces (a following crop of a sequence stays).
+      const previous = bed.cells.filter((c) => c.cellX === x && c.cellY === y && clashes(c, next));
       // A copy never overwrites a planting.
-      if (template && previous) {
+      if (template && previous.length > 0) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
-      setCell(gid, bed.id, template
-        ? { ...template, cellX: x, cellY: y }
-        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) });
-      revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
+      setCell(gid, bed.id, next);
+      revert = () => {
+        const now = bedNow(gid, bed.id);
+        const placed = now && plantingsAtCorner(now, x, y).find((c) => c.plantedDate === next.plantedDate);
+        if (now && placed) useStore.getState().updateBed(gid, bed.id, { cells: [...now.cells.filter((c) => c !== placed), ...previous] });
+      };
     }
     pushUndo({ label: "place", undo: revert });
     // Unfavourable neighbours: placed anyway, with a hint and a one-tap undo.
@@ -455,7 +465,7 @@ export function GardenPlanner() {
   /** Move a planting to a free cell of its bed, keeping all its fields; returns false when refused. */
   const moveAt = useCallback((bed: Bed, from: CellPos, to: CellPos): boolean => {
     if (!activeGardenId) return false;
-    const source = bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    const source = findPlanting(bed, from);
     if (!source) {
       setMovingKey(null);
       return false;
@@ -474,7 +484,11 @@ export function GardenPlanner() {
     const gid = activeGardenId;
     setMovingKey(null);
     if (!useStore.getState().moveCell(gid, bed.id, from, to, plant)) return false;
-    const revert = () => { useStore.getState().moveCell(gid, bed.id, to, from, plant); };
+    const revert = () => {
+      const now = bedNow(gid, bed.id);
+      const moved = now && plantingsAtCorner(now, to.x, to.y).find((c) => c.plantedDate === source.plantedDate);
+      if (now && moved) useStore.getState().moveCell(gid, bed.id, refOf(now, moved), { x: from.x, y: from.y }, plant);
+    };
     pushUndo({ label: "move", undo: revert });
     setInspectKey(keyNow(gid, bed.id, to.x, to.y, source.plantedDate));
     setSheetOpen(true);
@@ -610,7 +624,8 @@ export function GardenPlanner() {
     const x = block ? block.cellX : tapX;
     const y = block ? block.cellY : tapY;
     const key = `${x}-${y}`;
-    const cell = bed.cells.find((c) => c.cellX === x && c.cellY === y);
+    const cell = block ?? findPlanting(bed, { x, y });
+    const cellKey = cell ? plantingKey(bed, cell) : key;
 
     if (pathMode && isFreeBed(bed) && !pointerFine) {
       // Touch: two taps span the rectangle (the same cell twice: just that cell).
@@ -662,7 +677,7 @@ export function GardenPlanner() {
       if (cell) {
         // Tapping a planted cell never overwrites it: it switches to inspecting that cell.
         setPlacingPlant(null);
-        setInspectKey(key);
+        setInspectKey(cellKey);
         setSheetOpen(true);
         revealCell(x, y);
         return;
@@ -674,7 +689,7 @@ export function GardenPlanner() {
       return;
     }
     if (cell) {
-      setInspectKey((prev) => (prev === key ? null : key));
+      setInspectKey((prev) => (prev === cellKey ? null : cellKey));
       setSheetOpen(true);
       revealCell(x, y);
     } else {
@@ -865,7 +880,7 @@ export function GardenPlanner() {
           to = blockDragTarget({ ...from, w, h }, bed, origin, cellPx, grab, event.delta);
         }
       }
-      const dragged = isFreeBed(bed) ? bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y) : undefined;
+      const dragged = isFreeBed(bed) ? findPlanting(bed, from) : undefined;
       const outcome = moveDropOutcome(bed, from, to, dragged ? plantMap.get(dragged.plantId) : undefined);
       if (outcome === "move" && to) {
         moveAt(bed, from, to);
@@ -962,7 +977,7 @@ export function GardenPlanner() {
     setInspectKey(null);
     setMovingKey(null);
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
-      action: { label: t("common.undo"), onClick: () => useStore.getState().setCell(gid, bedId, cell) },
+      action: { label: t("common.undo"), onClick: () => useStore.getState().setCell(gid, bedId, cell, []) },
     });
   }, [activeGardenId, openBed, removeCell, toast, t, getPlantName, setInspectKey, setMovingKey]);
 
