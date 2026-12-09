@@ -1,4 +1,7 @@
 import { memo, useState } from "react";
+import { groupName } from "./groupText";
+import { GroupInspector } from "./GroupInspector";
+import { isGroup } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Apple, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, RotateCcw, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
@@ -97,7 +100,8 @@ export const CellInspector = memo(function CellInspector({
   const tight = free ? tooTight(cell, plant, cellCm) : null;
   const navigate = useNavigate();
   const getPlantName = usePlantName();
-  const name = getPlantName(plant.id);
+  const group = isGroup(cell);
+  const name = group ? groupName(t, cell) : getPlantName(plant.id);
   // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
   const pointerFine = usePointerFine();
   const moveTitle = pointerFine ? t("planner.moveCellShortcut") : undefined;
@@ -125,11 +129,11 @@ export const CellInspector = memo(function CellInspector({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-gray-900 dark:text-gray-100">
             {name}
-            {cell.variety && <span className="font-normal text-gray-500 dark:text-gray-400"> · {cell.variety}</span>}
+            {cell.variety && !group && <span className="font-normal text-gray-500 dark:text-gray-400"> · {cell.variety}</span>}
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {bed.name} · {free
-              ? `${blockSizeText(t, cell, cellCm, formatNumber)} · ${blockCountText(t, cell, plant, bed, cellCm)}`
+              ? `${blockSizeText(t, cell, cellCm, formatNumber)} · ${blockCountText(t, cell, plant, bed, cellCm, getPlantName)}`
               : t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
           </p>
         </div>
@@ -197,7 +201,20 @@ export const CellInspector = memo(function CellInspector({
           </button>
         </div>
       ) : <>
-      {free && onResizeBlock && onRotate && onKind && onSpacing && (
+      {free && group && onResizeBlock && onRotate && (
+        <GroupInspector
+          bed={bed}
+          cell={cell}
+          plant={plant}
+          cellCm={cellCm}
+          onResize={onResizeBlock}
+          onRotate={onRotate}
+          onGroup={(g) => onUpdate({ group: g })}
+          shownHint={sizeHint}
+          onSizeHint={setSizeHint}
+        />
+      )}
+      {free && !group && onResizeBlock && onRotate && onKind && onSpacing && (
         <BlockInspector
           // A new block (a moved corner or another plant) starts without the last block's hint and with the clump gear closed.
           key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`}
@@ -216,12 +233,13 @@ export const CellInspector = memo(function CellInspector({
       {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
       {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
       <div className="space-y-3">
-        <Input
+        {/* A group names its varieties per crop (above). */}
+        {!group && <Input
           label={t("planner.variety")}
           value={cell.variety ?? ""}
           onChange={(e) => onUpdate({ variety: e.target.value || undefined })}
           placeholder={varietyPlaceholder(t, cell.plantId)}
-        />
+        />}
         <DatePicker
           label={t("planner.plantedDate")}
           value={cell.plantedDate ?? ""}

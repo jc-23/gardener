@@ -646,7 +646,27 @@
       "dateOrder": "La fecha no encaja con el orden de los cultivos"
     },
     "group": {
-      "milpa": "Las tres hermanas"
+      "milpa": "Las tres hermanas",
+      "roles": {
+        "corn": "Maíz",
+        "bean": "Judía",
+        "squash": "Calabaza"
+      },
+      "plant": "Planta",
+      "delay": "Desfase (días)",
+      "addSquash": "Otra variedad de calabaza",
+      "removeMember": "Quitar",
+      "adjust": "Ajustar",
+      "reset": "Valores estándar",
+      "standard": "Estándar {{value}}",
+      "sizeFrom": "desde {{cm}} cm",
+      "tooSmall": "No cabe: necesita al menos {{w}} × {{h}} cm",
+      "settings": {
+        "cornInRowCm": "Maíz en la fila (cm)",
+        "cornRowsCm": "Entre filas de maíz (cm)",
+        "beansPerCorn": "Judías por maíz",
+        "squashCm": "Entre calabazas (cm)"
+      }
     }
   },
   "plants": {

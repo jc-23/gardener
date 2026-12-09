@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
+import { groupCountsText } from "./groupText";
+import { isGroup } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { RotateCw, TriangleAlert } from "lucide-react";
@@ -25,7 +27,9 @@ export interface SizeHint {
 }
 
 /** "20 Pflanzen" / "1 Horst à 5 Pflanzen" / "4 Horste à 5 = 20 Pflanzen": what a planting of a free bed holds (inspector header). */
-export function blockCountText(t: TFunction, cell: CellPlanting, plant: Plant, bed: Bed, cellCm: number): string {
+export function blockCountText(t: TFunction, cell: CellPlanting, plant: Plant, bed: Bed, cellCm: number, getPlantName?: (id: string) => string): string {
+  // A plant group: the plants of every crop ("Mais 24 · Buschbohne 72 · Kürbis 3").
+  if (isGroup(cell)) return groupCountsText(cell, cellCm, getPlantName ?? ((id) => t(`plants.catalog.${id}.name`)));
   const perStation = cell.perStation ?? 1;
   const plants = plantCount(cell, plant, bed, cellCm);
   if (perStation <= 1) return t("planner.blockPlants", { count: plants });

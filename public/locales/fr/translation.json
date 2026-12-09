@@ -646,7 +646,27 @@
       "dateOrder": "La date ne respecte pas l’ordre des cultures"
     },
     "group": {
-      "milpa": "Les trois sœurs"
+      "milpa": "Les trois sœurs",
+      "roles": {
+        "corn": "Maïs",
+        "bean": "Haricot",
+        "squash": "Courge"
+      },
+      "plant": "Plante",
+      "delay": "Décalage (jours)",
+      "addSquash": "Autre variété de courge",
+      "removeMember": "Retirer",
+      "adjust": "Ajuster",
+      "reset": "Valeurs par défaut",
+      "standard": "Par défaut {{value}}",
+      "sizeFrom": "dès {{cm}} cm",
+      "tooSmall": "Ne tient pas : il faut au moins {{w}} × {{h}} cm",
+      "settings": {
+        "cornInRowCm": "Maïs dans le rang (cm)",
+        "cornRowsCm": "Entre rangs de maïs (cm)",
+        "beansPerCorn": "Haricots par maïs",
+        "squashCm": "Entre courges (cm)"
+      }
     }
   },
   "plants": {

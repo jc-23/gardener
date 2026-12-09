@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
-import { newMilpaGroup } from "@/lib/plantGroup";
+import { isGroup, newMilpaGroup } from "@/lib/plantGroup";
+import { groupName } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -1438,7 +1439,8 @@ export function GardenPlanner() {
         frostProtectionWeeks={frostWeeks}
         conflictPartners={conflictMap.get(inspectKey!)?.partners ?? []}
         onClose={() => setInspectKey(null)}
-        onPlantMore={plantMore}
+        // A plant group: more of the same group (its default members), not plain corn.
+        onPlantMore={isGroup(inspectedCell) ? (p) => { plantMore(p); setPlacingGroup(true); } : plantMore}
         onRemove={handleRemoveCell}
         onMove={startMove}
         onCopy={copyAndPaste}
@@ -1617,8 +1619,8 @@ export function GardenPlanner() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
                       {inspectedPlant && inspectedCell
-                        ? [getPlantName(inspectedPlant.id), inspectedCell.variety].filter(Boolean).join(" · ")
-                        : placingPlant ? t(pasteTemplate ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) }) : t("planner.paletteTitle")}
+                        ? isGroup(inspectedCell) ? groupName(t, inspectedCell) : [getPlantName(inspectedPlant.id), inspectedCell.variety].filter(Boolean).join(" · ")
+                        : placingPlant ? t(pasteTemplate ? "planner.pasting" : "planner.placing", { plant: groupOn ? t("planner.group.milpa") : getPlantName(placingPlant.id) }) : t("planner.paletteTitle")}
                     </span>
                     {/* Two lines before "…": the plant count stands at the end of a long size. */}
                     <span data-sheet-meta className="line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
@@ -1633,7 +1635,7 @@ export function GardenPlanner() {
                         ? isFreeBed(openBed)
                           ? [
                               blockSizeText(t, inspectedCell, cellSizeOf(openBed, gridCellSizeCm), formatNumber),
-                              inspectedPlant ? blockCountText(t, inspectedCell, inspectedPlant, openBed, cellSizeOf(openBed, gridCellSizeCm)) : null,
+                              inspectedPlant ? blockCountText(t, inspectedCell, inspectedPlant, openBed, cellSizeOf(openBed, gridCellSizeCm), getPlantName) : null,
                             ].filter(Boolean).join(" · ")
                           : t("planner.cellPosition", { row: inspectedCell.cellY + 1, col: inspectedCell.cellX + 1 })
                         : placingPlant ? t("planner.sheetChangePlant") : t("planner.sheetPickHint")}
