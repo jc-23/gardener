@@ -129,3 +129,29 @@ describe("undo after removing", () => {
     expect(cellsNow()).toEqual(testBed.cells);
   });
 });
+
+describe("remove button tooltip", () => {
+  const fine = (on: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: on && query === "(pointer: fine)", media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  it("names the Delete key with a mouse", async () => {
+    fine(true);
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    const remove = screen.getAllByRole("button", { name: "planner.removePlant" })[0];
+    expect(remove).toHaveAttribute("title", "planner.removePlantShortcut");
+    expect(remove).toHaveAttribute("aria-keyshortcuts", "Delete");
+  });
+
+  it("has no tooltip on touch", async () => {
+    fine(false);
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    const remove = screen.getAllByRole("button", { name: "planner.removePlant" })[0];
+    expect(remove).not.toHaveAttribute("title");
+  });
+});

@@ -551,6 +551,17 @@
       "e": "Redimensionner : bord droit",
       "w": "Redimensionner : bord gauche"
     },
+    "removePlantShortcut": "Supprimer (Suppr)",
+    "plantingMenu": "Actions pour {{name}}",
+    "pasteHere": "Coller ici",
+    "toRow": "En rang",
+    "toSingle": "En plants isolés",
+    "keys": {
+      "move": "M",
+      "copy": "Ctrl+C",
+      "paste": "Ctrl+V",
+      "remove": "Suppr"
+    },
     "plantRemoved": "{{name}} retirée",
     "thisSeason": "Dates de cette saison",
     "harvestAfter": "Récoltable après",

@@ -551,6 +551,17 @@
       "e": "Cambiar tamaño: borde derecho",
       "w": "Cambiar tamaño: borde izquierdo"
     },
+    "removePlantShortcut": "Eliminar (Supr)",
+    "plantingMenu": "Acciones para {{name}}",
+    "pasteHere": "Pegar aquí",
+    "toRow": "Como fila",
+    "toSingle": "Como plantas sueltas",
+    "keys": {
+      "move": "M",
+      "copy": "Ctrl+C",
+      "paste": "Ctrl+V",
+      "remove": "Supr"
+    },
     "plantRemoved": "{{name}} quitada",
     "thisSeason": "Fechas de esta temporada",
     "harvestAfter": "Lista para cosechar tras",
