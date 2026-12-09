@@ -309,6 +309,40 @@ test.describe("free bed on the desktop", () => {
     ]);
   });
 
+  test("right-click menu: move a row, copy it and paste it on an empty spot, remove the copy", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const bedId = await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("gardener-storage")!);
+      const bed = data.state.gardens[0].beds[0];
+      bed.cells = [{ cellX: 1, cellY: 1, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8 }];
+      localStorage.setItem("gardener-storage", JSON.stringify(data));
+      return bed.id as string;
+    });
+    await page.goto(`/#/planner?bed=${bedId}`);
+    await page.reload();
+    const block = page.locator("[data-bed-grid] [data-block]");
+    const menu = page.getByRole("menu");
+    // Move: the next click is the target (a row starts there along its direction).
+    await block.first().click({ button: "right" });
+    await expect(menu).toBeVisible();
+    await menu.getByRole("menuitem", { name: /Verschieben/ }).click();
+    await expect(menu).toBeHidden();
+    await cell(page, 9, 2).click();
+    await expect.poll(async () => (await storedBed(page)).cells.map((c) => [c.cellX, c.cellY])).toEqual([[8, 2]]);
+    // Copy, then a right click on an empty spot pastes there.
+    await block.first().click({ button: "right" });
+    await menu.getByRole("menuitem", { name: /Kopieren/ }).click();
+    await expect(page.getByText("Karotte kopiert")).toBeVisible();
+    await cell(page, 3, 14).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: /Hier einfügen/ }).click();
+    await expect.poll(async () => (await storedBed(page)).cells.length).toBe(2);
+    // Remove the copy through its menu.
+    await block.nth(1).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: /Entfernen/ }).click();
+    await expect.poll(async () => (await storedBed(page)).cells.map((c) => [c.cellX, c.cellY])).toEqual([[8, 2]]);
+  });
+
   /** Resizes the stored free bed and puts `cells` in it, then opens it. */
   async function reshapeBed(page: Page, width: number, height: number, cells: object[]) {
     const bedId = await page.evaluate(({ width, height, cells }) => {
