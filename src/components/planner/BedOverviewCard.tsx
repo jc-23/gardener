@@ -6,6 +6,7 @@ import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
+import { miniMaxWidth } from "@/lib/overviewWide";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
 import { Menu } from "@/components/ui/Menu";
@@ -23,6 +24,8 @@ interface Props {
   gridCellSizeCm: number;
   /** Season year: the card shows the section of today (crop sequences). */
   year?: number;
+  /** The card spans two columns: its miniature may use that width. */
+  wide?: boolean;
   onOpen: (bedId: string) => void;
   onEdit: (bedId: string) => void;
   onAutoFill: (bedId: string) => void;
@@ -31,7 +34,7 @@ interface Props {
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
-export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, year, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
+export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, year, wide = false, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
@@ -93,7 +96,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
       {/* A picture only: clicks pass through to the card's open button (its cells are positioned and would
           otherwise sit above the button's full-card hit area). */}
       <div className={`pointer-events-none mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={view} plantMap={plantMap} conflicts={conflictMap} />
+        <MiniBedGrid bed={view} plantMap={plantMap} conflicts={conflictMap} maxWidth={miniMaxWidth(wide)} />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">
