@@ -256,13 +256,20 @@ export function Menu({ items, label, trigger, align = "end", className = "" }: M
     if (triggerRef.current) placePanel(panel, triggerRef.current, align);
   }, [align]);
 
+  // Already open (by mouse): move the focus into the panel; otherwise open it focused.
+  const enter = (where: "first" | "last") => {
+    const enabled = panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+    if (open && enabled?.length) enabled[where === "first" ? 0 : enabled.length - 1].focus();
+    else show(where);
+  };
+
   const onTriggerKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      show("first");
+      enter("first");
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      show("last");
+      enter("last");
     }
   };
 
