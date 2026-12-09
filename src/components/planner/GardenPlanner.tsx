@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
+import { newMilpaGroup } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -193,6 +194,12 @@ export function GardenPlanner() {
   // Paste mode: place mode with the copy as template. Ends with place mode (Esc, palette, bed switch, …).
   const [pasteOn, setPasteOn] = useState(false);
   if (pasteOn && !placingPlant) setPasteOn(false);
+  // Placing a plant group (milpa): place mode with corn and this flag. Ends with place mode, as pasting does.
+  const [placingGroup, setPlacingGroup] = useState(false);
+  if (placingGroup && (!placingPlant || pasteOn)) setPlacingGroup(false);
+  const groupOn = placingGroup && !!placingPlant && advancedFeatures && !!openBed && isFreeBed(openBed);
+  // What a tap places on top of the plant: the group's kind and members (none for a plain plant).
+  const groupGiven = useMemo((): Pick<CellPlanting, "kind" | "group"> | null => (groupOn ? { kind: "group", group: newMilpaGroup() } : null), [groupOn]);
   const pasteTemplate = pasteOn && copied && placingPlant?.id === copied.cell.plantId ? copied.cell : undefined;
   // Free beds: the planting being placed, pasted or moved is turned by 90 degrees (R / ↻). Ends with the mode.
   const [turned, setTurned] = useState(false);
@@ -326,7 +333,7 @@ export function GardenPlanner() {
     return (tap: CellPos, plantId?: string): PlantingPreview | null => {
       const placing = plantId ? plantMap.get(plantId) : pathMode || movingCell ? undefined : placingPlant ?? undefined;
       if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing, turned);
-      if (placing) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, plantedDate: seqPlace?.start }, placing, turned);
+      if (placing) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, plantedDate: seqPlace?.start, ...(!plantId && groupGiven) }, placing, turned);
       const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
       // Moving, by tap or mouse drag alike: full size where it fits, else too tight within the limit, turned on request.
       // A drag back over its own place, unturned, drops to nothing: the preview shows it unchanged.
@@ -339,7 +346,7 @@ export function GardenPlanner() {
       if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace, groupGiven]);
   const hints = useMemo(() => {
     if (!openBed) return undefined;
     const plantId = movingCell?.plantId ?? placingPlant?.id;
@@ -399,7 +406,7 @@ export function GardenPlanner() {
   }, [getPlantName]);
 
   /** Validate and place (with `template`: a copy of it); returns false when refused (feedback explains why). */
-  const placeAt = useCallback((bed: Bed, plantId: string, x: number, y: number, template?: CellPlanting): boolean => {
+  const placeAt = useCallback((bed: Bed, plantId: string, x: number, y: number, template?: CellPlanting, group?: Pick<CellPlanting, "kind" | "group"> | null): boolean => {
     if (!activeGardenId) return false;
     if ((bed.paths ?? []).includes(`${x}-${y}`)) {
       setFeedback(t("planner.onPath"));
@@ -413,7 +420,7 @@ export function GardenPlanner() {
       const follow = !template && seqPlace && bed.id === openBed?.id ? seqPlace : null;
       const got = template
         ? previewPaste(bed, { x, y }, template, plant, turned)
-        : previewPlace(follow?.bed ?? bed, { x, y }, { cellX: 0, cellY: 0, plantId, plantedDate: follow?.start }, plant, turned);
+        : previewPlace(follow?.bed ?? bed, { x, y }, { cellX: 0, cellY: 0, plantId, plantedDate: follow?.start, ...group }, plant, turned);
       if (!got.fits) {
         setFeedback(t("planner.noRoomHere"));
         return false;
@@ -433,7 +440,7 @@ export function GardenPlanner() {
     if (follow) {
       const plant = plantMap.get(plantId);
       if (!plant) return false;
-      const desired: CellPlanting = { cellX: x, cellY: y, plantId, plantedDate: follow.start, ...(isFreeBed(bed) ? {} : gridStation(plant)) };
+      const desired: CellPlanting = { cellX: x, cellY: y, plantId, plantedDate: follow.start, ...(isFreeBed(bed) ? group : gridStation(plant)) };
       const landed = isFreeBed(bed) ? newPlanting(follow.bed, { x, y }, desired, plant, turned) : desired;
       if (!landed) {
         setFeedback(t("planner.noRoomHere"));
@@ -457,7 +464,7 @@ export function GardenPlanner() {
       if (!plant) return false;
       const done = template
         ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant, turned) !== null
-        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId }, plant, turned);
+        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, ...group }, plant, turned);
       if (!done) {
         setFeedback(t("planner.noRoomHere"));
         return false;
@@ -780,8 +787,9 @@ export function GardenPlanner() {
       }
       const plantId = placingPlant.id;
       const template = pasteTemplate;
-      if (isFreeBed(bed) && !pointerFine) tapTwice({ x, y }, (at) => placeAt(bed, plantId, at.x, at.y, template));
-      else placeAt(bed, plantId, x, y, template);
+      const group = template ? null : groupGiven;
+      if (isFreeBed(bed) && !pointerFine) tapTwice({ x, y }, (at) => placeAt(bed, plantId, at.x, at.y, template, group));
+      else placeAt(bed, plantId, x, y, template, group);
       return;
     }
     if (cell) {
@@ -858,11 +866,32 @@ export function GardenPlanner() {
     setMovingKey(null);
     setInspectKey(null);
     setFeedback(null);
-    // While pasting, the copied plant from the palette starts normal placing instead of ending it.
-    setPlacingPlant((prev) => (prev?.id === plant.id && !pasteOn ? null : plant));
+    // While pasting (or placing a group of it), the plant from the palette starts normal placing instead of ending it.
+    setPlacingPlant((prev) => (prev?.id === plant.id && !pasteOn && !placingGroup ? null : plant));
+    setPlacingGroup(false);
     setSheetOpen(false);
     revealGrid();
-  }, [afterKey, placeAfter, pasteOn, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
+  }, [afterKey, placeAfter, pasteOn, placingGroup, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
+
+  /** The milpa entry of the palette: starts placing the group (corn with its members), or ends it. */
+  const selectGroup = useCallback(() => {
+    const corn = plantMap.get("corn");
+    if (groupOn || !corn) {
+      setPlacingPlant(null);
+      setPlacingGroup(false);
+      return;
+    }
+    setAfterKey(null);
+    setPasteOn(false);
+    setPathMode(false);
+    setMovingKey(null);
+    setInspectKey(null);
+    setFeedback(null);
+    setPlacingPlant(corn);
+    setPlacingGroup(true);
+    setSheetOpen(false);
+    revealGrid();
+  }, [groupOn, plantMap, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
 
   /** "Danach …" in the inspector: the palette chooses a plant for the planting's ground after it ends. */
   const startAfter = useCallback(() => {
@@ -1437,10 +1466,11 @@ export function GardenPlanner() {
           </div>
         )}
         <PlantPalette
-          selectedPlantId={placingPlant?.id ?? null}
+          selectedPlantId={groupOn ? null : placingPlant?.id ?? null}
           onSelectPlant={selectPaletteItem}
           plantableNow={plantableNow}
           bedFitIds={bedFitIds}
+          group={advancedFeatures && openBed && isFreeBed(openBed) ? { selected: groupOn, onSelect: selectGroup } : undefined}
         />
       </>
     );
