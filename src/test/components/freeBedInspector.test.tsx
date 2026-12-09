@@ -464,6 +464,37 @@ describe("inspector: size by hand (advanced features)", () => {
     expect(screen.getByLabelText(LENGTH)).toHaveValue(100);
   });
 
+  it("Originalmaße: only when the size differs; back to what the plant needs, with undo", async () => {
+    seed([kohl, lettuce]);
+    const view = await selectKohl();
+    expect(screen.queryByRole("button", { name: /Originalmaße/ })).not.toBeInTheDocument();
+    view.unmount();
+    seed([{ ...kohl, spanX: 7, spanY: 8 }, lettuce]);
+    await selectKohl();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    expect(kohlNow()).toMatchObject({ cellX: 4, cellY: 6, spanX: 5, spanY: 6 });
+    expect(screen.queryByRole("button", { name: /Originalmaße/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
+    expect(kohlNow()).toMatchObject({ cellX: 3, cellY: 5, spanX: 7, spanY: 8 });
+  });
+
+  it("Originalmaße without room around it: nothing changes, with a hint", async () => {
+    const wall = (x: number, y: number, w: number, h: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: h });
+    seed([{ ...kohl, spanY: 5 }, wall(0, 0, 12, 5), wall(0, 10, 12, 10), wall(0, 5, 3, 5), wall(8, 5, 4, 5)]);
+    await selectKohl();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    expect(kohlNow()).toMatchObject({ cellY: 5, spanY: 5 });
+    expect(screen.getByText("Passt hier nicht – ringsum ist kein Platz.")).toBeInTheDocument();
+  });
+
+  it("Originalmaße on a row resets only the width across", async () => {
+    seed([{ ...onionBlock, spanX: 5, spanY: 8 }]);
+    await selectOnion();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    // The test's onion needs 20 cm across.
+    expect(onionNow()).toMatchObject({ spanX: 2, spanY: 8 });
+  });
+
   it("without the setting: no width or length field", async () => {
     useStore.setState({ advancedFeatures: false });
     seed([kohl, lettuce]);

@@ -465,6 +465,7 @@
     "blockWidth": "Ancho (cm)",
     "blockLength": "Largo (cm)",
     "sizeFrom": "desde {{min}} cm",
+    "sizeReset": "Tamaño original",
     "sizeNoFit": "No cabe aquí: no hay sitio alrededor.",
     "perStation": "Plantas por golpe",
     "stationSpacing": "Distancia entre golpes en cm",

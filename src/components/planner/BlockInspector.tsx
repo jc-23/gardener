@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { RotateCcw, RotateCw, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +10,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { ClumpField } from "./ClumpField";
 import {
-  FREE_CELL_CM, blockSizeLimits, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, sizedRect, stationCount,
+  FREE_CELL_CM, atNeedSize, blockSizeLimits, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, needRect, rowLengthRect, sizedRect, stationCount,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 import { useStore } from "@/store";
@@ -176,6 +176,22 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       />
     );
   };
+  /** Back to the size from the plant's master data (a row: only across), about the middle. */
+  const resetSize = () => {
+    const next = needRect(bed, cell, plant);
+    if (!next) {
+      setSizeHint({ text: t("planner.sizeNoFit"), rect: rectKey(rect) });
+      return;
+    }
+    setSizeHint(null);
+    if (rectKey(next) !== rectKey(rect)) onResize(next);
+  };
+  const resetButton = advanced && !atNeedSize(cell, plant, cellCm) && (
+    <Button variant="ghost" size="sm" onClick={resetSize}>
+      <RotateCcw size={16} aria-hidden="true" />
+      {t("planner.sizeReset")}
+    </Button>
+  );
   const hintLine = sizeHint && (
     <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
       <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
@@ -208,6 +224,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
             </div>
           )}
           {advanced && hintLine}
+          {resetButton}
           <div className="flex items-center justify-between gap-2">
             {!advanced && <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>}
             {/* Turning a square single changes nothing. */}
@@ -222,6 +239,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       ) : (
         <>
           {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
+          {resetButton}
           <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
           {hintLine}
           <SegmentedControl

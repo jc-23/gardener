@@ -446,6 +446,7 @@
     "blockWidth": "Breite (cm)",
     "blockLength": "Länge (cm)",
     "sizeFrom": "ab {{min}} cm",
+    "sizeReset": "Originalmaße",
     "sizeNoFit": "Passt hier nicht – ringsum ist kein Platz.",
     "perStation": "Pflanzen je Horst",
     "stationSpacing": "Horstabstand in cm",

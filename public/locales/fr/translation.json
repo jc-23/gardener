@@ -465,6 +465,7 @@
     "blockWidth": "Largeur (cm)",
     "blockLength": "Longueur (cm)",
     "sizeFrom": "à partir de {{min}} cm",
+    "sizeReset": "Taille d’origine",
     "sizeNoFit": "Ne rentre pas ici – pas de place tout autour.",
     "perStation": "Plantes par poquet",
     "stationSpacing": "Espacement des poquets en cm",

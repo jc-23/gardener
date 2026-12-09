@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting } from "@/types/garden";
-import { blockSizeLimits, clampBlockResize, clampRowResize, rectOf, sizedRect } from "@/lib/blocks";
+import { atNeedSize, blockSizeLimits, clampBlockResize, clampRowResize, needRect, needSpans, rectOf, sizedRect } from "@/lib/blocks";
 
 const plants = plantsData as unknown as Plant[];
 const cabbage = plants.find((p) => p.id === "cabbage")!; // 50 × 60 cm → 5 × 6 cells
@@ -101,5 +101,31 @@ describe("sizedRect (fields)", () => {
   it("a turned single keeps width on x and length on y", () => {
     const c = kohl({ rowDir: "width", spanX: 6, spanY: 5 });
     expect(sizedRect(freeBed(20, 20, [c]), c, 5, 5, cabbage)).toMatchObject({ w: 5, h: 5 });
+  });
+});
+
+describe("original size (needSpans, atNeedSize, needRect)", () => {
+  it("a single needs its footprint, a row its width across at its own length", () => {
+    expect(needSpans(kohl({ spanX: 7, spanY: 8 }), cabbage, 10)).toEqual({ w: 5, h: 6 });
+    expect(needSpans(row({ spanX: 2, spanY: 12 }), carrot, 10)).toEqual({ w: 3, h: 12 });
+    expect(needSpans(row({ rowDir: "width", spanX: 12, spanY: 2 }), carrot, 10)).toEqual({ w: 12, h: 3 });
+  });
+
+  it("atNeedSize only at exactly that size", () => {
+    expect(atNeedSize(kohl(), cabbage, 10)).toBe(true);
+    expect(atNeedSize(kohl({ spanX: 4 }), cabbage, 10)).toBe(false);
+    expect(atNeedSize(kohl({ spanX: 7, spanY: 8 }), cabbage, 10)).toBe(false);
+    expect(atNeedSize(row({ spanY: 20 }), carrot, 10)).toBe(true);
+  });
+
+  it("an enlarged planting shrinks about its middle", () => {
+    const k = kohl({ cellX: 2, cellY: 2, spanX: 7, spanY: 8 });
+    expect(needRect(freeBed(20, 20, [k]), k, cabbage)).toEqual({ x: 3, y: 3, w: 5, h: 6 });
+  });
+
+  it("a tight planting with no room around it: null", () => {
+    const k = kohl({ spanX: 4, spanY: 5 });
+    const bed = freeBed(20, 20, [k, block(9, 0, 11, 20), block(0, 10, 9, 10), block(0, 0, 9, 5), block(0, 5, 5, 5)]);
+    expect(needRect(bed, k, cabbage)).toBeNull();
   });
 });

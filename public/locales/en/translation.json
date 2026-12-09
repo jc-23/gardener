@@ -446,6 +446,7 @@
     "blockWidth": "Width (cm)",
     "blockLength": "Length (cm)",
     "sizeFrom": "from {{min}} cm",
+    "sizeReset": "Original size",
     "sizeNoFit": "Doesn't fit here – no room around it.",
     "perStation": "Plants per clump",
     "stationSpacing": "Clump spacing in cm",

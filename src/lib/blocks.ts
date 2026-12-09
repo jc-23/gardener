@@ -698,6 +698,27 @@ export function sizedRect(bed: Bed, c: CellPlanting, w: number, h: number, plant
   return best?.r ?? null;
 }
 
+/** The size a planting has from the plant's master data: a single its footprint, a row its width across at its own length. */
+export function needSpans(c: CellPlanting, plant: Spacing, cellSizeCm: number): { w: number; h: number } {
+  const need = footprint(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  if (kindOf(c) === "single") return need;
+  return dirOf(c) === "length" ? { w: need.w, h } : { w, h: need.h };
+}
+
+/** The planting has exactly the size from the master data (`needSpans`). */
+export function atNeedSize(c: CellPlanting, plant: Spacing, cellSizeCm: number): boolean {
+  const n = needSpans(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  return w === n.w && h === n.h;
+}
+
+/** The rect for "Originalmaße": `needSpans` placed as a typed size (`sizedRect`); null if no such place is free. */
+export function needRect(bed: Bed, c: CellPlanting, plant: Spacing): Rect | null {
+  const n = needSpans(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+  return sizedRect(bed, c, n.w, n.h, plant);
+}
+
 /**
  * The rect for a row length typed in the inspector (`cells` along the row): the start
  * stays, the far end moves; too long stops at the edge or the next planting.
