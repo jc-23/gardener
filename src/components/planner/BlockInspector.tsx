@@ -142,10 +142,10 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
 
-  // Advanced features: width and length by hand, down to the tight limit and never above what the plant needs.
+  // Advanced features: width and length by hand, down to the tight limit; upwards only the bed limits.
   const { advanced } = useStore(useShallow((s) => ({ advanced: s.advancedFeatures })));
   const lim = blockSizeLimits(cell, plant, cellCm);
-  const rangeText = (lo: number, hi: number) => t("planner.sizeRange", { min: formatNumber(lo * cellCm), max: formatNumber(hi * cellCm) });
+  const roomOf = (axis: "w" | "h") => (axis === "w" ? bed.width : bed.height);
   /** A typed width (`w`, east–west) or length (`h`, north–south): rounded to the cells, brought within the limits, about the middle. */
   const resizeSide = (axis: "w" | "h", cm: number) => {
     const cells = Math.max(1, Math.round(cm / cellCm));
@@ -155,24 +155,23 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       return;
     }
     const lo = axis === "w" ? lim.minW : lim.minH;
-    const hi = axis === "w" ? lim.maxW : lim.maxH;
+    const room = roomOf(axis);
     const text = cells < lo
       ? t("planner.blockMinHint", { cm: formatNumber(lo * cellCm) })
-      : cells > hi ? t("planner.sizeMaxHint", { cm: formatNumber(hi * cellCm) }) : null;
+      : cells > room ? t("planner.blockMaxHint", { cm: formatNumber(room * cellCm) }) : null;
     setSizeHint(text ? { text, rect: rectKey(next) } : null);
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
   const sideField = (axis: "w" | "h", label: string) => {
     const lo = axis === "w" ? lim.minW : lim.minH;
-    const hi = axis === "w" ? lim.maxW : lim.maxH;
     return (
       <NumberField
         label={label}
         value={(axis === "w" ? rect.w : rect.h) * cellCm}
         min={lo * cellCm}
-        max={hi * cellCm}
+        max={roomOf(axis) * cellCm}
         step={cellCm}
-        hint={rangeText(lo, hi)}
+        hint={t("planner.sizeFrom", { min: formatNumber(lo * cellCm) })}
         onCommit={(cm) => resizeSide(axis, cm)}
       />
     );

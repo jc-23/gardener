@@ -621,19 +621,18 @@ export interface BlockSizeLimits {
 
 /**
  * How small and large a planting may be made by hand: each side down to the tight limit
- * (`minTightSpan`) and up to what it needs (`footprint`); a row's length down to its minimum and
- * unbounded upwards. A planting already outside these keeps its own size as the bound it breaks.
+ * (`minTightSpan`), a row's length down to its minimum; upwards only the bed limits it (a larger
+ * variety may get more room). A planting already below a limit keeps its own size as that bound.
  */
 export function blockSizeLimits(c: CellPlanting, plant: Spacing, cellSizeCm: number): BlockSizeLimits {
   const need = footprint(c, plant, cellSizeCm);
   const { w, h } = rectOf(c);
   const lo = (n: number, cur: number) => Math.min(cur, minTightSpan(n, cellSizeCm));
-  const hi = (n: number, cur: number) => Math.max(cur, n);
-  if (kindOf(c) === "single") return { minW: lo(need.w, w), maxW: hi(need.w, w), minH: lo(need.h, h), maxH: hi(need.h, h) };
+  if (kindOf(c) === "single") return { minW: lo(need.w, w), maxW: Infinity, minH: lo(need.h, h), maxH: Infinity };
   const minLen = Math.min(rowLengthCells(c), minLength(c, plant, cellSizeCm));
   return dirOf(c) === "length"
-    ? { minW: lo(need.w, w), maxW: hi(need.w, w), minH: minLen, maxH: Infinity }
-    : { minW: minLen, maxW: Infinity, minH: lo(need.h, h), maxH: hi(need.h, h) };
+    ? { minW: lo(need.w, w), maxW: Infinity, minH: minLen, maxH: Infinity }
+    : { minW: minLen, maxW: Infinity, minH: lo(need.h, h), maxH: Infinity };
 }
 
 const withRect = (c: CellPlanting, r: Rect): CellPlanting => ({ ...c, cellX: r.x, cellY: r.y, spanX: r.w, spanY: r.h });
@@ -643,8 +642,13 @@ const withRect = (c: CellPlanting, r: Rect): CellPlanting => ({ ...c, cellX: r.x
  * possible, walking back towards its own place, within `blockSizeLimits` and only where
  * `fitsPlanting` holds; ties go to the larger rect. When nothing fits, the planting's own rect.
  */
-export function clampBlockResize(bed: Bed, c: CellPlanting, target: Rect, plant: Spacing): Rect {
+export function clampBlockResize(bed: Bed, c: CellPlanting, to: Rect, plant: Spacing): Rect {
   const own = rectOf(c);
+  // Edges beyond the bed never fit: cut the target to it first (the walk would else be huge, now
+  // that there is no upper bound). The order of the candidates stays the same.
+  const cut = (v: number, room: number) => Math.max(0, Math.min(room, v));
+  const x0t = cut(to.x, bed.width), y0t = cut(to.y, bed.height);
+  const target = { x: x0t, y: y0t, w: cut(to.x + to.w, bed.width) - x0t, h: cut(to.y + to.h, bed.height) - y0t };
   const lim = blockSizeLimits(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);
   let best: Rect | null = null;
   let bestScore = Infinity;

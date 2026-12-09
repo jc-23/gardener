@@ -601,12 +601,12 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
       expect(cabbageNow()).toMatchObject({ cellX: 2, cellY: 4, spanX: 5, spanY: 5 });
       expect(blocks()[0]).toHaveAttribute("aria-pressed", "true");
       expect(blocks()[0]).toHaveAttribute("data-too-tight", "true");
-      // Not below the limit (5 cells for 60 cm), not above what it needs.
+      // Not below the limit (5 cells for 60 cm); above what it needs it may grow.
       await userEvent.keyboard("{ArrowDown}");
       expect(cabbageNow()).toMatchObject({ cellY: 4, spanY: 5 });
       screen.getByRole("button", { name: "planner.resizeHandle.e" }).focus();
       await userEvent.keyboard("{ArrowRight}");
-      expect(cabbageNow()).toMatchObject({ spanX: 5 });
+      expect(cabbageNow()).toMatchObject({ spanX: 6 });
     });
   });
 

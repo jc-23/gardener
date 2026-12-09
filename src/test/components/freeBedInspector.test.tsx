@@ -377,13 +377,13 @@ describe("inspector: size by hand (advanced features)", () => {
     return view;
   };
 
-  it("a single shows width and length with the range it may take", async () => {
+  it("a single shows width and length with the least it may take", async () => {
     seed([kohl, lettuce]);
     await selectKohl();
     expect(screen.getByLabelText(WIDTH)).toHaveValue(50);
     expect(screen.getByLabelText(LENGTH)).toHaveValue(60);
-    expect(screen.getByText("40–50 cm")).toBeInTheDocument();
-    expect(screen.getByText("50–60 cm")).toBeInTheDocument();
+    expect(screen.getByText("ab 40 cm")).toBeInTheDocument();
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
   });
 
   it("Breite 40: too tight about the middle, with undo back to the exact rect", async () => {
@@ -407,12 +407,21 @@ describe("inspector: size by hand (advanced features)", () => {
     expect(screen.getByText("Kleiner geht nicht – mindestens 40 cm.")).toBeInTheDocument();
   });
 
-  it("never above what the plant needs, with a hint", async () => {
+  it("grows above what the plant needs; the field names only the lower bound", async () => {
     seed([{ ...kohl, spanY: 5 }, lettuce]);
     await selectKohl();
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
     await setField(LENGTH, "90");
-    expect(kohlNow().spanY).toBe(6);
-    expect(screen.getByText("Mehr braucht die Pflanze nicht – höchstens 60 cm.")).toBeInTheDocument();
+    expect(kohlNow().spanY).toBe(9);
+    expect(screen.queryByText(/Mehr braucht die Pflanze nicht/)).not.toBeInTheDocument();
+  });
+
+  it("a value beyond the bed is capped at the bed, with a hint", async () => {
+    seed([{ ...kohl, spanY: 5 }]);
+    await selectKohl();
+    await setField(LENGTH, "900");
+    expect(kohlNow()).toMatchObject({ cellY: 0, spanY: 25 });
+    expect(screen.getByText("Mehr Platz ist hier nicht – auf 250 cm begrenzt.")).toBeInTheDocument();
   });
 
   it("no room to grow anywhere around it: nothing changes, with a hint", async () => {
@@ -428,9 +437,9 @@ describe("inspector: size by hand (advanced features)", () => {
     seed([{ ...kohl, rowDir: "width", spanX: 6, spanY: 5 }, lettuce]);
     await selectKohl();
     expect(screen.getByLabelText(WIDTH)).toHaveValue(60);
-    expect(screen.getByText("50–60 cm")).toBeInTheDocument();
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
     expect(screen.getByLabelText(LENGTH)).toHaveValue(50);
-    expect(screen.getByText("40–50 cm")).toBeInTheDocument();
+    expect(screen.getByText("ab 40 cm")).toBeInTheDocument();
   });
 
   it("a row gets a width field across it", async () => {

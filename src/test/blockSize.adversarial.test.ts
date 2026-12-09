@@ -43,36 +43,36 @@ describe("minTightSpan", () => {
 describe("blockSizeLimits", () => {
   it("cabbage on 20 cm cells: 3 cells need, down to 2", () => {
     const c = single("cabbage", 0, 0, 3, 3);
-    expect(blockSizeLimits(c, cabbage, 20)).toEqual({ minW: 2, maxW: 3, minH: 2, maxH: 3 });
+    expect(blockSizeLimits(c, cabbage, 20)).toEqual({ minW: 2, maxW: Infinity, minH: 2, maxH: Infinity });
   });
   it("pumpkin 100 x 200: single limits per axis", () => {
     const need = footprint(single("pumpkin", 0, 0, 10, 20), pumpkin, 10);
     expect(need).toEqual({ w: 10, h: 20 });
-    expect(blockSizeLimits(single("pumpkin", 0, 0, 10, 20), pumpkin, 10)).toEqual({ minW: 8, maxW: 10, minH: 16, maxH: 20 });
+    expect(blockSizeLimits(single("pumpkin", 0, 0, 10, 20), pumpkin, 10)).toEqual({ minW: 8, maxW: Infinity, minH: 16, maxH: Infinity });
   });
   it("rotated pumpkin: 20 wide, 10 long", () => {
     const c = single("pumpkin", 0, 0, 20, 10, { rowDir: "width" });
-    expect(blockSizeLimits(c, pumpkin, 10)).toEqual({ minW: 16, maxW: 20, minH: 8, maxH: 10 });
+    expect(blockSizeLimits(c, pumpkin, 10)).toEqual({ minW: 16, maxW: Infinity, minH: 8, maxH: Infinity });
   });
   it("a single smaller than the min and larger than need on different axes", () => {
     const c = single("cabbage", 0, 0, 2, 9);
     const l = blockSizeLimits(c, cabbage, 10);
     expect(l.minW).toBe(2);
-    expect(l.maxW).toBe(5);
+    expect(l.maxW).toBe(Infinity);
     expect(l.minH).toBe(5);
-    expect(l.maxH).toBe(9);
+    expect(l.maxH).toBe(Infinity);
   });
-  it("row across: never wider than need, length has a floor of 1 minimum", () => {
+  it("row across: no upper bound, length has a floor of 1 minimum", () => {
     const r = rowOf("carrot", 0, 0, 3, 10);
     const l = blockSizeLimits(r, carrot, 10);
-    expect(l.maxW).toBe(3);
+    expect(l.maxW).toBe(Infinity);
     expect(l.minW).toBe(2);
     expect(l.maxH).toBe(Infinity);
     expect(l.minH).toBeGreaterThanOrEqual(1);
   });
   it("clump: need derives from station spacing, not plant spacing", () => {
     const c = single("lettuce", 0, 0, 3, 3, { perStation: 3, stationSpacingCm: 30, stationRowSpacingCm: 30 });
-    expect(blockSizeLimits(c, lettuce, 10)).toEqual({ minW: 2, maxW: 3, minH: 2, maxH: 3 });
+    expect(blockSizeLimits(c, lettuce, 10)).toEqual({ minW: 2, maxW: Infinity, minH: 2, maxH: Infinity });
   });
 });
 
@@ -102,7 +102,7 @@ describe("clampBlockResize", () => {
       expect(fitsPlanting(bed, withRect(c, r), cabbage, c)).toBe(true);
     }
   });
-  it("target far outside the bed is clamped into the bed", () => {
+  it("target far outside the bed is clamped into the bed, quickly", () => {
     const c = single("cabbage", 5, 5, 5, 6);
     const bed = bedOf(20, 20, [c]);
     for (const t of [{ x: -50, y: -50, w: 200, h: 200 }, { x: 40, y: 40, w: 5, h: 5 }, { x: -9, y: 5, w: 5, h: 6 }]) {
@@ -110,14 +110,17 @@ describe("clampBlockResize", () => {
       expect(inBed(bed, r)).toBe(true);
       expect(fitsPlanting(bed, withRect(c, r), cabbage, c)).toBe(true);
     }
+    const t0 = performance.now();
+    expect(clampBlockResize(bed, c, { x: -50, y: -50, w: 200, h: 200 }, cabbage)).toEqual({ x: 0, y: 0, w: 20, h: 20 });
+    expect(performance.now() - t0).toBeLessThan(500);
   });
-  it("a turned row (rowDir width): handles on the long sides change the width within the row's cross limits", () => {
+  it("a turned row (rowDir width): handles on the long sides change the width, down to the row's cross limit", () => {
     const r = rowOf("carrot", 2, 5, 10, 3, { rowDir: "width" });
     const bed = bedOf(20, 20, [r]);
     const out = clampBlockResize(bed, r, { x: 2, y: 5, w: 10, h: 1 }, carrot);
     expect(out.h).toBe(2);
     const out2 = clampBlockResize(bed, r, { x: 2, y: 5, w: 10, h: 8 }, carrot);
-    expect(out2.h).toBe(3);
+    expect(out2.h).toBe(8);
   });
   it("a row's length growth stops at a neighbour", () => {
     const r = rowOf("carrot", 5, 2, 3, 5);
@@ -137,7 +140,7 @@ describe("clampBlockResize", () => {
     const bed = bedOf(10, 10, [c], [], 20);
     const r = clampBlockResize(bed, c, { x: 3, y: 3, w: 1, h: 9 }, cabbage);
     expect(r.w).toBe(2);
-    expect(r.h).toBe(3);
+    expect(r.h).toBe(7);
   });
   it("does not mutate the bed or other plantings", () => {
     const c = single("cabbage", 5, 5, 5, 6);
@@ -210,16 +213,17 @@ describe("sizedRect", () => {
     const bed = bedOf(20, 20, [c], ["9-5", "4-5"]);
     expect(sizedRect(bed, c, 5, 5, cabbage)).toBeNull();
   });
-  it("value above need is capped, below min is raised, also for 0 / negative", () => {
+  it("value above need is kept, capped at the bed; below min is raised, also for 0 / negative", () => {
     const c = single("cabbage", 5, 5, 5, 6);
     const bed = bedOf(20, 20, [c]);
-    expect(sizedRect(bed, c, 99, 99, cabbage)).toMatchObject({ w: 5, h: 6 });
+    expect(sizedRect(bed, c, 8, 9, cabbage)).toMatchObject({ w: 8, h: 9 });
+    expect(sizedRect(bed, c, 99, 99, cabbage)).toMatchObject({ w: 20, h: 20 });
     expect(sizedRect(bed, c, 0, -4, cabbage)).toMatchObject({ w: 4, h: 5 });
   });
-  it("a row's length stays free upwards, across is capped", () => {
+  it("a row grows freely along and across", () => {
     const r = rowOf("carrot", 5, 2, 3, 5);
     const bed = bedOf(20, 20, [r]);
-    expect(sizedRect(bed, r, 9, 12, carrot)).toMatchObject({ w: 3, h: 12 });
+    expect(sizedRect(bed, r, 9, 12, carrot)).toMatchObject({ w: 9, h: 12 });
   });
   it("row longer than the bed is cut to the bed", () => {
     const r = rowOf("carrot", 5, 0, 3, 5);

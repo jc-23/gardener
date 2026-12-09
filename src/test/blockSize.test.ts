@@ -23,22 +23,19 @@ const row = (over: Partial<CellPlanting> = {}): CellPlanting => ({
 });
 
 describe("blockSizeLimits", () => {
-  it("a single: down to the tight limit, up to what it needs", () => {
-    expect(blockSizeLimits(kohl(), cabbage, 10)).toEqual({ minW: 4, maxW: 5, minH: 5, maxH: 6 });
+  it("a single: down to the tight limit, no upper bound", () => {
+    expect(blockSizeLimits(kohl(), cabbage, 10)).toEqual({ minW: 4, maxW: Infinity, minH: 5, maxH: Infinity });
   });
 
   it("a turned single: width and length belong to the bed's axes", () => {
-    expect(blockSizeLimits(kohl({ rowDir: "width", spanX: 6, spanY: 5 }), cabbage, 10)).toEqual({ minW: 5, maxW: 6, minH: 4, maxH: 5 });
+    expect(blockSizeLimits(kohl({ rowDir: "width", spanX: 6, spanY: 5 }), cabbage, 10)).toEqual({ minW: 5, maxW: Infinity, minH: 4, maxH: Infinity });
   });
 
-  it("a row: across like a single, along its minimum length and no upper bound", () => {
-    expect(blockSizeLimits(row(), carrot, 10)).toEqual({ minW: 2, maxW: 3, minH: 1, maxH: Infinity });
-    expect(blockSizeLimits(row({ rowDir: "width", spanX: 10, spanY: 3 }), carrot, 10)).toEqual({ minW: 1, maxW: Infinity, minH: 2, maxH: 3 });
+  it("a row: across down to the tight limit, along its minimum length, no upper bound", () => {
+    expect(blockSizeLimits(row(), carrot, 10)).toEqual({ minW: 2, maxW: Infinity, minH: 1, maxH: Infinity });
+    expect(blockSizeLimits(row({ rowDir: "width", spanX: 10, spanY: 3 }), carrot, 10)).toEqual({ minW: 1, maxW: Infinity, minH: 2, maxH: Infinity });
   });
 
-  it("a planting already larger than it needs keeps its size as the upper bound", () => {
-    expect(blockSizeLimits(kohl({ spanX: 7 }), cabbage, 10)).toMatchObject({ maxW: 7 });
-  });
 
   it("a planting already below the limit keeps its size as the lower bound", () => {
     expect(blockSizeLimits(kohl({ spanX: 3 }), cabbage, 10)).toMatchObject({ minW: 3 });
@@ -46,7 +43,7 @@ describe("blockSizeLimits", () => {
 
   it("a clump: the limits come from its station spacing", () => {
     const clump = kohl({ perStation: 3, stationSpacingCm: 40, stationRowSpacingCm: 40, spanX: 4, spanY: 4 });
-    expect(blockSizeLimits(clump, cabbage, 10)).toMatchObject({ minW: 3, maxW: 4, minH: 3, maxH: 4 });
+    expect(blockSizeLimits(clump, cabbage, 10)).toMatchObject({ minW: 3, maxW: Infinity, minH: 3, maxH: Infinity });
   });
 });
 
@@ -55,9 +52,9 @@ describe("clampBlockResize (handles)", () => {
   const bed = freeBed(20, 20, [k]);
   const own = rectOf(k);
 
-  it("the east edge stops at the tight limit and at what the plant needs", () => {
+  it("the east edge stops at the tight limit and grows above what the plant needs", () => {
     expect(clampBlockResize(bed, k, { ...own, w: 2 }, cabbage)).toEqual({ ...own, w: 4 });
-    expect(clampBlockResize(bed, k, { ...own, w: 8 }, cabbage)).toEqual({ ...own, w: 5 });
+    expect(clampBlockResize(bed, k, { ...own, w: 8 }, cabbage)).toEqual({ ...own, w: 8 });
   });
 
   it("the west edge stops in front of an obstacle", () => {
@@ -96,9 +93,9 @@ describe("sizedRect (fields)", () => {
     expect(sizedRect(walled, c, 4, 6, cabbage)).toBeNull();
   });
 
-  it("a value below the limit is raised to it, above to what the plant needs", () => {
+  it("a value below the limit is raised to it, one above what the plant needs is kept", () => {
     const k = kohl();
-    expect(sizedRect(freeBed(20, 20, [k]), k, 2, 9, cabbage)).toMatchObject({ w: 4, h: 6 });
+    expect(sizedRect(freeBed(20, 20, [k]), k, 2, 9, cabbage)).toMatchObject({ w: 4, h: 9 });
   });
 
   it("a turned single keeps width on x and length on y", () => {
