@@ -121,4 +121,29 @@ describe("the inspector of a milpa group", () => {
     expect(cells).toHaveLength(2);
     expect(cells[1]).toMatchObject({ kind: "group", plantId: "corn" });
   });
+
+  it("review #3: a negative offset becomes 0 (no member before the group's date)", async () => {
+    const box = await inspect();
+    await setField(within(member(box, /^Bohne/)).getByLabelText(/Versatz/), "-10");
+    expect(groupNow().group!.members[1].delayDays).toBe(0);
+  });
+
+  it("review #4: another corn plant becomes the group's plant, too", async () => {
+    const box = await inspect();
+    await userEvent.selectOptions(within(member(box, /^Mais/)).getByLabelText("Pflanze"), "sunflower");
+    expect(groupNow().plantId).toBe("sunflower");
+    expect(groupNow().group!.members[0].plantId).toBe("sunflower");
+  });
+
+  it("review #5: „Mehr davon setzen“ places a group also without advanced features", async () => {
+    seed([{ ...milpa(), spanY: 20 }]);
+    useStore.setState({ advancedFeatures: false });
+    const box = await inspect();
+    await userEvent.click(within(box).getByRole("button", { name: "Mehr davon setzen" }));
+    const free = document.querySelector<HTMLElement>('[data-bed-grid] [data-x="6"][data-y="35"]:not([data-block])')!;
+    await userEvent.click(free);
+    await userEvent.click(free);
+    expect(useStore.getState().gardens[0].beds[0].cells[1]).toMatchObject({ kind: "group" });
+  });
 });
+

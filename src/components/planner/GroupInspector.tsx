@@ -10,12 +10,10 @@ import { Select } from "@/components/ui/Select";
 import { useFormat } from "@/hooks/useFormat";
 import { usePlants } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
-import { DEFAULT_DELAY, MILPA_DEFAULTS, groupMinCm, memberCounts, milpaSettings } from "@/lib/plantGroup";
+import { DEFAULT_DELAY, MAX_DELAY_DAYS, MILPA_DEFAULTS, MILPA_LIMITS, groupMinCm, memberCounts, milpaSettings } from "@/lib/plantGroup";
 import { blockSizeLimits, canRotate, rectOf, sizedRect, type Rect } from "@/lib/blocks";
 import { NumberField, type SizeHint } from "./BlockInspector";
 
-/** Bounds of a typed offset (days before or after the group's date). */
-const MAX_DELAY_DAYS = 365;
 const SETTING_KEYS: (keyof MilpaSettings)[] = ["cornInRowCm", "cornRowsCm", "beansPerCorn", "squashCm"];
 
 interface Props {
@@ -46,7 +44,7 @@ function DelayField({ member, onCommit }: { member: GroupMember; onCommit: (days
     if (draft.trim() === "") return draft === value ? undefined : onCommit(undefined);
     const n = Math.round(Number(draft.replace(",", ".")));
     if (!Number.isFinite(n)) return setDraft(value);
-    const days = Math.max(-MAX_DELAY_DAYS, Math.min(MAX_DELAY_DAYS, n));
+    const days = Math.max(0, Math.min(MAX_DELAY_DAYS, n));
     if (days !== member.delayDays) onCommit(days);
     setDraft(String(days));
   };
@@ -55,6 +53,8 @@ function DelayField({ member, onCommit }: { member: GroupMember; onCommit: (days
       label={t("planner.group.delay")}
       type="number"
       step={1}
+      min={0}
+      max={MAX_DELAY_DAYS}
       optional
       placeholder={String(DEFAULT_DELAY[member.role])}
       value={draft}
@@ -107,8 +107,9 @@ export function GroupInspector({ bed, cell, plant, cellCm, onResize, onRotate, o
 
   /** A new value, refused when the group then needs more than its rect (hint names the size it would need). */
   const setSetting = (key: keyof MilpaSettings, n: number) => {
-    const v = Math.round(n);
-    if (key === "beansPerCorn" ? v < 0 : v < 1) return;
+    const [lo, hi] = MILPA_LIMITS[key];
+    // Out of bounds: brought to the nearest bound (the field shows what was stored).
+    const v = Math.min(hi, Math.max(lo, Math.round(n)));
     const next: PlantGroup = { ...group, settings: { ...group.settings, [key]: v } };
     const min = groupMinCm(next);
     const along = (cell.rowDir ?? "length") === "length";
@@ -204,7 +205,8 @@ export function GroupInspector({ bed, cell, plant, cellCm, onResize, onRotate, o
                   key={key}
                   label={t(`planner.group.settings.${key}`)}
                   value={settings[key]}
-                  min={key === "beansPerCorn" ? 0 : 1}
+                  min={MILPA_LIMITS[key][0]}
+                  max={MILPA_LIMITS[key][1]}
                   step={1}
                   hint={t("planner.group.standard", { value: formatNumber(MILPA_DEFAULTS[key]) })}
                   onCommit={(n) => setSetting(key, n)}

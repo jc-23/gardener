@@ -24,15 +24,25 @@ const EPS = 1e-6;
 
 /** A known plant group: `kind: "group"` with a schema this app knows. */
 export function isGroup(c: Pick<CellPlanting, "kind" | "group">): boolean {
-  return c.kind === "group" && !!c.group && GROUP_TYPES.has(c.group.type);
+  return c.kind === "group" && !!c.group && GROUP_TYPES.has(c.group.type) && Array.isArray(c.group.members);
 }
+
+/**
+ * Bounds of the schema values, wherever they come from (inspector, link, backup, sync): below them the layout
+ * would place thousands of plants (a typo in dm instead of cm), above them nothing sensible remains.
+ */
+export const MILPA_LIMITS: Record<keyof MilpaSettings, [number, number]> = {
+  cornInRowCm: [10, 500], cornRowsCm: [20, 500], beansPerCorn: [0, 10], squashCm: [30, 500],
+};
+/** Offsets of members: from the group's date (never before it, the ground may not be free yet) up to a year later. */
+export const MAX_DELAY_DAYS = 365;
 
 export function milpaSettings(g: Pick<PlantGroup, "settings">): MilpaSettings {
   const out = { ...MILPA_DEFAULTS };
   for (const key of Object.keys(out) as (keyof MilpaSettings)[]) {
     const v = g.settings?.[key];
-    // A distance must be positive (a zero step would place endlessly); beans per corn may be 0.
-    if (typeof v === "number" && Number.isFinite(v) && (key === "beansPerCorn" ? v >= 0 : v > 0)) out[key] = v;
+    const [lo, hi] = MILPA_LIMITS[key];
+    if (typeof v === "number" && Number.isFinite(v)) out[key] = Math.min(hi, Math.max(lo, v));
   }
   return out;
 }

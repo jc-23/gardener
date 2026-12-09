@@ -215,6 +215,11 @@ export function sectionLayers(bed: Pick<Bed, "cells">, section: Section, year: n
 }
 
 /** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
+/** The crops standing in the bed at `at` (a plant group: all its members), each once. */
+export function cropIdsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): string[] {
+  return [...new Set(bedCellsAt(bed, spanOf, at).flatMap(cropIdsOf))];
+}
+
 export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): CellPlanting[] {
   if (!hasSuccession(bed)) return bed.cells;
   const t = at.getTime();

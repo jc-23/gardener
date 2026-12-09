@@ -209,7 +209,8 @@ export const CellInspector = memo(function CellInspector({
           cellCm={cellCm}
           onResize={onResizeBlock}
           onRotate={onRotate}
-          onGroup={(g) => onUpdate({ group: g })}
+          // The corn member is the group's plant (older app versions, badges, print show it).
+          onGroup={(g) => onUpdate({ group: g, plantId: g.members.find((m) => m.role === "corn")?.plantId ?? cell.plantId })}
           shownHint={sizeHint}
           onSizeHint={setSizeHint}
         />

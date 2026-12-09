@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { getGardenSowingAgenda, type AgendaBedContext } from "@/lib/advisor";
 import { getFrostProtectionWeeks } from "@/types/garden";
-import { bedCellsAt, freeCellsAt, seasonSpanOf } from "@/lib/sequence";
+import { cropIdsAt, freeCellsAt, seasonSpanOf } from "@/lib/sequence";
 
 /**
  * "Jetzt säen & pflanzen" for the whole garden: the union of every bed's
@@ -27,7 +27,7 @@ export function useSowingAgenda() {
         environmentType: b.environmentType ?? "outdoor_bed",
         frostProtectionWeeks: getFrostProtectionWeeks(b),
         freeCells: freeCellsAt(b, spanOf, now),
-        plantIds: [...new Set(bedCellsAt(b, spanOf, now).map((c) => c.plantId))],
+        plantIds: cropIdsAt(b, spanOf, now),
       };
     })),
     [gardens, plantMap, lastFrostDate, now],

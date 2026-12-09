@@ -20,7 +20,7 @@ import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedCellsAt, bedSections, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
+import { bedSections, cropIdsAt, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, gridPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
@@ -198,7 +198,8 @@ export function GardenPlanner() {
   // Placing a plant group (milpa): place mode with corn and this flag. Ends with place mode, as pasting does.
   const [placingGroup, setPlacingGroup] = useState(false);
   if (placingGroup && (!placingPlant || pasteOn)) setPlacingGroup(false);
-  const groupOn = placingGroup && !!placingPlant && advancedFeatures && !!openBed && isFreeBed(openBed);
+  // Not tied to advanced features: "Mehr davon setzen" on an existing group places another (the palette entry is).
+  const groupOn = placingGroup && !!placingPlant && !!openBed && isFreeBed(openBed);
   // What a tap places on top of the plant: the group's kind and members (none for a plain plant).
   const groupGiven = useMemo((): Pick<CellPlanting, "kind" | "group"> | null => (groupOn ? { kind: "group", group: newMilpaGroup() } : null), [groupOn]);
   const pasteTemplate = pasteOn && copied && placingPlant?.id === copied.cell.plantId ? copied.cell : undefined;
@@ -389,7 +390,7 @@ export function GardenPlanner() {
       : getGardenSowingAgenda(plants, lastFrostDate, (activeGarden?.beds ?? []).map((b) => ({
           id: b.id, name: b.name, environmentType: b.environmentType ?? "outdoor_bed", frostProtectionWeeks: getFrostProtectionWeeks(b),
           freeCells: freeCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today),
-          plantIds: [...new Set(bedCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today).map((c) => c.plantId))],
+          plantIds: cropIdsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today),
         }))).now.filter((r) => r.action !== "sow_indoors"),
     [plants, plantMap, lastFrostDate, frostWeeks, openBed, activeGarden?.beds, today],
   );

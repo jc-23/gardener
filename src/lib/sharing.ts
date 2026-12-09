@@ -1,4 +1,5 @@
 import type { Bed, CellPlanting, Garden, GroupMember, GroupRole, MilpaSettings, PlantGroup } from "@/types/garden";
+import { MAX_DELAY_DAYS, MILPA_LIMITS } from "@/lib/plantGroup";
 import { MAX_PER_STATION } from "@/lib/multisow";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
 
@@ -65,10 +66,7 @@ function groupToShared(g: PlantGroup): SharedGroup {
 
 const ROLES: readonly GroupRole[] = ["corn", "bean", "squash"];
 const MAX_TEXT = 100;
-const MAX_DELAY_DAYS = 365;
-const SETTING_LIMITS: Record<keyof MilpaSettings, [number, number]> = {
-  cornInRowCm: [1, MAX_STATION_SPACING_CM], cornRowsCm: [1, MAX_STATION_SPACING_CM], beansPerCorn: [0, 20], squashCm: [1, MAX_STATION_SPACING_CM],
-};
+const SETTING_LIMITS = MILPA_LIMITS;
 
 /** A plant group from a link, checked: a known type, every role present; else none (the planting stays plain). */
 function sharedToGroup(raw: unknown): PlantGroup | undefined {
@@ -82,7 +80,7 @@ function sharedToGroup(raw: unknown): PlantGroup | undefined {
     if (!ROLES.includes(role as GroupRole) || typeof plantId !== "string" || !plantId) return undefined;
     const member: GroupMember = { role: role as GroupRole, plantId: plantId.slice(0, MAX_TEXT) };
     if (typeof variety === "string" && variety) member.variety = variety.slice(0, MAX_TEXT);
-    const days = clampInt(delay, -MAX_DELAY_DAYS, MAX_DELAY_DAYS);
+    const days = clampInt(delay, 0, MAX_DELAY_DAYS);
     if (days !== undefined) member.delayDays = days;
     members.push(member);
   }
