@@ -626,6 +626,7 @@
     "cropListHarvest": "récolte {{range}}",
     "cropListHarvestOver": "récolte terminée ({{range}})",
     "cropListHarvestLate": "récolte {{range}} · à récolter vite",
+    "cropListLegend": { "raising": "Semis abrité", "stand": "En place", "harvest": "Récolte", "today": "Aujourd'hui" },
     "sequence": {
       "sections": "Sections de l’année",
       "empty": "vide",

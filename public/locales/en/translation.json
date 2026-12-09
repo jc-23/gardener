@@ -600,6 +600,7 @@
     "cropListHarvest": "harvest {{range}}",
     "cropListHarvestOver": "harvest over ({{range}})",
     "cropListHarvestLate": "harvest {{range}} · pick now",
+    "cropListLegend": { "raising": "Raising", "stand": "In the bed", "harvest": "Harvest", "today": "Today" },
     "sequence": {
       "sections": "Sections of the year",
       "empty": "empty",

@@ -600,6 +600,7 @@
     "cropListHarvest": "Ernte {{range}}",
     "cropListHarvestOver": "Ernte vorbei ({{range}})",
     "cropListHarvestLate": "Ernte {{range}} · Zügig ernten",
+    "cropListLegend": { "raising": "Anzucht", "stand": "Im Beet", "harvest": "Ernte", "today": "Heute" },
     "sequence": {
       "sections": "Abschnitte des Jahres",
       "empty": "leer",

@@ -1,16 +1,15 @@
 import { memo, useMemo } from "react";
-import { expandGroups } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
-import { plantCount } from "@/lib/blocks";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
-import { HARVEST_GRACE_DAYS, getPhaseWindows, plantedHarvestWindow, seasonFrost } from "@/lib/season";
+import { HARVEST_GRACE_DAYS } from "@/lib/season";
 import { addDays } from "date-fns";
-import { autumnPhaseWindows } from "@/lib/advisor";
-import { getFrostProtectionWeeks, type Bed } from "@/types/garden";
+import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
+import { bedTimeline, type Seg } from "@/lib/bedTimeline";
+import type { Section } from "@/lib/sequence";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 
 interface Props {
@@ -19,50 +18,37 @@ interface Props {
   getPlantName: (id: string) => string;
   /** Selects the first cell of that crop in the grid. */
   onSelectCell: (x: number, y: number) => void;
+  /** Season year of the bar (crop sequences: the chosen one); default the current year. */
+  year?: number;
+  /** Crop sequences: the chosen section, framed over every bar … */
+  section?: Section;
+  /** … and a click on a month picks that month's section (as in the year strip it replaces here). */
+  onSelectMonth?: (month: number) => void;
 }
 
+const pct = (v: number) => `${v * 100}%`;
+const at = (s: Seg) => ({ left: pct(s.from), width: pct(s.to - s.from) });
+
 /**
- * What stands in the bed, one row per crop: count and this season's harvest
- * window — from the cells' planting dates when set, else the same season
- * windows as the calendar (`getPhaseWindows` with the bed's frost protection). Fills the side pane next to a tall bed on wide
- * screens.
+ * What stands in the bed, one row per crop and variety: count, this season's harvest window and a bar over the
+ * year (raising, standing in the bed, harvest, today) – see `bedTimeline`. Fills the side pane next to a tall bed on
+ * wide screens.
  */
-export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell }: Props) {
-  const { t } = useTranslation();
+export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell, year: yearProp, section, onSelectMonth }: Props) {
+  const { t, i18n } = useTranslation();
+  const monthName = useMemo(() => new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, { month: "long" }), [i18n.resolvedLanguage, i18n.language]);
   const { formatDate } = useFormat();
   const { lastFrostDate, gridCellSizeCm } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })));
   const today = useToday();
+  const year = yearProp ?? today.getFullYear();
 
-  const rows = useMemo(() => {
-    const byPlant = new Map<string, { plant: Plant; count: number; x: number; y: number; planted: string[] }>();
-    // A plant group lists its crops, each with its own count and date.
-    for (const cell of expandGroups(bed, plantMap, gridCellSizeCm).cells) {
-      const plant = plantMap.get(cell.plantId);
-      if (!plant) continue;
-      const row = byPlant.get(plant.id) ?? { plant, count: 0, x: cell.cellX, y: cell.cellY, planted: [] };
-      // Grid beds: the plants of the cell's station (1 without multisowing); free beds: the plants of the block.
-      row.count += plantCount(cell, plant, bed, gridCellSizeCm);
-      if (cell.plantedDate) row.planted.push(cell.plantedDate);
-      byPlant.set(plant.id, row);
-    }
-    const frostProtectionWeeks = getFrostProtectionWeeks(bed);
-    const frost = seasonFrost(lastFrostDate, today);
-    return [...byPlant.values()]
-      .map((r) => {
-        // Real planting dates win (the harvest log follows them, as does the
-        // sufficiency forecast): earliest planting + min days … latest + max days.
-        const planted = plantedHarvestWindow(r.plant, r.planted, { lastFrostDate, now: today, protectionWeeks: frostProtectionWeeks });
-        if (planted) return { ...r, window: planted };
-        // Spring harvest and, for autumn-sown crops, the autumn harvest: show the
-        // one still ahead or running (lamb's lettuce in October → autumn/winter).
-        const spring = getPhaseWindows(r.plant, frost, { frostProtectionWeeks }).find((w) => w.phase === "harvest") ?? null;
-        const autumn = autumnPhaseWindows(r.plant.id, frost.getFullYear(), frostProtectionWeeks, bed.environmentType, r.plant).find((w) => w.phase === "harvest") ?? null;
-        const window = autumn && (!spring || spring.end < today) ? autumn : spring;
-        return { ...r, window };
-      })
-      // Crops without a seasonal window (perennials) go last.
-      .sort((a, b) => (a.window?.start.getTime() ?? Infinity) - (b.window?.start.getTime() ?? Infinity));
-  }, [bed, plantMap, lastFrostDate, gridCellSizeCm, today]);
+  const rows = useMemo(
+    () => bedTimeline(bed, plantMap, { gridCellSizeCm, lastFrostDate, today, year }),
+    [bed, plantMap, lastFrostDate, gridCellSizeCm, today, year],
+  );
+  const todayShare = today.getFullYear() === year
+    ? (today.getTime() - new Date(year, 0, 1).getTime()) / (new Date(year + 1, 0, 1).getTime() - new Date(year, 0, 1).getTime())
+    : null;
 
   // "Mai" for a single month, "Jun–Nov" otherwise (unspaced en dash, DESIGN_SYSTEM §13).
   const range = (start: Date, end: Date) => {
@@ -76,17 +62,33 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
   return (
     <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`crops-${bed.id}`}>
       <h3 id={`crops-${bed.id}`} className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{t("planner.cropListTitle")}</h3>
+      {/* Month initials over the bars (icon 24 px + gap 12 px to the left). With a crop sequence each picks its
+          section; the keyboard way is the section bar above the bed, as with the year strip. */}
+      <div aria-hidden={onSelectMonth ? undefined : true} className="mb-0.5 flex pl-9 text-overline text-gray-500 dark:text-gray-400">
+        {Array.from({ length: 12 }, (_, m) => {
+          const initial = formatDate(new Date(year, m, 1), "month").slice(0, 1);
+          return onSelectMonth ? (
+            <button key={m} type="button" tabIndex={-1} data-month aria-label={monthName.format(new Date(year, m, 1))}
+              onClick={() => onSelectMonth(m)}
+              className="flex-1 cursor-pointer rounded-sm text-center hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/10 dark:hover:text-gray-100">
+              {initial}
+            </button>
+          ) : <span key={m} data-month className="flex-1 text-center">{initial}</span>;
+        })}
+      </div>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {rows.map(({ plant, count, x, y, window }) => (
-          <li key={plant.id}>
+        {rows.map(({ key, plant, variety, count, x, y, window, raising, stand, harvest, runsOn }) => (
+          <li key={key}>
             <button
               type="button"
               onClick={() => onSelectCell(x, y)}
-              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
+              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
             >
               <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={24} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{getPlantName(plant.id)}</span>
+                <span data-crop-name className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {getPlantName(plant.id)}{variety && <span className="font-normal text-gray-700 dark:text-gray-300"> {variety}</span>}
+                </span>
                 <span className="block text-xs text-gray-500 dark:text-gray-400">
                   {t("planner.cropListCount", { count })}
                   {/* A window (plus the late grace) that is over says so: the cells are free to clear. */}
@@ -98,10 +100,28 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                     { range: range(window.start, window.end) },
                   )}</>}
                 </span>
+                {/* The dates are in the text above: the bar is a picture of them. */}
+                <span aria-hidden="true" className="relative mt-1.5 mb-0.5 block h-2.5 rounded-sm bg-gray-100 dark:bg-white/5">
+                  {raising.map((s) => <span key={s.from} data-raising className="absolute inset-y-0 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" style={at(s)} />)}
+                  {stand.map((s) => <span key={s.from} data-stand className="absolute inset-y-0 rounded-sm bg-garden-200 dark:bg-garden-700/60" style={at(s)} />)}
+                  {harvest.map((s) => <span key={s.from} data-harvest className="absolute inset-y-0 rounded-sm bg-amber-600 dark:bg-amber-500" style={at(s)} />)}
+                  {todayShare !== null && <span data-today className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-red-600" style={{ left: pct(todayShare) }} />}
+                  {section && (
+                    <span data-section className="pointer-events-none absolute -inset-y-1 rounded-sm border-2 border-garden-700 bg-garden-700/10"
+                      style={{ left: pct(section.from / 12), width: pct((section.to - section.from + 1) / 12) }} />
+                  )}
+                  {runsOn && <span data-runs-on className="absolute -top-1 -right-3 text-[11px] leading-none text-garden-700 dark:text-garden-300">→</span>}
+                </span>
               </span>
             </button>
           </li>
         ))}
+      </ul>
+      <ul aria-hidden="true" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-9 text-overline text-gray-500 dark:text-gray-400">
+        <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" />{t("planner.cropListLegend.raising")}</li>
+        <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm bg-garden-200 dark:bg-garden-700/60" />{t("planner.cropListLegend.stand")}</li>
+        <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm bg-amber-600 dark:bg-amber-500" />{t("planner.cropListLegend.harvest")}</li>
+        <li className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-red-600" />{t("planner.cropListLegend.today")}</li>
       </ul>
     </section>
   );
