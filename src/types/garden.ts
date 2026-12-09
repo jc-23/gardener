@@ -38,6 +38,8 @@ export interface CellPlanting {
   plantId: string;
   variety?: string;
   plantedDate?: string;
+  /** Clearing date (ISO): the ground is free again from this day. Lets a following crop take the same ground. */
+  clearedDate?: string;
   notes?: string;
   /** Free beds only: block extent in cells (default 1). */
   spanX?: number;

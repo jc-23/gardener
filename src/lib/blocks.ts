@@ -189,6 +189,16 @@ export function blockAreaM2(c: CellPlanting, _bed: Pick<Bed, "width" | "height">
   return ((r.w * cellSizeCm) / 100) * ((r.h * cellSizeCm) / 100);
 }
 
+/**
+ * Two plantings on the same ground clash in time unless both have a planting date, the dates differ
+ * and the earlier one has an explicit clearing date (a crop sequence; an overlap of the two is wanted).
+ */
+export function clashes(a: CellPlanting, b: CellPlanting): boolean {
+  if (!a.plantedDate || !b.plantedDate || a.plantedDate === b.plantedDate) return true;
+  const earlier = a.plantedDate < b.plantedDate ? a : b;
+  return !earlier.clearedDate;
+}
+
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -202,7 +212,7 @@ export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefi
   const rect = rectOf(c);
   if (rect.w < 1 || rect.h < 1) return false;
   if (!rectInBed(bed, rect)) return false;
-  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect))) return false;
+  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect) && clashes(o, c))) return false;
   for (const key of bed.paths ?? []) {
     const [px, py] = key.split("-").map(Number);
     if (contains(rect, px, py)) return false;
@@ -293,19 +303,21 @@ function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellP
 /** Free cells of a bed (paths and plantings but `ignore` taken) as a summed-area table, cached per bed. */
 const freeTables = new WeakMap<Bed, WeakMap<object, Int32Array>>();
 const NO_IGNORE = {};
-function freeCheck(bed: Bed, ignore?: CellPlanting): (r: Rect) => boolean {
+function freeCheck(bed: Bed, ignore?: CellPlanting, subject?: CellPlanting): (r: Rect) => boolean {
   const W = bed.width, H = bed.height;
+  // A following crop does not see the plantings it does not clash with; such a table is not cached.
+  const passable = subject ? bed.cells.filter((c) => c !== ignore && !clashes(c, subject)) : [];
   let perBed = freeTables.get(bed);
   if (!perBed) freeTables.set(bed, (perBed = new WeakMap()));
   const key = ignore ?? NO_IGNORE;
-  let sum = perBed.get(key);
+  let sum = passable.length > 0 ? undefined : perBed.get(key);
   if (!sum) {
     const taken = new Uint8Array(W * H);
     const mark = (r: Rect) => {
       for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++)
         for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) taken[y * W + x] = 1;
     };
-    for (const c of bed.cells) if (c !== ignore) mark(rectOf(c));
+    for (const c of bed.cells) if (c !== ignore && !passable.includes(c)) mark(rectOf(c));
     for (const k of bed.paths ?? []) {
       const [px, py] = k.split("-").map(Number);
       mark({ x: px, y: py, w: 1, h: 1 });
@@ -314,7 +326,7 @@ function freeCheck(bed: Bed, ignore?: CellPlanting): (r: Rect) => boolean {
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++)
         sum[(y + 1) * (W + 1) + x + 1] = taken[y * W + x] + sum[y * (W + 1) + x + 1] + sum[(y + 1) * (W + 1) + x] - sum[y * (W + 1) + x];
-    perBed.set(key, sum);
+    if (passable.length === 0) perBed.set(key, sum);
   }
   const t = sum;
   return (r) => {
@@ -342,7 +354,7 @@ export function fitAt(
   const at = anchorTopLeft({ w, h }, kind, rowDir, tap);
   const full = snapped(bed, { ...desired, kind, rowDir, cellX: at.x, cellY: at.y, spanX: w, spanY: h });
   const tightOf = (c: CellPlanting) => tooTight(c, plant, cs) !== null;
-  const free = freeCheck(bed, ignore);
+  const free = freeCheck(bed, ignore, desired);
   if (free(rectOf(full))) return { planting: full, fits: true, tight: tightOf(full) };
   const need = footprint(full, plant, cs);
   const single = kind === "single";
@@ -680,7 +692,7 @@ function bedWithoutOverhang(bed: Bed): Bed {
   const cells = [...bed.cells];
   const pathCells = (bed.paths ?? []).map((key) => key.split("-").map(Number));
   const free = (r: Rect, i: number) =>
-    cells.every((o, j) => j === i || !overlaps(rectOf(o), r)) && !pathCells.some(([px, py]) => contains(r, px, py));
+    cells.every((o, j) => j === i || !overlaps(rectOf(o), r) || !clashes(o, cells[i])) && !pathCells.some(([px, py]) => contains(r, px, py));
   cells.forEach((c, i) => {
     const r = rectOf(c);
     if (rectInBed(bed, r)) return;

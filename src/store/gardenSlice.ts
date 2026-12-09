@@ -3,7 +3,7 @@ import type { Garden, Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { moveRefusal, type CellPos } from "@/lib/moveCell";
 import {
-  clampRowResize, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  clampRowResize, clashes, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -18,7 +18,11 @@ export interface GardenSlice {
   /** Replaces a bed wholesale (same id), unlike updateBed which merges. For exact undo. */
   replaceBed: (gardenId: string, bed: Bed) => void;
   deleteBed: (gardenId: string, bedId: string) => void;
-  setCell: (gardenId: string, bedId: string, cell: CellPlanting) => void;
+  /**
+   * Puts `cell` at its position. Without `replaces` it replaces the plantings there that clash with it in time
+   * (all, unless it follows them in a crop sequence); with `replaces` exactly those.
+   */
+  setCell: (gardenId: string, bedId: string, cell: CellPlanting, replaces?: CellPlanting[]) => void;
   updateCell: (gardenId: string, bedId: string, cellX: number, cellY: number, updates: Partial<CellPlanting>) => void;
   removeCell: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
   /** Moves a planting within its bed to a free cell, keeping all fields. Returns false (and changes nothing) when refused. */
@@ -135,7 +139,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
       ),
     })),
 
-  setCell: (gardenId, bedId, cell) =>
+  setCell: (gardenId, bedId, cell, replaces) =>
     set((state) => ({
       gardens: state.gardens.map((g) =>
         g.id === gardenId
@@ -146,7 +150,9 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
                   ? {
                       ...b,
                       cells: [
-                        ...b.cells.filter((c) => !(c.cellX === cell.cellX && c.cellY === cell.cellY)),
+                        ...b.cells.filter((c) => (replaces
+                          ? !replaces.includes(c)
+                          : !(c.cellX === cell.cellX && c.cellY === cell.cellY && clashes(c, cell)))),
                         cell,
                       ],
                     }
