@@ -22,9 +22,10 @@ export interface TimelineRow {
   y: number;
   /** Harvest window for the text under the name: from the planting dates, else the season's. */
   window: { start: Date; end: Date } | null;
-  raising: Seg | null;
-  stand: Seg | null;
-  harvest: Seg | null;
+  /** Each phase as separate parts (two sowings of one crop leave their gap), sorted, overlapping parts joined. */
+  raising: Seg[];
+  stand: Seg[];
+  harvest: Seg[];
   /** A part runs on past 31 December. */
   runsOn: boolean;
 }
@@ -68,11 +69,13 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
   /** Raising, standing and harvest of one planting as dates. */
   const spansOf = (c: CellPlanting, plant: Plant): { raising: Span | null; stand: Span | null; harvest: Span | null } => {
     if (c.plantedDate) {
-      const st = standing(c, plant, season);
+      // The frost that ends a continuous cropper is the one of its own year, not of today's.
+      const own = { ...season, now: toDate(c.plantedDate) ?? today };
+      const st = standing(c, plant, own);
       if (!st.start) return { raising: null, stand: null, harvest: null };
       const end = st.end ?? new Date(Math.max(y1, st.start.getTime()) + 1);
       const r = raisingStart(c, plant);
-      const h = plantedHarvestWindow(plant, [c.plantedDate], season);
+      const h = plantedHarvestWindow(plant, [c.plantedDate], own);
       const hs = h && { start: new Date(Math.max(h.start.getTime(), st.start.getTime())), end: new Date(Math.min(h.end.getTime(), end.getTime())) };
       return {
         raising: r ? { start: r, end: st.start } : null,
@@ -95,21 +98,32 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
 
   type Acc = TimelineRow & { planted: string[] };
   const rows = new Map<string, Acc>();
-  const merge = (a: Seg | null, b: Seg | null): Seg | null => (!a ? b : !b ? a : { from: Math.min(a.from, b.from), to: Math.max(a.to, b.to) });
+  // Adds a part, joining it with every part it overlaps or touches.
+  const add = (list: Seg[], s: Seg | undefined): Seg[] => {
+    if (!s) return list;
+    let { from, to } = s;
+    const rest = list.filter((o) => {
+      if (o.to < from || o.from > to) return true;
+      from = Math.min(from, o.from);
+      to = Math.max(to, o.to);
+      return false;
+    });
+    return [...rest, { from, to }].sort((a, b) => a.from - b.from);
+  };
 
   for (const c of expandGroups(bed, plantMap, gridCellSizeCm).cells) {
     const plant = plantMap.get(c.plantId);
     if (!plant) continue;
     const variety = c.variety?.trim() || undefined;
     const key = `${plant.id}|${variety ?? ""}`;
-    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, x: c.cellX, y: c.cellY, window: null, raising: null, stand: null, harvest: null, runsOn: false, planted: [] };
+    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, x: c.cellX, y: c.cellY, window: null, raising: [], stand: [], harvest: [], runsOn: false, planted: [] };
     row.count += plantCount(c, plant, bed, gridCellSizeCm);
     if (c.plantedDate) row.planted.push(c.plantedDate);
     const s = spansOf(c, plant);
     const r = seg(s.raising), st = seg(s.stand), h = seg(s.harvest);
-    row.raising = merge(row.raising, r?.seg ?? null);
-    row.stand = merge(row.stand, st?.seg ?? null);
-    row.harvest = merge(row.harvest, h?.seg ?? null);
+    row.raising = add(row.raising, r?.seg);
+    row.stand = add(row.stand, st?.seg);
+    row.harvest = add(row.harvest, h?.seg);
     row.runsOn ||= !!(st?.runsOn || h?.runsOn);
     rows.set(key, row);
   }

@@ -86,9 +86,9 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                 </span>
                 {/* The dates are in the text above: the bar is a picture of them. */}
                 <span aria-hidden="true" className="relative mt-1.5 mb-0.5 block h-2.5 rounded-sm bg-gray-100 dark:bg-white/5">
-                  {raising && <span data-raising className="absolute inset-y-0 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" style={at(raising)} />}
-                  {stand && <span data-stand className="absolute inset-y-0 rounded-sm bg-garden-200 dark:bg-garden-700/60" style={at(stand)} />}
-                  {harvest && <span data-harvest className="absolute inset-y-0 rounded-sm bg-amber-600 dark:bg-amber-500" style={at(harvest)} />}
+                  {raising.map((s) => <span key={s.from} data-raising className="absolute inset-y-0 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" style={at(s)} />)}
+                  {stand.map((s) => <span key={s.from} data-stand className="absolute inset-y-0 rounded-sm bg-garden-200 dark:bg-garden-700/60" style={at(s)} />)}
+                  {harvest.map((s) => <span key={s.from} data-harvest className="absolute inset-y-0 rounded-sm bg-amber-600 dark:bg-amber-500" style={at(s)} />)}
                   {todayShare !== null && <span data-today className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-red-600" style={{ left: pct(todayShare) }} />}
                   {runsOn && <span data-runs-on className="absolute -top-1 -right-3 text-[11px] leading-none text-garden-700 dark:text-garden-300">→</span>}
                 </span>
