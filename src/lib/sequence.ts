@@ -3,7 +3,9 @@ import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/ga
 import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
 import { plantedHarvestWindow } from "@/lib/season";
-import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
+import { clashes, FREE_CELL_CM, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
+import { cropIdsOf, isGroup } from "@/lib/plantGroup";
+import { memberPlantings } from "@/lib/groupMembers";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
 
@@ -20,6 +22,29 @@ export type Window = { start: Date; end: Date };
 export function computedEnd(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Date | null {
   if (!plant || !c.plantedDate) return null;
   return plantedHarvestWindow(plant, [c.plantedDate], season)?.end ?? null;
+}
+
+/**
+ * Standing time of a plant group: from its date until it is cleared, else until its last member ends
+ * (no end if one member has none).
+ */
+export function groupStanding(c: CellPlanting, plantMap: Map<string, Plant>, season: SeasonCtx): Span {
+  const start = c.plantedDate ? toDate(c.plantedDate) : null;
+  if (!start) return { start: null, end: null };
+  if (c.clearedDate) return { start, end: toDate(c.clearedDate) };
+  let end: Date | null = null;
+  // The members' dates do not depend on the size, any cell size will do.
+  for (const m of memberPlantings(c, plantMap, FREE_CELL_CM)) {
+    const e = computedEnd(m, plantMap.get(m.plantId), season);
+    if (!e) return { start, end: null };
+    if (!end || e > end) end = e;
+  }
+  return { start, end };
+}
+
+/** Standing time of any planting: a plant group as a whole (see groupStanding), else by its plant. */
+export function plantingSpan(c: CellPlanting, plantMap: Map<string, Plant>, season: SeasonCtx): Span {
+  return isGroup(c) ? groupStanding(c, plantMap, season) : standing(c, plantMap.get(c.plantId), season);
 }
 
 export function standing(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Span {
@@ -86,7 +111,7 @@ export function bedSections(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) =
     const last = sections.at(-1);
     if (last && prev && !m.change && !prev.change && same(m.here, prev.here)) last.to = i;
     else {
-      const plantIds = [...new Set([...m.here].map((c) => c.plantId))].sort();
+      const plantIds = [...new Set([...m.here].flatMap(cropIdsOf))].sort();
       sections.push({ kind: m.change ? "change" : "quiet", from: i, to: i, plantIds, empty: m.here.size === 0 });
     }
     prev = m;
@@ -174,7 +199,7 @@ export function showSequence(bed: Pick<Bed, "cells">): boolean {
 /** Standing time of the plantings of `bed` outside a hook (clearing date, else the computed end). */
 export function seasonSpanOf(bed: Bed, plantMap: Map<string, Plant>, lastFrostDate: string, now: Date): (c: CellPlanting) => Span {
   const protectionWeeks = getFrostProtectionWeeks(bed);
-  return (c) => standing(c, plantMap.get(c.plantId), { lastFrostDate, now, protectionWeeks });
+  return (c) => plantingSpan(c, plantMap, { lastFrostDate, now, protectionWeeks });
 }
 
 /**
@@ -190,6 +215,11 @@ export function sectionLayers(bed: Pick<Bed, "cells">, section: Section, year: n
 }
 
 /** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
+/** The crops standing in the bed at `at` (a plant group: all its members), each once. */
+export function cropIdsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): string[] {
+  return [...new Set(bedCellsAt(bed, spanOf, at).flatMap(cropIdsOf))];
+}
+
 export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, at: Date): CellPlanting[] {
   if (!hasSuccession(bed)) return bed.cells;
   const t = at.getTime();

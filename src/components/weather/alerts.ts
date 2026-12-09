@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Droplets, Snowflake, Sprout, Sun, Thermometer, type LucideIcon } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -35,7 +36,7 @@ export function useWeatherAlerts(forecast: WeatherForecastItem[] | undefined): {
   const beds = useMemo(() => gardens.flatMap((g) => g.beds), [gardens]);
   const plantedPlants = useMemo(() => {
     const ids = new Set<string>();
-    for (const b of beds) for (const c of b.cells) ids.add(c.plantId);
+    for (const b of beds) for (const c of b.cells) for (const id of cropIdsOf(c)) ids.add(id);
     return Array.from(ids).map((id) => plantMap.get(id)).filter((p): p is Plant => !!p);
   }, [beds, plantMap]);
   return useMemo(() => {

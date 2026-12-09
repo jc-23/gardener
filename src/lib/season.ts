@@ -1,4 +1,5 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
+import { expandGroups } from "@/lib/groupMembers";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -187,7 +188,7 @@ export function getHarvestReady(
   for (const g of gardens) {
     for (const b of g.beds) {
       const protection = getFrostProtectionWeeks(b);
-      for (const c of b.cells) {
+      for (const c of expandGroups(b, plantMap, gridCellSizeCm).cells) {
         const planted = c.plantedDate ? toDate(c.plantedDate) : null;
         const plant = plantMap.get(c.plantId);
         if (!planted || !plant || plant.harvestDaysMax >= 365) continue;

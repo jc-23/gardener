@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { expandGroups } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
@@ -34,7 +35,8 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
 
   const rows = useMemo(() => {
     const byPlant = new Map<string, { plant: Plant; count: number; x: number; y: number; planted: string[] }>();
-    for (const cell of bed.cells) {
+    // A plant group lists its crops, each with its own count and date.
+    for (const cell of expandGroups(bed, plantMap, gridCellSizeCm).cells) {
       const plant = plantMap.get(cell.plantId);
       if (!plant) continue;
       const row = byPlant.get(plant.id) ?? { plant, count: 0, x: cell.cellX, y: cell.cellY, planted: [] };

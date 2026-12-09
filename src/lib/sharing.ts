@@ -1,10 +1,11 @@
-import type { Bed, CellPlanting, Garden } from "@/types/garden";
+import type { Bed, CellPlanting, Garden, GroupMember, GroupRole, MilpaSettings, PlantGroup } from "@/types/garden";
+import { MAX_DELAY_DAYS, MILPA_LIMITS } from "@/lib/plantGroup";
 import { MAX_PER_STATION } from "@/lib/multisow";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
 
 /** Block fields of a free bed's cell; only the keys that are set are written. */
 export interface SharedCellExtra {
-  k?: "single" | "row";
+  k?: "single" | "row" | "group";
   sx?: number;
   sy?: number;
   rd?: "length" | "width";
@@ -14,6 +15,13 @@ export interface SharedCellExtra {
   /** Planting and clearing date, only in beds with a crop sequence (else the bed would clash on import). */
   pd?: string;
   cd?: string;
+  /** A plant group: type, members as [role, plantId, variety?, delayDays?], changed schema values. */
+  g?: SharedGroup;
+}
+export interface SharedGroup {
+  t: "milpa";
+  m: Array<[GroupRole, string, string?, number?]>;
+  s?: Partial<MilpaSettings>;
 }
 export type SharedCell = [number, number, string] | [number, number, string, SharedCellExtra];
 
@@ -40,7 +48,53 @@ function cellToShared(c: CellPlanting, withDates: boolean): SharedCell {
   for (const [short, long] of EXTRA_KEYS) if (c[long] !== undefined) extra[short] = c[long];
   if (withDates && c.plantedDate) extra.pd = c.plantedDate;
   if (withDates && c.clearedDate) extra.cd = c.clearedDate;
+  if (c.group) extra.g = groupToShared(c.group);
   return Object.keys(extra).length > 0 ? [c.cellX, c.cellY, c.plantId, extra as SharedCellExtra] : [c.cellX, c.cellY, c.plantId];
+}
+
+// Links come from outside: block fields are checked, never copied blindly.
+const MAX_CELL_SIZE_CM = 100;
+const MAX_STATION_SPACING_CM = 500;
+
+function groupToShared(g: PlantGroup): SharedGroup {
+  const m = g.members.map((x): SharedGroup["m"][number] => {
+    if (x.delayDays !== undefined) return [x.role, x.plantId, x.variety, x.delayDays];
+    return x.variety !== undefined ? [x.role, x.plantId, x.variety] : [x.role, x.plantId];
+  });
+  return { t: g.type, m, ...(g.settings && Object.keys(g.settings).length > 0 ? { s: g.settings } : {}) };
+}
+
+const ROLES: readonly GroupRole[] = ["corn", "bean", "squash"];
+const MAX_TEXT = 100;
+const SETTING_LIMITS = MILPA_LIMITS;
+
+/** A plant group from a link, checked: a known type, every role present; else none (the planting stays plain). */
+function sharedToGroup(raw: unknown): PlantGroup | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { t, m, s } = raw as Record<string, unknown>;
+  if (t !== "milpa" || !Array.isArray(m)) return undefined;
+  const members: GroupMember[] = [];
+  for (const entry of m) {
+    if (!Array.isArray(entry)) return undefined;
+    const [role, plantId, variety, delay] = entry as unknown[];
+    if (!ROLES.includes(role as GroupRole) || typeof plantId !== "string" || !plantId) return undefined;
+    const member: GroupMember = { role: role as GroupRole, plantId: plantId.slice(0, MAX_TEXT) };
+    if (typeof variety === "string" && variety) member.variety = variety.slice(0, MAX_TEXT);
+    const days = clampInt(delay, 0, MAX_DELAY_DAYS);
+    if (days !== undefined) member.delayDays = days;
+    members.push(member);
+  }
+  if (!ROLES.every((r) => members.some((x) => x.role === r))) return undefined;
+  const group: PlantGroup = { type: "milpa", members };
+  if (s && typeof s === "object") {
+    const settings: Partial<MilpaSettings> = {};
+    for (const key of Object.keys(SETTING_LIMITS) as (keyof MilpaSettings)[]) {
+      const v = clampInt((s as Record<string, unknown>)[key], ...SETTING_LIMITS[key]);
+      if (v !== undefined) settings[key] = v;
+    }
+    if (Object.keys(settings).length > 0) group.settings = settings;
+  }
+  return group;
 }
 
 /** A whole number in [min, max], or undefined when the value is not a finite number. */
@@ -51,9 +105,6 @@ function clampInt(value: unknown, min: number, max: number): number | undefined 
 
 const isIsoDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-// Links come from outside: block fields are checked, never copied blindly.
-const MAX_CELL_SIZE_CM = 100;
-const MAX_STATION_SPACING_CM = 500;
 
 function sharedToCell([x0, y0, plantId, extra]: SharedCell, bedW: number, bedH: number, free: boolean): CellPlanting {
   // Free beds: a planting may stick out (top-left up to a bed's size outside, span up to twice the bed); grid beds stay inside.
@@ -75,6 +126,13 @@ function sharedToCell([x0, y0, plantId, extra]: SharedCell, bedW: number, bedH: 
   if (stationRowSpacingCm !== undefined) cell.stationRowSpacingCm = stationRowSpacingCm;
   if (isIsoDate(extra.pd)) cell.plantedDate = extra.pd;
   if (isIsoDate(extra.cd)) cell.clearedDate = extra.cd;
+  if (extra.k === "group") {
+    const group = free ? sharedToGroup(extra.g) : undefined;
+    if (group) {
+      cell.kind = "group";
+      cell.group = group;
+    }
+  }
   return cell;
 }
 

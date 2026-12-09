@@ -4,6 +4,7 @@ import type { Plant } from "@/types/plant";
 import { familyOf, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
 import { isPerennial } from "@/lib/season";
 import { blockAreaM2, cellSizeOf, isFreeBed } from "@/lib/blocks";
+import { expandGroups } from "@/lib/groupMembers";
 
 export interface BedRotation {
   /** Families with their weight (cell count, or m² in free beds), heaviest first. */
@@ -14,7 +15,9 @@ export interface BedRotation {
 }
 
 /** What a bed holds by family this season and which feeder group follows. */
-export function classifyBed(bed: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number): BedRotation {
+export function classifyBed(raw: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number): BedRotation {
+  // A plant group counts as its crops, weighted by their own area (lib/groupMembers).
+  const bed = expandGroups(raw, plantMap, gridCellSizeCm);
   const free = isFreeBed(bed);
   const cellSizeCm = cellSizeOf(bed, gridCellSizeCm);
   const area = (c: Bed["cells"][number]) => (free ? blockAreaM2(c, bed, cellSizeCm) : 1);

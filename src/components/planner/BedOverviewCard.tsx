@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Copy, Pencil, Trash2, Wand2, TriangleAlert, ShieldCheck, Maximize2 } from "lucide-react";
 import type { Bed } from "@/types/garden";
@@ -50,7 +51,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const { conflicts, conflictMap, species } = useMemo(() => {
     const { conflicts } = analyzeNeighbours(view, plantMap);
     const counts = new Map<string, number>();
-    for (const c of view.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
+    for (const c of view.cells) for (const id of cropIdsOf(c)) counts.set(id, (counts.get(id) ?? 0) + 1);
     const species = [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
   }, [view, plantMap]);

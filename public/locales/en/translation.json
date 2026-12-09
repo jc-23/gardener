@@ -621,6 +621,29 @@
       "afterOf": "After {{plant}}",
       "afterPick": "Choose a plant for afterwards",
       "dateOrder": "The date does not fit the order of the crops"
+    },
+    "group": {
+      "milpa": "Three Sisters",
+      "roles": {
+        "corn": "Corn",
+        "bean": "Bean",
+        "squash": "Squash"
+      },
+      "plant": "Plant",
+      "delay": "Offset (days)",
+      "addSquash": "Another squash variety",
+      "removeMember": "Remove",
+      "adjust": "Adjust",
+      "reset": "Defaults",
+      "standard": "Default {{value}}",
+      "sizeFrom": "from {{cm}} cm",
+      "tooSmall": "Does not fit: needs at least {{w}} × {{h}} cm",
+      "settings": {
+        "cornInRowCm": "Corn in the row (cm)",
+        "cornRowsCm": "Between corn rows (cm)",
+        "beansPerCorn": "Beans per corn",
+        "squashCm": "Between squash (cm)"
+      }
     }
   },
   "plants": {

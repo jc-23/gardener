@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Search, Plus, SearchX, ChevronRight, LayoutGrid, Table } from "lucide-react";
@@ -81,7 +82,7 @@ export function PlantList() {
   const customIds = useMemo(() => new Set(plants.filter((p) => !builtinIds.has(p.id)).map((p) => p.id)), [plants, builtinIds]);
   const plantedIds = useMemo(() => {
     const ids = new Set<string>();
-    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) ids.add(c.plantId);
+    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) for (const id of cropIdsOf(c)) ids.add(id);
     return ids;
   }, [gardens]);
 
