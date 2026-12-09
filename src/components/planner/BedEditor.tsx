@@ -146,6 +146,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
   const sideBySide = bed.height > bed.width;
+  // Crop sequences: a month (year strip or crop list) picks the section that holds it.
+  const selectMonth = (m: number) => sequence?.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)));
   const modeBarRef = useRef<HTMLDivElement>(null);
   const paneStyle = useStickyPane(modeBarRef, sideBySide);
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
@@ -361,10 +363,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             )}
           </ul>
         )}
+        {/* Next to the side pane its crop list shows the year (and picks the section): the strip only without it. */}
         {sequence && (
-          <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
-            section={sequence.sections[sequence.selected]} getPlantName={getPlantName}
-            onSelectMonth={(m) => sequence.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)))} />
+          <div className={sideBySide && bed.cells.length > 0 ? "@2xl:hidden" : undefined}>
+            <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
+              section={sequence.sections[sequence.selected]} getPlantName={getPlantName} onSelectMonth={selectMonth} />
+          </div>
         )}
       </div>
 
@@ -416,7 +420,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* Side pane only: on phones the same crops are one tap away in the grid. */}
       {sideBySide && bed.cells.length > 0 && (
         <div className="hidden @2xl:block">
-          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year} />
+          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year}
+            section={sequence?.sections[sequence.selected]} onSelectMonth={sequence ? selectMonth : undefined} />
         </div>
       )}
       </div>

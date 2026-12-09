@@ -9,6 +9,7 @@ import { addDays } from "date-fns";
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { bedTimeline, type Seg } from "@/lib/bedTimeline";
+import type { Section } from "@/lib/sequence";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 
 interface Props {
@@ -19,6 +20,10 @@ interface Props {
   onSelectCell: (x: number, y: number) => void;
   /** Season year of the bar (crop sequences: the chosen one); default the current year. */
   year?: number;
+  /** Crop sequences: the chosen section, framed over every bar … */
+  section?: Section;
+  /** … and a click on a month picks that month's section (as in the year strip it replaces here). */
+  onSelectMonth?: (month: number) => void;
 }
 
 const pct = (v: number) => `${v * 100}%`;
@@ -29,8 +34,9 @@ const at = (s: Seg) => ({ left: pct(s.from), width: pct(s.to - s.from) });
  * year (raising, standing in the bed, harvest, today) – see `bedTimeline`. Fills the side pane next to a tall bed on
  * wide screens.
  */
-export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell, year: yearProp }: Props) {
-  const { t } = useTranslation();
+export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell, year: yearProp, section, onSelectMonth }: Props) {
+  const { t, i18n } = useTranslation();
+  const monthName = useMemo(() => new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, { month: "long" }), [i18n.resolvedLanguage, i18n.language]);
   const { formatDate } = useFormat();
   const { lastFrostDate, gridCellSizeCm } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })));
   const today = useToday();
@@ -56,9 +62,19 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
   return (
     <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`crops-${bed.id}`}>
       <h3 id={`crops-${bed.id}`} className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{t("planner.cropListTitle")}</h3>
-      {/* Month initials over the bars (icon 24 px + gap 12 px to the left). */}
-      <div aria-hidden="true" className="mb-0.5 flex pl-9 text-overline text-gray-500 dark:text-gray-400">
-        {Array.from({ length: 12 }, (_, m) => <span key={m} data-month className="flex-1 text-center">{formatDate(new Date(year, m, 1), "month").slice(0, 1)}</span>)}
+      {/* Month initials over the bars (icon 24 px + gap 12 px to the left). With a crop sequence each picks its
+          section; the keyboard way is the section bar above the bed, as with the year strip. */}
+      <div aria-hidden={onSelectMonth ? undefined : true} className="mb-0.5 flex pl-9 text-overline text-gray-500 dark:text-gray-400">
+        {Array.from({ length: 12 }, (_, m) => {
+          const initial = formatDate(new Date(year, m, 1), "month").slice(0, 1);
+          return onSelectMonth ? (
+            <button key={m} type="button" tabIndex={-1} data-month aria-label={monthName.format(new Date(year, m, 1))}
+              onClick={() => onSelectMonth(m)}
+              className="flex-1 cursor-pointer rounded-sm text-center hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-white/10 dark:hover:text-gray-100">
+              {initial}
+            </button>
+          ) : <span key={m} data-month className="flex-1 text-center">{initial}</span>;
+        })}
       </div>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
         {rows.map(({ key, plant, variety, count, x, y, window, raising, stand, harvest, runsOn }) => (
@@ -90,6 +106,10 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                   {stand.map((s) => <span key={s.from} data-stand className="absolute inset-y-0 rounded-sm bg-garden-200 dark:bg-garden-700/60" style={at(s)} />)}
                   {harvest.map((s) => <span key={s.from} data-harvest className="absolute inset-y-0 rounded-sm bg-amber-600 dark:bg-amber-500" style={at(s)} />)}
                   {todayShare !== null && <span data-today className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-red-600" style={{ left: pct(todayShare) }} />}
+                  {section && (
+                    <span data-section className="pointer-events-none absolute -inset-y-1 rounded-sm border-2 border-garden-700 bg-garden-700/10"
+                      style={{ left: pct(section.from / 12), width: pct((section.to - section.from + 1) / 12) }} />
+                  )}
                   {runsOn && <span data-runs-on className="absolute -top-1 -right-3 text-[11px] leading-none text-garden-700 dark:text-garden-300">→</span>}
                 </span>
               </span>

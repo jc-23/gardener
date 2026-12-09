@@ -5,6 +5,7 @@ import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting } from "@/types/garden";
 import { useStore } from "@/store";
+import type { Section } from "@/lib/sequence";
 
 vi.mock("react-i18next", async (orig) => {
   const actual = await orig<typeof import("react-i18next")>();
@@ -24,8 +25,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const show = (b: Bed, year?: number, onSelectCell = () => {}) =>
-  render(<BedCropList bed={b} plantMap={plantMap} getPlantName={(id) => names[id] ?? id} onSelectCell={onSelectCell} year={year} />);
+const show = (b: Bed, year?: number, onSelectCell = () => {}, extra: Partial<Parameters<typeof BedCropList>[0]> = {}) =>
+  render(<BedCropList bed={b} plantMap={plantMap} getPlantName={(id) => names[id] ?? id} onSelectCell={onSelectCell} year={year} {...extra} />);
 const rows = () => screen.getAllByRole("listitem");
 
 describe("BedCropList", () => {
@@ -64,5 +65,30 @@ describe("BedCropList", () => {
     show(bed([block(20, { variety: "Ochsenherz" }), block(30, { variety: "Ochsenherz" })]), undefined, onSelect);
     fireEvent.click(rows()[0].querySelector("button")!);
     expect(onSelect).toHaveBeenCalledWith(0, 20);
+  });
+});
+
+describe("BedCropList with a crop sequence", () => {
+  const section = { from: 4, to: 6 } as unknown as Section;
+
+  it("frames the chosen section over every bar", () => {
+    show(bed([block(0, { plantedDate: "2026-05-20" }), block(10, { variety: "Ochsenherz" })]), 2026, () => {}, { section, onSelectMonth: () => {} });
+    const frames = document.querySelectorAll<HTMLElement>("[data-section]");
+    expect(frames).toHaveLength(2);
+    expect(frames[0].style.left).toBe(`${(4 / 12) * 100}%`);
+    expect(frames[0].style.width).toBe(`${(3 / 12) * 100}%`);
+  });
+
+  it("a month picks its section", () => {
+    const onSelectMonth = vi.fn();
+    show(bed([block(0, {})]), 2026, () => {}, { section, onSelectMonth });
+    fireEvent.click(screen.getByRole("button", { name: "Juni" }));
+    expect(onSelectMonth).toHaveBeenCalledWith(5);
+  });
+
+  it("without a sequence the months are plain and nothing is framed", () => {
+    show(bed([block(0, {})]), 2026);
+    expect(screen.queryByRole("button", { name: "Juni" })).toBeNull();
+    expect(document.querySelector("[data-section]")).toBeNull();
   });
 });
