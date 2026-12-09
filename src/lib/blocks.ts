@@ -199,6 +199,10 @@ export function clashes(a: CellPlanting, b: CellPlanting): boolean {
   return !earlier.clearedDate;
 }
 
+export function rectsOverlap(a: Rect, b: Rect): boolean {
+  return overlaps(a, b);
+}
+
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
