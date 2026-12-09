@@ -43,4 +43,18 @@ test.describe("catalogue plant editing", () => {
     await page.getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).last().click();
     await expect(main.getByText("Reihenabstand 75 cm")).toBeVisible();
   });
+
+  test("edit the onion's sowing depth with a decimal comma", async ({ page }) => {
+    await seed(page);
+    await page.goto("/#/plants?plant=onion");
+    const main = page.locator("main");
+    await expect(main.getByText("Saattiefe 1 cm")).toBeVisible({ timeout: 10_000 });
+    await expect(main.getByText("Pflanztiefe 2 cm")).toBeVisible();
+
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Saattiefe/).fill("1,5");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(main.getByText("Saattiefe 1,5 cm")).toBeVisible();
+  });
 });

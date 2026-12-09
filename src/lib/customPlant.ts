@@ -48,10 +48,13 @@ export type PlantFormValues = Pick<
   Plant,
   "category" | "icon" | "sunRequirement" | "waterNeed" | "spacingCm" | "rowSpacingCm"
   | "harvestDaysMin" | "harvestDaysMax" | "family" | "sowIndoorsWeeks" | "sowOutdoorsWeeks" | "transplantWeeks"
+  | "sowDepthCm" | "plantDepthCm" | "seedViabilityYears"
 > & { name: string };
 
 const SOWING_KEYS = ["sowIndoorsWeeks", "sowOutdoorsWeeks", "transplantWeeks"] as const;
-const SINGLE_KEYS = ["category", "icon", "sunRequirement", "waterNeed", "spacingCm", "rowSpacingCm", "harvestDaysMin", "harvestDaysMax", "family"] as const;
+const SINGLE_KEYS = ["category", "icon", "sunRequirement", "waterNeed", "spacingCm", "rowSpacingCm", "harvestDaysMin", "harvestDaysMax", "family",
+  "sowDepthCm", "plantDepthCm", "seedViabilityYears",
+] as const;
 
 /**
  * A catalogue plant after editing: `base` plus only what the form changed. The

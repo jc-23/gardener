@@ -4,6 +4,7 @@
  * inventory ("Keimprobe empfohlen") and the "Saatgut benötigt" list.
  */
 import type { Plant } from "@/types/plant";
+import { viabilityYearsOf } from "@/lib/plantDepth";
 
 /** Grown from tubers, cloves, crowns, runners or cuttings — not from seed. */
 const VEGETATIVE = new Set([
@@ -44,15 +45,12 @@ export interface Viability {
   yearsLeft: number;
 }
 
-/** Default when a plant has no data: most vegetable seed keeps 3–4 years. */
-const DEFAULT_VIABILITY = 3;
-
 /**
  * Seed is not "expired" after its typical viability — germination rate just
  * drops. Past that point we recommend a germination test instead of a ban.
  */
 export function seedViability(plant: Plant | undefined, yearAcquired: number, year = new Date().getFullYear()): Viability {
-  const viabilityYears = plant?.seedSaving?.seedViabilityYears ?? DEFAULT_VIABILITY;
+  const viabilityYears = viabilityYearsOf(plant);
   const yearsLeft = yearAcquired + viabilityYears - year;
   if (propagation(plant) === "vegetative") return { status: "notApplicable", viabilityYears, yearsLeft };
   const status: ViabilityStatus = yearsLeft <= 0 ? "testRecommended" : yearsLeft === 1 ? "lastYear" : "good";

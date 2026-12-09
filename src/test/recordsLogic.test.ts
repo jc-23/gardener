@@ -83,3 +83,11 @@ describe("seed viability", () => {
     expect(needsNewStock(plant("tomato"))).toBe(true);
   });
 });
+
+describe("seed viability with an own value", () => {
+  it("uses the plant's own viability years over the catalogue", () => {
+    const zucchini = (plants as Plant[]).find((p) => p.id === "zucchini")!;
+    expect(seedViability(zucchini, 2026, 2026).yearsLeft).toBe(5);
+    expect(seedViability({ ...zucchini, seedViabilityYears: 2 }, 2026, 2027)).toMatchObject({ viabilityYears: 2, status: "lastYear" });
+  });
+});
