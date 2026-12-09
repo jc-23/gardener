@@ -101,6 +101,28 @@ test("planner overview: four beds per row on wide screens, three below", async (
   expect(tops[3]).toBeGreaterThan(tops[0]);
 });
 
+test("planner overview: a much wider bed takes two columns, its miniature keeps the scale", async ({ page }) => {
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem("gardener-storage")!);
+    stored.state.gardens[0].beds = [6, 6, 16, 6].map((width, i) => ({
+      id: `bed-${i}`, name: `Bed ${i + 1}`, x: 0, y: 0, width, height: 6, cells: [], environmentType: "outdoor_bed",
+    }));
+    localStorage.setItem("gardener-storage", JSON.stringify(stored));
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.reload();
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  const cards = page.getByRole("region", { name: "Beds" }).locator("article");
+  await expect(cards).toHaveCount(4);
+  const box = async (i: number) => (await cards.nth(i).boundingBox())!;
+  const [narrow, wide] = [await box(0), await box(2)];
+  // Two columns and the gap between them.
+  expect(wide.width).toBeGreaterThan(narrow.width * 2);
+  // The miniature's cells are as big as a narrow bed's (in one card they would shrink): 16 cells against 6.
+  const miniWidth = async (i: number) => (await cards.nth(i).locator("[aria-hidden=true].inline-grid").first().boundingBox())!.width;
+  expect(await miniWidth(2)).toBeGreaterThan((await miniWidth(0)) * 2.5);
+});
+
 test("planner: choose a plant, place it, then inspect the cell", async ({ page }) => {
   await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
   await page.getByRole("button", { name: /Add bed/i }).first().click();

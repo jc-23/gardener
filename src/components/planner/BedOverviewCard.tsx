@@ -5,6 +5,7 @@ import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
+import { miniMaxWidth } from "@/lib/overviewWide";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
 import { Menu } from "@/components/ui/Menu";
@@ -17,6 +18,8 @@ interface Props {
   bed: Bed;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
+  /** The card spans two columns: its miniature may use that width. */
+  wide?: boolean;
   onOpen: (bedId: string) => void;
   onEdit: (bedId: string) => void;
   onAutoFill: (bedId: string) => void;
@@ -25,7 +28,7 @@ interface Props {
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
-export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
+export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, wide = false, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
@@ -77,7 +80,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
       </div>
 
       <div className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={bed} plantMap={plantMap} conflicts={conflictMap} />
+        <MiniBedGrid bed={bed} plantMap={plantMap} conflicts={conflictMap} maxWidth={miniMaxWidth(wide)} />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">
