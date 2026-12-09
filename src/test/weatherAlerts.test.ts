@@ -320,6 +320,20 @@ describe("frostRiskByBed with crop sequences", () => {
     expect(frostRiskByBed(bed, plantMap, frost, season)[0]?.plantIds).toEqual(["pumpkin"]);
   });
 
+  it("judges a crop by the frost night, not by today", () => {
+    // Planted tomorrow, frost the night after: at risk. Cleared tomorrow, before the frost: not.
+    const planted = mk([
+      { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-04-10", clearedDate: "2026-10-10" },
+      { cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-10-10" },
+    ]);
+    expect(frostRiskByBed(planted, plantMap, frost, season)[0]?.plantIds).toEqual(["tomato"]);
+    const cleared = mk([
+      { cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-05-20", clearedDate: "2026-10-10" },
+      { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-10-10" },
+    ]);
+    expect(frostRiskByBed(cleared, plantMap, frost, season)).toHaveLength(0);
+  });
+
   it("does not warn for a crop that is not yet planted in a bed with a sequence", () => {
     const bed = mk([
       { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-04-10", clearedDate: "2026-10-20" },
