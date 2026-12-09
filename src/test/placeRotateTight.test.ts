@@ -127,6 +127,14 @@ describe("moving a too tight planting", () => {
   });
 });
 
+describe("moving a row: shortened to the room", () => {
+  it("ends before an obstacle instead of being refused", () => {
+    const src: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 12 };
+    const bed = freeBed(12, 20, [src, block(4, 14, 8, 6)]);
+    expect(movedPlanting(bed, src, { x: 6, y: 5 }, carrot)).toMatchObject({ planting: { cellX: 5, cellY: 5, spanY: 9 }, fits: true, tight: false });
+  });
+});
+
 describe("placing a row too tight", () => {
   it("narrower across where the full width does not fit, as long as possible", () => {
     // A 2-cell strip (20 cm) for a carrot row that needs 3 (30 cm).
