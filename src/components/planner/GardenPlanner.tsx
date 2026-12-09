@@ -994,8 +994,9 @@ export function GardenPlanner() {
     const start = event.activatorEvent;
     const initial = event.active.rect.current.initial;
     if (!(start instanceof MouseEvent) || !initial) return null;
-    const from = { x: data.x as number, y: data.y as number };
-    const source = bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    const from: CellPos = { x: data.x as number, y: data.y as number, planted: data.planted as string | undefined };
+    // The dragged planting by its corner and date (a corner may hold several crops of a sequence).
+    const source = findPlanting(bed, from);
     if (!source) return null;
     const { w, h } = data as { w: number; h: number };
     const to = blockDragTarget({ ...from, w, h }, bed, blockOrigin(initial), cellPx, { x: start.clientX, y: start.clientY }, event.delta);
