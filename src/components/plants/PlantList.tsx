@@ -134,9 +134,15 @@ export function PlantList() {
     );
   }
 
+  // Table on large screens: the page fills <main>, header, search and filters stay put and
+  // only the table body scrolls (its header sticks). Too short a window falls back to
+  // scrolling the page, so the table never shrinks below a few rows.
+  const tableMode = view === "table" && filtered.length > 0;
+
   return (
-    <div>
+    <div className={tableMode ? "lg:flex lg:h-full lg:flex-col" : undefined}>
       <PageHeader
+        className={tableMode ? "lg:shrink-0" : ""}
         title={t("plants.title")}
         description={t("plants.subtitle", { count: plants.length })}
         actions={
@@ -148,7 +154,7 @@ export function PlantList() {
         }
       />
 
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="mb-6 flex flex-col gap-3 lg:shrink-0 lg:flex-row lg:items-center">
         <div className="relative lg:w-80">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
           <Input
@@ -225,7 +231,7 @@ export function PlantList() {
         // Phones: one surface with hairlines (DESIGN_SYSTEM §4, no card per row); wider screens: a tile grid.
         <>
         {view === "table" && (
-          <div className="hidden lg:block">
+          <div className="hidden lg:flex lg:min-h-64 lg:flex-1 lg:flex-col">
             <PlantTable plants={filtered} plantedIds={plantedIds} customIds={customIds} onOpen={openPlant} />
           </div>
         )}
