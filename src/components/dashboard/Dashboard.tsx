@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Apple, ArrowRight, Plus, Star } from "lucide-react";
@@ -80,7 +81,7 @@ export function Dashboard() {
   const totalBeds = gardens.reduce((s, g) => s + g.beds.length, 0);
   const totalPlantings = gardens.reduce((s, g) => s + g.beds.reduce((sb, b) => sb + bedPlantTotal(b, plantMap, gridCellSizeCm), 0), 0);
   const uniquePlantIds = new Set<string>();
-  for (const g of gardens) for (const b of g.beds) for (const c of b.cells) uniquePlantIds.add(c.plantId);
+  for (const g of gardens) for (const b of g.beds) for (const c of b.cells) for (const id of cropIdsOf(c)) uniquePlantIds.add(id);
 
   // Season figures come from lib/metrics.ts so they match the analysis pages.
   const m = useGardenMetrics();

@@ -14,6 +14,7 @@
  * All money values are **euros** (expenses are stored in cents and converted
  * here), all weights **grams** unless the name says Kg.
  */
+import { expandGroups } from "@/lib/groupMembers";
 import type { Bed, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { HarvestEntry } from "@/types/harvest";
@@ -118,6 +119,8 @@ export function bedPlantAreas(
   plantMap: Map<string, Plant> | null,
   gridCellSizeCm: number,
 ): Array<{ plantId: string; areaM2: number }> {
+  // A plant group counts as its crops, each with its own plants' area (lib/groupMembers).
+  if (plantMap) bed = expandGroups(bed, plantMap, gridCellSizeCm);
   if (isFreeBed(bed)) {
     // Free beds: the block's own area, not scaled (a block cannot exceed the bed), 0 without stations.
     const size = cellSizeOf(bed, gridCellSizeCm);

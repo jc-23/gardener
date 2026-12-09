@@ -1,5 +1,6 @@
 import { toDate } from "@/lib/format";
 import { raisingStart } from "@/lib/sequence";
+import { expandGroups } from "@/lib/groupMembers";
 import type { Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 
@@ -21,7 +22,7 @@ export function plannedRaisings(gardens: Garden[], plantMap: Map<string, Plant>,
   const out: PlannedRaising[] = [];
   for (const g of gardens) for (const bed of g.beds) {
     const seen = new Set<string>();
-    for (const c of bed.cells) {
+    for (const c of expandGroups(bed, plantMap).cells) {
       const plant = plantMap.get(c.plantId);
       const plantOn = c.plantedDate ? toDate(c.plantedDate) : null;
       if (!plant || !plantOn || plantOn.getTime() <= now.getTime()) continue;

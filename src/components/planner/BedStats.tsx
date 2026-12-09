@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { bedForecastKg } from "@/lib/metrics";
 import { occupiedCellCount } from "@/lib/blocks";
 import { useTranslation } from "react-i18next";
@@ -31,7 +32,7 @@ export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, 
     // Same forecast as every other page (lib/metrics bedForecastKg).
     const yieldKg = bedForecastKg(bed, plantMap, gridCellSizeCm);
     const species = new Set<string>();
-    for (const cell of bed.cells) if (plantMap.has(cell.plantId)) species.add(cell.plantId);
+    for (const cell of bed.cells) for (const id of cropIdsOf(cell)) if (plantMap.has(id)) species.add(id);
     return { occupancy: occupiedCellCount(bed, visible) / usable, species: species.size, yieldGrams: yieldKg * 1000 };
   }, [bed, plantMap, gridCellSizeCm, visible]);
 

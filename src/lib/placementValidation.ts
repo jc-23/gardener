@@ -1,4 +1,6 @@
 import type { Plant } from "@/types/plant";
+import { expandGroups, sameGroup } from "@/lib/groupMembers";
+import { cropIdsOf } from "@/lib/plantGroup";
 import type { Bed, CellPlanting, EnvironmentType } from "@/types/garden";
 import {
   FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, NEW_PLANTING_KIND, fitsPlanting, plantingBase, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
@@ -62,7 +64,7 @@ export function validatePlacement(
   if (isFreeBed(bed)) {
     const size = cellSizeOf(bed, FREE_CELL_CM);
     const candidate: Rect = candidateRect ?? newPlantingRect(bed, plant, cellX, cellY) ?? fallbackRect(plant, size, cellX, cellY);
-    for (const cell of bed.cells) {
+    for (const cell of expandGroups(bed, plantMap).cells) {
       const neighbor = plantMap.get(cell.plantId);
       if (!neighbor) continue;
       const gap = rectGapCm(candidate, rectOf(cell), size);
@@ -179,7 +181,7 @@ export function getCompanionHighlights(
 
   const highlighted = new Set<string>();
   for (const cell of bed.cells) {
-    if (plant.companions.includes(cell.plantId)) {
+    if (cropIdsOf(cell).some((id) => plant.companions.includes(id))) {
       highlighted.add(`${cell.cellX}-${cell.cellY}`);
     }
   }
@@ -196,7 +198,7 @@ export function getAntagonistHighlights(
 
   const highlighted = new Set<string>();
   for (const cell of bed.cells) {
-    if (plant.antagonists.includes(cell.plantId)) {
+    if (cropIdsOf(cell).some((id) => plant.antagonists.includes(id))) {
       highlighted.add(`${cell.cellX}-${cell.cellY}`);
     }
   }
@@ -214,11 +216,13 @@ export function calculateBedScore(bed: Bed, plantMap: Map<string, Plant>): {
 
   if (isFreeBed(bed)) {
     const size = cellSizeOf(bed, FREE_CELL_CM);
-    for (let i = 0; i < bed.cells.length; i++) {
-      for (let j = i + 1; j < bed.cells.length; j++) {
-        if (rectGapCm(rectOf(bed.cells[i]), rectOf(bed.cells[j]), size) > NEIGHBOUR_GAP_CM) continue;
-        const a = plantMap.get(bed.cells[i].plantId);
-        const b = plantMap.get(bed.cells[j].plantId);
+    const cells = expandGroups(bed, plantMap).cells;
+    for (let i = 0; i < cells.length; i++) {
+      for (let j = i + 1; j < cells.length; j++) {
+        if (sameGroup(cells[i], cells[j])) continue;
+        if (rectGapCm(rectOf(cells[i]), rectOf(cells[j]), size) > NEIGHBOUR_GAP_CM) continue;
+        const a = plantMap.get(cells[i].plantId);
+        const b = plantMap.get(cells[j].plantId);
         if (isGoodPair(a, b)) companionPairs++;
         if (isBadPair(a, b)) antagonistPairs++;
       }
@@ -296,10 +300,12 @@ export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { con
     const conflicts: ConflictPair[] = [];
     let companionPairs = 0;
     const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ x: c.cellX, y: c.cellY, plantId: c.plantId });
-    for (let i = 0; i < bed.cells.length; i++) {
-      for (let j = i + 1; j < bed.cells.length; j++) {
-        const ca = bed.cells[i];
-        const cb = bed.cells[j];
+    const cells = expandGroups(bed, plantMap).cells;
+    for (let i = 0; i < cells.length; i++) {
+      for (let j = i + 1; j < cells.length; j++) {
+        const ca = cells[i];
+        const cb = cells[j];
+        if (sameGroup(ca, cb)) continue;
         if (rectGapCm(rectOf(ca), rectOf(cb), size) > NEIGHBOUR_GAP_CM) continue;
         const pa = plantMap.get(ca.plantId);
         const pb = plantMap.get(cb.plantId);
@@ -394,13 +400,14 @@ export function getPlacementHints(
       const placed: CellPlanting = { ...moving, cellX: at.x, cellY: at.y };
       return fitsPlanting(bed, placed, plant) ? rectOf(placed) : null;
     };
+    const neighbours = expandGroups(bed, plantMap).cells;
     for (let y = 0; y < bed.height; y++) {
       for (let x = 0; x < bed.width; x++) {
         const rect = candidateAt(x, y);
         if (!rect) continue;
         let good = false;
         let bad = false;
-        for (const c of bed.cells) {
+        for (const c of neighbours) {
           if (rectGapCm(rect, rectOf(c), size) > NEIGHBOUR_GAP_CM) continue;
           const np = plantMap.get(c.plantId);
           if (isBadPair(plant, np)) { bad = true; break; }

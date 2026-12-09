@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { CookingPot, FlaskConical, Snowflake, Sun, Warehouse, Archive, type LucideIcon } from "lucide-react";
@@ -40,7 +41,7 @@ export function PreservationGuide() {
 
   const planted = useMemo(() => {
     const ids = new Set<string>();
-    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) ids.add(c.plantId);
+    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) for (const id of cropIdsOf(c)) ids.add(id);
     return [...ids].map((id) => plantMap.get(id)).filter((p): p is Plant => !!p);
   }, [gardens, plantMap]);
 

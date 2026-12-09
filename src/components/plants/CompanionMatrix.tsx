@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Check, TriangleAlert, Search, Info, ChevronLeft, ChevronRight, Grid3x3, ListTree } from "lucide-react";
@@ -441,11 +442,11 @@ export function CompanionMatrix() {
   // Which beds each crop stands in: the scope filter and the partner rows' garden context.
   const bedsByPlant = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) {
-      if (!c.plantId) continue;
-      const list = map.get(c.plantId) ?? [];
+    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) for (const id of cropIdsOf(c)) {
+      if (!id) continue;
+      const list = map.get(id) ?? [];
       if (!list.includes(b.name)) list.push(b.name);
-      map.set(c.plantId, list);
+      map.set(id, list);
     }
     return map;
   }, [gardens]);

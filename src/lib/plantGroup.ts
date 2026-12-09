@@ -126,3 +126,8 @@ export interface MemberPlanting extends CellPlanting {
 export function isMember(c: CellPlanting): c is MemberPlanting {
   return "memberCount" in c;
 }
+
+/** The crops of a planting: a group's members, else its own plant (for lists of what grows where). */
+export function cropIdsOf(c: CellPlanting): string[] {
+  return isGroup(c) ? [...new Set(c.group!.members.map((m) => m.plantId))] : [c.plantId];
+}

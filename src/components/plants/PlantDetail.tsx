@@ -1,8 +1,9 @@
 import { Fragment, memo, useId, useMemo, useState } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
+import { cropCount } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { addYears, differenceInCalendarDays, endOfYear, startOfYear } from "date-fns";
-import { plantCount } from "@/lib/blocks";
 import { multisowPreset, sowsInStations } from "@/lib/multisow";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -215,7 +216,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   const contexts = useMemo(() => {
     const out: SeasonContext[] = [];
     for (const g of gardens) for (const b of g.beds) {
-      if (!b.cells.some((c) => c.plantId === plant.id)) continue;
+      if (!b.cells.some((c) => cropIdsOf(c).includes(plant.id))) continue;
       const protection = getFrostProtectionWeeks(b);
       if (!out.some((c) => c.protection === protection)) out.push({ env: protection > 0 ? b.environmentType : "outdoor_bed", protection });
     }
@@ -249,7 +250,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   const frostHarvest = useMemo(() => {
     const first = frostSummary?.summary.nights.find((n) => n.tempMin <= 0);
     // Only for a crop that actually stands in a bed: no "jetzt abernten" without plants.
-    const planted = gardens.some((g) => g.beds.some((bd) => bd.cells.some((c) => c.plantId === plant.id)));
+    const planted = gardens.some((g) => g.beds.some((bd) => bd.cells.some((c) => cropIdsOf(c).includes(plant.id))));
     if (!first || !planted || context.protection > 0 || !isFrostSensitive(plant)) return null;
     const inHarvest = phases.some((p) => p.key === "harvest" && p.start <= today && p.end >= today);
     return inHarvest ? toDate(first.date) : null;
@@ -275,9 +276,9 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
     const rows: Array<{ key: string; gardenName: string; bedName: string; env: EnvironmentType; count: number; conflicts: string[] }> = [];
     const badSet = new Set(bad);
     for (const g of gardens) for (const b of g.beds) {
-      const count = b.cells.filter((c) => c.plantId === plant.id).reduce((n, c) => n + plantCount(c, plant, b, gridCellSizeCm), 0);
+      const count = b.cells.reduce((n, c) => n + cropCount(c, plant.id, plant, b, gridCellSizeCm), 0);
       // Unfavourable neighbours in the same bed: the same rule as the companion page.
-      const conflicts = [...new Set(b.cells.map((c) => c.plantId).filter((id) => badSet.has(id)))];
+      const conflicts = [...new Set(b.cells.flatMap(cropIdsOf).filter((id) => badSet.has(id)))];
       if (count > 0) rows.push({ key: b.id, gardenName: g.name, bedName: b.name, env: b.environmentType ?? "outdoor_bed", count, conflicts });
     }
     return rows;

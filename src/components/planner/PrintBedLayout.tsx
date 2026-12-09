@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -95,7 +96,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
 
             // Collect unique plants in this bed
             const bedPlantIds = new Set<string>();
-            for (const cell of bed.cells) bedPlantIds.add(cell.plantId);
+            for (const cell of bed.cells) for (const id of cropIdsOf(cell)) bedPlantIds.add(id);
 
             // Build cell lookup
             const cellMap = new Map<string, string>();

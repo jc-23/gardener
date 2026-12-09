@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import type { EnvironmentType } from "@/types/garden";
@@ -30,7 +31,7 @@ export function useBeds() {
           gardenId: g.id,
           gardenName: g.name,
           environmentType: b.environmentType ?? "outdoor_bed",
-          plantIds: new Set(b.cells.map((c) => c.plantId)),
+          plantIds: new Set(b.cells.flatMap(cropIdsOf)),
         });
       }
     }

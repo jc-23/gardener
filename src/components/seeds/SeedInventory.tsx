@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { FlaskConical, Package, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
@@ -97,7 +98,7 @@ export function SeedInventory() {
   // Perennials (rosemary, thyme, berries…) are already in the ground.
   const missing = useMemo(() => {
     const planted = new Set<string>();
-    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) planted.add(c.plantId);
+    for (const g of gardens) for (const b of g.beds) for (const c of b.cells) for (const id of cropIdsOf(c)) planted.add(id);
     const stocked = new Set(seeds.map((s) => s.plantId));
     return [...planted]
       .filter((id) => !stocked.has(id) && needsNewStock(plantMap.get(id)))
