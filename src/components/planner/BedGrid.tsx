@@ -1092,8 +1092,8 @@ function FreeBedCells({
       <div key={`badge-outline-${badge.key}`} data-badge-outline aria-hidden="true"
         className="pointer-events-none z-10 m-px rounded-md border-2 border-dashed border-gray-500/70 dark:border-gray-300/60"
         style={{ gridColumn: `${x0 + 1} / ${x1 + 1}`, gridRow: `${y0 + 1} / ${y1 + 1}` }} />,
-      <div key={`badge-${badge.key}`} className="z-20 flex items-end justify-end" style={{ gridColumn: x1, gridRow: y1 }}>
-        <SeqBadgeButton badge={badge} onSelectKey={seq?.onSelectKey} />
+      <div key={`badge-${badge.key}`} className="pointer-events-none z-20 flex items-end justify-end" style={{ gridColumn: x1, gridRow: y1 }}>
+        <SeqBadgeButton badge={badge} onSelectKey={seq?.onSelectKey} className="pointer-events-auto" />
       </div>,
     );
   }

@@ -637,7 +637,8 @@
       "after": "Después …",
       "afterNeedsDate": "Necesita fecha de plantación y un final",
       "afterOf": "Después de {{plant}}",
-      "afterPick": "Elige una planta para después"
+      "afterPick": "Elige una planta para después",
+      "dateOrder": "La fecha no encaja con el orden de los cultivos"
     }
   },
   "plants": {

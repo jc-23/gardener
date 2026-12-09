@@ -18,7 +18,7 @@ import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedSections, defaultSection, layersIn, overlapDays, raisingStart, sectionWindow, showSequence } from "@/lib/sequence";
+import { bedSections, defaultSection, layersIn, overlapDays, raisingStart, sectionWindow, showSequence, touches, type Layer } from "@/lib/sequence";
 import { applyEnds, successorDates, withEndsFixed } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
@@ -144,12 +144,21 @@ export function GardenPlanner() {
     : -1;
   const section = sections && sectionIdx >= 0 ? sections[sectionIdx] : null;
   const layers = useMemo(
-    () => (openBed && section ? layersIn(openBed, sectionWindow(section, seqYear), spanOf, section.kind === "change") : undefined),
+    () => {
+      if (!openBed || !section) return undefined;
+      // Plantings that stand at no time of the season's year (old data, a later year) are shown in every section, as before.
+      const year = { start: new Date(seqYear, 0, 1), end: new Date(seqYear + 1, 0, 1) };
+      const outside = new Set(openBed.cells.filter((c) => !touches(spanOf(c), year)));
+      const inYear = outside.size > 0 ? { cells: openBed.cells.filter((c) => !outside.has(c)) } : openBed;
+      const always: Layer[] = [...outside].map((c) => ({ planting: c, span: spanOf(c), role: "fill", leaving: false, tag: null, more: 0 }));
+      return [...layersIn(inYear, sectionWindow(section, seqYear), spanOf, section.kind === "change"), ...always];
+    },
     [openBed, section, seqYear, spanOf],
   );
   // A later section (after the first with plantings): a new planting follows what stood there before.
   const seqPlace = useMemo(() => {
-    if (!advancedFeatures || !openBed || !sections || !section || sectionIdx <= sections.findIndex((s) => !s.empty)) return null;
+    const first = sections ? sections.findIndex((s) => !s.empty) : -1;
+    if (!advancedFeatures || !openBed || !sections || !section || first < 0 || sectionIdx <= first) return null;
     const window = sectionWindow(section, seqYear);
     return { window, bed: withEndsFixed(openBed, window, spanOf), start: toISODate(window.start) };
   }, [advancedFeatures, openBed, sections, section, sectionIdx, seqYear, spanOf]);
@@ -455,17 +464,31 @@ export function GardenPlanner() {
         if (ref) useStore.getState().removeCell(gid, bed.id, ref.x, ref.y, ref.planted);
       };
     } else {
+      // In a section of the year: planted today if today lies in it, else on its first day (it must stay in view).
+      const win = section && shown && bed.id === openBed?.id ? sectionWindow(section, seqYear) : null;
+      const day = win && (today < win.start || today >= win.end) ? win.start : today;
       const next: CellPlanting = template
         ? { ...template, cellX: x, cellY: y }
-        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) };
-      // The plantings the new one replaces (a following crop of a sequence stays).
-      const previous = bed.cells.filter((c) => c.cellX === x && c.cellY === y && clashes(c, next));
+        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(day), ...gridStation(plantMap.get(plantId)) };
+      // The plantings the new one replaces: only those shown in the chosen section (a crop of another time stays).
+      const clashing = bed.cells.filter((c) => c.cellX === x && c.cellY === y && clashes(c, next));
+      const previous = clashing.filter((c) => !shown || shown.has(c));
+      const later = clashing.filter((c) => !previous.includes(c));
+      if (later.length > 0) {
+        // A crop of that cell later in the year stays; the new one ends when it comes.
+        const ends = later.map((c) => c.plantedDate ?? "").sort()[0];
+        if (template || !ends || !next.plantedDate || ends <= next.plantedDate) {
+          setFeedback(t("planner.noRoomHere"));
+          return false;
+        }
+        next.clearedDate = ends;
+      }
       // A copy never overwrites a planting.
       if (template && previous.length > 0) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
-      setCell(gid, bed.id, next);
+      setCell(gid, bed.id, next, previous);
       revert = () => {
         const now = bedNow(gid, bed.id);
         const placed = now && plantingsAtCorner(now, x, y).find((c) => c.plantedDate === next.plantedDate);
@@ -482,7 +505,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
@@ -1280,6 +1303,8 @@ export function GardenPlanner() {
       overlaps: [...overlaps].map(([plantId, days]) => ({ plantId, days })),
       followers: ground.filter((o) => o.plantedDate! > c.plantedDate!).length,
       predecessors: ground.filter((o) => o.plantedDate! < c.plantedDate!).length,
+      after: ground.map((o) => o.plantedDate!).filter((d) => d < c.plantedDate!).sort().at(-1) ?? null,
+      before: ground.map((o) => o.plantedDate!).filter((d) => d > c.plantedDate!).sort()[0] ?? null,
       dateTaken: (iso) => bed.cells.some((o) => o !== c && o.cellX === c.cellX && o.cellY === c.cellY && o.plantedDate === iso),
       onAfter: c.plantedDate && own.end ? startAfter : undefined,
     };

@@ -101,3 +101,17 @@ describe("Danach …", () => {
     expect(within(inspector()).queryByRole("button", { name: "planner.sequence.after" })).toBeNull();
   });
 });
+
+describe("date order", () => {
+  it("a clearing date before the planting date and a planting date past a follower are refused", async () => {
+    seed([bed([potato(0, "2026-07-20"), kale(0)])]);
+    const { cell } = renderPlanner("b");
+    await userEvent.click(within(sections()).getByRole("button", { name: /planner\.sequence\.change/ }));
+    await userEvent.click(cell(0, 0));
+    fireEvent.change(within(inspector()).getByLabelText(/planner\.sequence\.cleared/), { target: { value: "2026-04-01" } });
+    expect(bedNow("b").cells[0].clearedDate).toBe("2026-07-20");
+    expect(within(inspector()).getByText("planner.sequence.dateOrder")).toBeInTheDocument();
+    fireEvent.change(within(inspector()).getByLabelText("planner.plantedDate"), { target: { value: "2026-07-25" } });
+    expect(bedNow("b").cells[0].plantedDate).toBe("2026-04-10");
+  });
+});

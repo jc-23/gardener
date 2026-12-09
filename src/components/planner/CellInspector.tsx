@@ -64,6 +64,9 @@ export interface InspectorSequence {
   /** Plantings on its ground that come later / came earlier. */
   followers: number;
   predecessors: number;
+  /** Latest planting date of a predecessor / earliest of a follower: the planting date stays between them. */
+  after: string | null;
+  before: string | null;
   /** Another planting on the same corner already has this planting date. */
   dateTaken: (iso: string) => boolean;
   /** "Danach …": choose a plant for the same ground after this one; undefined = not possible (no dates). */
@@ -218,6 +221,10 @@ export const CellInspector = memo(function CellInspector({
             const value = e.target.value;
             if (!value && sequence && sequence.predecessors + sequence.followers > 0) return setRefusal(t("planner.sequence.plantedNeeded"));
             if (value && sequence?.dateTaken(value)) return setRefusal(t("planner.sequence.dateTaken"));
+            // Keep the order: after the predecessors, before the followers and before its own clearing date.
+            if (value && sequence && ((sequence.after && value <= sequence.after) || (sequence.before && value >= sequence.before) || (cell.clearedDate && value >= cell.clearedDate))) {
+              return setRefusal(t("planner.sequence.dateOrder"));
+            }
             setRefusal(null);
             onUpdate({ plantedDate: value || undefined });
           }}
@@ -236,6 +243,7 @@ export const CellInspector = memo(function CellInspector({
               onChange={(e) => {
                 const value = e.target.value;
                 if (!value && sequence.followers > 0) return setRefusal(t("planner.sequence.removeFollowerFirst"));
+                if (value && cell.plantedDate && value <= cell.plantedDate) return setRefusal(t("planner.sequence.dateOrder"));
                 setRefusal(null);
                 onUpdate({ clearedDate: value || undefined });
               }}

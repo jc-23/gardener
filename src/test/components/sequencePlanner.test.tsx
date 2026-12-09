@@ -120,3 +120,31 @@ describe("neighbours count only within the chosen section", () => {
     expect(again.cell(1, 0).getAttribute("aria-label")).toMatch(/planner\.conflictWith/);
   });
 });
+
+describe("review fixes", () => {
+  it("a grid tap in an early section keeps a later crop of the cell and ends before it", async () => {
+    seed([{ id: "z", name: "Z", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [{ cellX: 0, cellY: 0, plantId: "zucchini", plantedDate: "2026-07-01" }] }]);
+    const { cell } = renderPlanner("z", "lettuce");
+    await userEvent.click(screen.getAllByRole("button", { name: /planner\.sequence\.empty/ })[0]);
+    await userEvent.click(cell(0, 0));
+    const cells = bedNow("z").cells;
+    expect(cells.find((c) => c.plantId === "zucchini")).toBeDefined();
+    expect(cells.find((c) => c.plantId === "lettuce")).toMatchObject({ plantedDate: "2026-01-01", clearedDate: "2026-07-01" });
+  });
+
+  it("plantings outside the season year stay visible", async () => {
+    seed([{ id: "o", name: "O", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }, { cellX: 1, cellY: 0, plantId: "garlic", plantedDate: "2025-03-01" }] }]);
+    const { cell } = renderPlanner("o");
+    expect(cell(1, 0)).toHaveAttribute("aria-label", expect.stringMatching(/garlic/i));
+  });
+
+  it("only plantings outside the year: placing works as before (today's date)", async () => {
+    seed([{ id: "p", name: "P", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [{ cellX: 0, cellY: 0, plantId: "garlic", plantedDate: "2025-03-01" }] }]);
+    const { cell } = renderPlanner("p", "lettuce");
+    await userEvent.click(cell(1, 0));
+    expect(bedNow("p").cells.find((c) => c.plantId === "lettuce")?.plantedDate).toBe("2026-12-09");
+  });
+});

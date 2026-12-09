@@ -41,7 +41,8 @@ export function overlapDays(a: Span, b: Span): number {
   return differenceInCalendarDays(to, from);
 }
 
-function touches(s: Span, w: Window): boolean {
+/** The span stands at some time in the window. */
+export function touches(s: Span, w: Window): boolean {
   return startMs(s) < w.end.getTime() && endMs(s) > w.start.getTime();
 }
 

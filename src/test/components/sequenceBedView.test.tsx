@@ -89,6 +89,8 @@ describe("free bed in a section", () => {
   it("the badge of the kale is outlined dashed at its own ground and selects it", async () => {
     const { container, onSelectKey } = show(freeBeet4(), JULY, true);
     expect(container.querySelectorAll("[data-badge-outline]")).toHaveLength(1);
+    // The badge's cell wrapper lets taps through to the planting or cell below; only the badge takes them.
+    expect(container.querySelector("[data-badge]")!.parentElement).toHaveClass("pointer-events-none");
     // Potatoes 9 days in July, kale 7: the potatoes fill, kale is the badge.
     await userEvent.click(screen.getByRole("button", { name: "Grünkohl ab 25.07." }));
     expect(onSelectKey).toHaveBeenCalledWith("0-0-2026-07-25");

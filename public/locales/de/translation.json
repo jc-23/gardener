@@ -610,7 +610,8 @@
       "after": "Danach …",
       "afterNeedsDate": "Braucht ein Pflanzdatum und ein Ende",
       "afterOf": "Nach {{plant}}",
-      "afterPick": "Pflanze für danach wählen"
+      "afterPick": "Pflanze für danach wählen",
+      "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen"
     }
   },
   "plants": {
