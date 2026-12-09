@@ -15,7 +15,7 @@ const freeBed = (over: Partial<Bed> = {}): Bed => ({
 });
 
 const row: CellPlanting = {
-  plantId: "carrot", kind: "row", rowDir: "length", spanX: 2, spanY: 8,
+  plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8,
   variety: "Nantaise", notes: "x", plantedDate: "2026-04-01", cellX: 3, cellY: 3,
 };
 
@@ -44,8 +44,8 @@ describe("pastedPlanting", () => {
   });
 
   it("keeps a width row and a single", () => {
-    const wide = { ...row, rowDir: "width" as const, spanX: 8, spanY: 2 };
-    expect(pastedPlanting(freeBed(), { x: 2, y: 10 }, wide, carrot)).toMatchObject({ rowDir: "width", cellX: 2, cellY: 9, spanX: 8, spanY: 2 });
+    const wide = { ...row, rowDir: "width" as const, spanX: 8, spanY: 3 };
+    expect(pastedPlanting(freeBed(), { x: 2, y: 10 }, wide, carrot)).toMatchObject({ rowDir: "width", cellX: 2, cellY: 9, spanX: 8, spanY: 3 });
     const single = { ...row, kind: "single" as const, spanX: 3, spanY: 3 };
     expect(pastedPlanting(freeBed(), { x: 6, y: 10 }, single, carrot)).toMatchObject({ kind: "single", cellX: 5, cellY: 9, spanX: 3, spanY: 3 });
   });
@@ -54,7 +54,7 @@ describe("pastedPlanting", () => {
 describe("previewPaste", () => {
   it("fits where pastedPlanting places it", () => {
     const bed = freeBed();
-    expect(previewPaste(bed, { x: 6, y: 2 }, row, carrot)).toEqual({ planting: pastedPlanting(bed, { x: 6, y: 2 }, row, carrot), fits: true, tight: true });
+    expect(previewPaste(bed, { x: 6, y: 2 }, row, carrot)).toEqual({ planting: pastedPlanting(bed, { x: 6, y: 2 }, row, carrot), fits: true, tight: false });
   });
 
   it("shows the snapped copy as not fitting on an occupied spot", () => {

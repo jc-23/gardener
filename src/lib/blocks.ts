@@ -426,11 +426,24 @@ function rowFit(bed: Bed, c: CellPlanting, len: number, plant: Spacing, min: num
 }
 
 /**
- * Preview for pasting a copy of `template` at `tap`: all but the position kept (turned on
- * request), a row longer than the bed cut to it, then placed as `fitAt` (too tight within the limit).
+ * `c` grown back to what the plant needs where it is too tight (a single on each side, a row across;
+ * the row's length stays), so a copy of a tightly placed planting starts at full size again.
+ */
+function grownToNeed(c: CellPlanting, plant: Spacing, cellSizeCm: number): CellPlanting {
+  const need = tooTight(c, plant, cellSizeCm);
+  if (!need) return c;
+  const { w, h } = rectOf(c);
+  return { ...c, spanX: Math.max(w, need.w), spanY: Math.max(h, need.h) };
+}
+
+/**
+ * Preview for pasting a copy of `template` at `tap`: all but the position kept (turned on request),
+ * except a too tight planting, which grows back to what the plant needs; a row longer than the bed
+ * cut to it, then placed as `fitAt` (too tight within the limit, only where the full size does not fit).
  */
 export function previewPaste(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing, turn = false): PlantingPreview {
-  return fitAt(bed, tap, rowCutToBed(bed, turn ? turnedPlanting(template) : template), plant);
+  const turned = turn ? turnedPlanting(template) : template;
+  return fitAt(bed, tap, rowCutToBed(bed, grownToNeed(turned, plant, bed.cellSizeCm ?? FREE_CELL_CM)), plant);
 }
 
 /** The pasted copy of `template` at `tap` (see `previewPaste`), or null if it does not fit there. */

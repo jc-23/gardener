@@ -93,6 +93,28 @@ describe("placing a single: turn and tight", () => {
   });
 });
 
+describe("pasting a copy of a too tight planting", () => {
+  const cabbage = plants.find((p) => p.id === "cabbage")!; // 50 × 60 cm → 5 × 6 cells
+  const tight: CellPlanting = { cellX: 0, cellY: 0, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 5, variety: "Kalibos" };
+
+  it("grows back to full size where that fits", () => {
+    expect(previewPaste(freeBed(20, 20), { x: 10, y: 10 }, tight, cabbage))
+      .toMatchObject({ planting: { spanX: 5, spanY: 6, variety: "Kalibos" }, fits: true, tight: false });
+  });
+
+  it("stays tight only where the full size does not fit", () => {
+    // A 5-cell gap between two blocks: 5 × 5, marked too tight.
+    const gap = freeBed(20, 20, [block(0, 0, 20, 5), block(0, 10, 20, 10)]);
+    expect(previewPaste(gap, { x: 10, y: 7 }, tight, cabbage)).toMatchObject({ planting: { spanX: 5, spanY: 5 }, fits: true, tight: true });
+  });
+
+  it("grows after turning, and a row grows only across", () => {
+    expect(pastedPlanting(freeBed(20, 20), { x: 10, y: 10 }, tight, cabbage, true)).toMatchObject({ rowDir: "width", spanX: 6, spanY: 5 });
+    const row: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 2, spanY: 8 };
+    expect(pastedPlanting(freeBed(12, 20), { x: 6, y: 5 }, row, carrot)).toMatchObject({ spanX: 3, spanY: 8 });
+  });
+});
+
 describe("pasting and moving: turn and tight", () => {
   const row: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8 };
 
