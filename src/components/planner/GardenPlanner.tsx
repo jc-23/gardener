@@ -315,7 +315,7 @@ export function GardenPlanner() {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
       const plant = plantMap.get(plantId);
       if (!plant) return false;
-      if (!placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() }, plant)) {
+      if (!placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId }, plant)) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }

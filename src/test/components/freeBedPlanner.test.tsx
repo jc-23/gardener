@@ -130,6 +130,15 @@ describe("free bed grid", () => {
     expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: 0, cellY: 11, plantId: "potato", kind: "single", rowDir: "length", spanX: 4, spanY: 7 }));
   });
 
+  it("placing sets no planted date (chosen later in the inspector)", async () => {
+    const { cell } = renderPlanner("b1", "potato");
+    await userEvent.click(cell(2, 14)!);
+    await userEvent.click(cell(2, 14)!);
+    const placed = bedNow().cells.find((c) => c.plantId === "potato")!;
+    expect(placed).toBeDefined();
+    expect(placed.plantedDate).toBeUndefined();
+  });
+
   it("placing a cabbage by tap centres a single on the tapped cell", async () => {
     const { cell } = renderPlanner("b1", "cabbage");
     await userEvent.click(cell(6, 15)!);
