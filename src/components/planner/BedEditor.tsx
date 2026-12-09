@@ -1,4 +1,4 @@
-import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
@@ -104,6 +104,34 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
   );
 }
 
+/**
+ * Where the side pane sticks: right below the sticky mode bar, at most as tall as the scroll area under it (a taller
+ * pane scrolls on its own). Follows the bar's height (it wraps) and the window.
+ */
+function useStickyPane(barRef: RefObject<HTMLElement | null>, on: boolean): CSSProperties | undefined {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!on || !bar) return;
+    const scroller = bar.closest("main") ?? document.documentElement;
+    const measure = () => setBox((b) => {
+      const top = bar.offsetHeight, height = Math.max(0, scroller.clientHeight - top);
+      return b && b.top === top && b.height === height ? b : { top, height };
+    });
+    measure();
+    // jsdom and old browsers: the window's size is enough.
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [barRef, on]);
+  return on && box ? ({ "--pane-top": `${box.top}px`, "--pane-h": `${box.height}px` } as CSSProperties) : undefined;
+}
+
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
@@ -118,6 +146,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
   const sideBySide = bed.height > bed.width;
+  const modeBarRef = useRef<HTMLDivElement>(null);
+  const paneStyle = useStickyPane(modeBarRef, sideBySide);
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
   const free = isFreeBed(bed);
   const hintText = previewHint === "again" ? t("planner.tapAgain")
@@ -196,6 +226,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
       {/* Mode bar: always says what a tap on the grid will do */}
       <div
+        ref={modeBarRef}
         aria-live="polite"
         className={`sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
           mode === "place" || mode === "move"
@@ -337,7 +368,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         )}
       </div>
 
-      <div className={sideBySide ? "@2xl:self-stretch @2xl:border-l @2xl:border-gray-100 @2xl:[&>*:first-child]:border-t-0 @2xl:dark:border-white/5" : undefined}>
+      <div className={sideBySide ? "@2xl:self-stretch @2xl:border-l @2xl:border-gray-100 @2xl:dark:border-white/5" : undefined}>
+      {/* Wide screens: the pane stays in view under the mode bar while a long bed scrolls past. */}
+      <div data-side-pane className={sideBySide ? "@2xl:sticky @2xl:top-[var(--pane-top,0px)] @2xl:max-h-[var(--pane-h,none)] @2xl:overflow-y-auto @2xl:overscroll-contain @2xl:[&>*:first-child]:border-t-0" : undefined} style={paneStyle}>
       {conflictGroups.length > 0 && (
         <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`conflicts-${bed.id}`}>
           <h3 id={`conflicts-${bed.id}`} className="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -386,6 +419,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year} />
         </div>
       )}
+      </div>
       </div>
       </div>
       </div>
