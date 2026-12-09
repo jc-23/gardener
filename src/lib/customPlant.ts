@@ -52,6 +52,7 @@ export type PlantFormValues = Pick<
   | "harvestDaysMin" | "harvestDaysMax" | "family" | "sowIndoorsWeeks" | "sowOutdoorsWeeks" | "transplantWeeks"
   | "multisow" | "multisowPerStation" | "multisowInRowCm" | "multisowBetweenRowsCm"
   | "harvestEndsAtFrost"
+  | "sowDepthCm" | "plantDepthCm" | "seedViabilityYears"
 > & { name: string };
 
 const SOWING_KEYS = ["sowIndoorsWeeks", "sowOutdoorsWeeks", "transplantWeeks"] as const;
@@ -59,6 +60,7 @@ const SINGLE_KEYS = [
   "category", "icon", "sunRequirement", "waterNeed", "spacingCm", "rowSpacingCm", "harvestDaysMin", "harvestDaysMax", "family",
   "multisow", "multisowPerStation", "multisowInRowCm", "multisowBetweenRowsCm",
   "harvestEndsAtFrost",
+  "sowDepthCm", "plantDepthCm", "seedViabilityYears",
 ] as const;
 
 /**

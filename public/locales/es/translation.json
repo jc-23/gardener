@@ -915,7 +915,14 @@
       "timingChoose": "Elige el momento…",
       "iconNeutral": "Neutro",
       "iconsAll": "Todos los símbolos",
-      "iconsFewer": "Menos símbolos"
+      "iconsFewer": "Menos símbolos",
+      "sowDepthCm": "Profundidad de siembra (cm)",
+      "plantDepthCm": "Profundidad de plantación (cm)",
+      "sowDepthHint": "0 = necesita luz (no cubrir)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Viabilidad de la semilla (años)",
+      "viabilityHint": "Cuánto tiempo germina bien la semilla. Vacío = valor estándar.",
+      "viabilityError": "Años enteros de 1 a 15"
     },
     "detail": {
       "today": "Hoy",
@@ -970,7 +977,10 @@
       "yieldPerPlant": "≈ {{value}} por planta",
       "frostHarvest": "Helada desde el {{date}}: cosecha ya",
       "stockEmpty": "{{plant}} aún no está en ningún bancal y no hay cosechas ni semillas.",
-      "sameBedConflict": "Mismo bancal · {{plants}}"
+      "sameBedConflict": "Mismo bancal · {{plants}}",
+      "sowDepth": "Profundidad de siembra {{value}} cm",
+      "plantDepth": "Profundidad de plantación {{value}} cm",
+      "lightGerminator": "Necesita luz – no cubrir"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",

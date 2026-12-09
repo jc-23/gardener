@@ -37,6 +37,7 @@ import { useToday } from "@/hooks/useToday";
 import { useWeatherGlance } from "@/hooks/useWeatherGlance";
 import { useFrostSummary } from "@/components/weather/frost";
 import { toDate } from "@/lib/format";
+import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -201,6 +202,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
     [t("plants.detail.inRow"), cm(plant.spacingCm)],
     [t("plants.detail.betweenRows"), cm(plant.rowSpacingCm)],
   ];
+  // Sowing depth 0 means a light germinator: say so instead of "0 cm".
+  const sowDepth = depthOf(plant.sowDepthCm);
+  const plantDepth = depthOf(plant.plantDepthCm);
+  const depthParts = [
+    sowDepth === undefined ? null : sowDepth === 0 ? t("plants.detail.lightGerminator") : t("plants.detail.sowDepth", { value: formatNumber(sowDepth, { maximumFractionDigits: 1 }) }),
+    plantDepth === undefined ? null : t("plants.detail.plantDepth", { value: formatNumber(plantDepth, { maximumFractionDigits: 1 }) }),
+  ].filter((x): x is string => x !== null);
   const allPlants = usePlants();
   const getPlantName = usePlantName();
   const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
@@ -423,6 +431,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
                 ? t("plants.detail.seasonDescProtected", { place: contextLabel(context), count: context.protection })
                 : t("plants.detail.seasonDesc")}
             />
+            {depthParts.length > 0 && (
+              <p data-testid="plant-depths" className="-mt-2 mb-4 text-sm text-gray-700 dark:text-gray-300">
+                {depthParts.map((part, i) => (
+                  <Fragment key={part}>{i > 0 && " · "}<span>{part}</span></Fragment>
+                ))}
+              </p>
+            )}
             {contexts.length > 1 && (
               <SegmentedControl
                 className="mb-4"
@@ -584,7 +599,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
                     </Badge>
                   </p>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    {t("plants.detail.viability", { count: plant.seedSaving.seedViabilityYears })}
+                    {t("plants.detail.viability", { count: viabilityYearsOf(plant) })}
                     {plant.seedSaving.isolationDistanceM !== undefined && plant.seedSaving.isolationDistanceM > 0 && (
                       <> · {t("plants.detail.isolation", { distance: formatNumber(plant.seedSaving.isolationDistanceM) })}</>
                     )}

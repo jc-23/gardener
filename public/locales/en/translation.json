@@ -886,7 +886,14 @@
       "timingChoose": "Choose timing…",
       "iconNeutral": "Neutral",
       "iconsAll": "All symbols",
-      "iconsFewer": "Fewer symbols"
+      "iconsFewer": "Fewer symbols",
+      "sowDepthCm": "Sowing depth (cm)",
+      "plantDepthCm": "Planting depth (cm)",
+      "sowDepthHint": "0 = needs light (do not cover)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Seed viability (years)",
+      "viabilityHint": "How long the seed germinates well. Empty = default.",
+      "viabilityError": "Whole years from 1 to 15"
     },
     "detail": {
       "today": "Today",
@@ -937,7 +944,10 @@
       "yieldPerPlant": "≈ {{value}} per plant",
       "frostHarvest": "Frost from {{date}} – harvest now",
       "stockEmpty": "{{plant}} isn't in a bed yet, and there are no harvests or seeds.",
-      "sameBedConflict": "Same bed · {{plants}}"
+      "sameBedConflict": "Same bed · {{plants}}",
+      "sowDepth": "Sowing depth {{value}} cm",
+      "plantDepth": "Planting depth {{value}} cm",
+      "lightGerminator": "Needs light – do not cover"
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",

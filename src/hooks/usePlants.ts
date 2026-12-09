@@ -2,19 +2,23 @@ import { useMemo } from "react";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import { useStore } from "@/store";
+import { withCatalogDepths } from "@/lib/plantDepth";
 
 const builtinPlants: Plant[] = plantsData as Plant[];
 const builtinById = new Map(builtinPlants.map((p) => [p.id, p]));
 
 /**
  * A catalogue override is a full copy of the catalogue plant, so one saved before
- * a field existed lacks it. Fill such gaps from the catalogue (today only
- * `harvestEndsAtFrost`, whose absence would otherwise read as "yes").
+ * a field existed lacks it. Fill such gaps from the catalogue: `harvestEndsAtFrost`
+ * (whose absence would otherwise read as "yes") and the sowing/planting depths.
  */
 function withCatalogDefaults(plant: Plant): Plant {
   const builtin = builtinById.get(plant.id);
-  if (!builtin || plant.harvestEndsAtFrost !== undefined || builtin.harvestEndsAtFrost === undefined) return plant;
-  return { ...plant, harvestEndsAtFrost: builtin.harvestEndsAtFrost };
+  if (!builtin) return plant;
+  const frost = plant.harvestEndsAtFrost !== undefined || builtin.harvestEndsAtFrost === undefined
+    ? plant
+    : { ...plant, harvestEndsAtFrost: builtin.harvestEndsAtFrost };
+  return withCatalogDepths(frost, builtin);
 }
 
 export function usePlants(): Plant[] {

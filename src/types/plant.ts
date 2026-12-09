@@ -49,4 +49,10 @@ export interface Plant {
   multisowInRowCm?: number;
   /** Preset spacing between station rows, cm. */
   multisowBetweenRowsCm?: number;
+  /** Own seed viability in years (1–15); overrides `seedSaving.seedViabilityYears`. Read through `viabilityYearsOf`. */
+  seedViabilityYears?: number | null;
+  /** Sowing depth in cm, steps of 0.5; 0 = light germinator (do not cover). null = cleared on purpose. */
+  sowDepthCm?: number | null;
+  /** Planting depth in cm for sets, cloves, tubers, crowns and deep-set seedlings. null = cleared on purpose. */
+  plantDepthCm?: number | null;
 }

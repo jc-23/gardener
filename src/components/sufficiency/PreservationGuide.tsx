@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import type { Plant, PreservationMethod, SeedSavingInfo } from "@/types/plant";
 import type { Tone } from "@/components/ui/tone";
 import { propagation } from "@/lib/seedViability";
+import { viabilityYearsOf } from "@/lib/plantDepth";
 
 const METHOD_ICON: Record<PreservationMethod, LucideIcon> = {
   canning: CookingPot,
@@ -92,7 +93,7 @@ export function PreservationGuide() {
                       {veg
                         ? t(`preservation.vegetative.${veg}`)
                         : [
-                            t("preservation.viability", { count: ss!.seedViabilityYears }),
+                            t("preservation.viability", { count: viabilityYearsOf(p) }),
                             ss!.isolationDistanceM ? t("preservation.isolation", { distance: `${f.formatNumber(ss!.isolationDistanceM, { maximumFractionDigits: 0 })} m` }) : null,
                           ].filter(Boolean).join(" · ")}
                     </p>

@@ -886,7 +886,14 @@
       "timingChoose": "Zeitpunkt wählen …",
       "iconNeutral": "Neutral",
       "iconsAll": "Alle Symbole",
-      "iconsFewer": "Weniger Symbole"
+      "iconsFewer": "Weniger Symbole",
+      "sowDepthCm": "Saattiefe (cm)",
+      "plantDepthCm": "Pflanztiefe (cm)",
+      "sowDepthHint": "0 = Lichtkeimer (nicht bedecken)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Keimfähigkeit (Jahre)",
+      "viabilityHint": "Wie lange das Saatgut gut keimt. Leer = Standardwert.",
+      "viabilityError": "Ganze Jahre von 1 bis 15"
     },
     "detail": {
       "today": "Heute",
@@ -937,7 +944,10 @@
       "yieldPerPlant": "≈ {{value}} pro Pflanze",
       "frostHarvest": "Frost ab {{date}} – jetzt abernten",
       "stockEmpty": "Noch nicht im Beet, ohne erfasste Ernte und ohne Saatgut.",
-      "sameBedConflict": "Im selben Beet · {{plants}}"
+      "sameBedConflict": "Im selben Beet · {{plants}}",
+      "sowDepth": "Saattiefe {{value}} cm",
+      "plantDepth": "Pflanztiefe {{value}} cm",
+      "lightGerminator": "Lichtkeimer – nicht bedecken"
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",

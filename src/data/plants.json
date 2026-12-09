@@ -39,7 +39,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 3,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 0.5
   },
   {
     "id": "zucchini",
@@ -77,7 +78,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 2
   },
   {
     "id": "carrot",
@@ -118,7 +120,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "lettuce",
@@ -154,7 +157,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 3,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0
   },
   {
     "id": "bean",
@@ -200,7 +204,8 @@
     },
     "multisowPerStation": 5,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 3
   },
   {
     "id": "pea",
@@ -242,7 +247,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 15,
-    "multisowBetweenRowsCm": 75
+    "multisowBetweenRowsCm": 75,
+    "sowDepthCm": 3
   },
   {
     "id": "radish",
@@ -281,7 +287,8 @@
     },
     "multisowPerStation": 4,
     "multisowInRowCm": 15,
-    "multisowBetweenRowsCm": 15
+    "multisowBetweenRowsCm": 15,
+    "sowDepthCm": 1
   },
   {
     "id": "cucumber",
@@ -321,7 +328,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 2
   },
   {
     "id": "pepper",
@@ -360,7 +368,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 100,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0.5
   },
   {
     "id": "onion",
@@ -403,7 +412,9 @@
     },
     "multisowPerStation": 5,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1,
+    "plantDepthCm": 2
   },
   {
     "id": "garlic",
@@ -442,7 +453,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 3,
       "seedViabilityYears": 1
-    }
+    },
+    "plantDepthCm": 5
   },
   {
     "id": "potato",
@@ -482,7 +494,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 3,
       "seedViabilityYears": 2
-    }
+    },
+    "plantDepthCm": 10
   },
   {
     "id": "strawberry",
@@ -619,7 +632,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 25,
-    "multisowBetweenRowsCm": 25
+    "multisowBetweenRowsCm": 25,
+    "sowDepthCm": 0
   },
   {
     "id": "parsley",
@@ -659,7 +673,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 1
   },
   {
     "id": "dill",
@@ -699,7 +714,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 0
   },
   {
     "id": "chives",
@@ -738,7 +754,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 100,
       "seedViabilityYears": 2
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "kale",
@@ -776,7 +793,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "spinach",
@@ -814,7 +832,8 @@
     },
     "multisowPerStation": 3,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 2
   },
   {
     "id": "beetroot",
@@ -856,7 +875,8 @@
     },
     "multisowPerStation": 4,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 2
   },
   {
     "id": "leek",
@@ -896,7 +916,9 @@
     },
     "multisowPerStation": 3,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1,
+    "plantDepthCm": 15
   },
   {
     "id": "pumpkin",
@@ -934,7 +956,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 3
   },
   {
     "id": "chard",
@@ -976,7 +999,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 25,
-    "multisowBetweenRowsCm": 25
+    "multisowBetweenRowsCm": 25,
+    "sowDepthCm": 2
   },
   {
     "id": "kohlrabi",
@@ -1014,7 +1038,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "fennel",
@@ -1055,7 +1080,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1
   },
   {
     "id": "corn",
@@ -1092,7 +1118,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 2
-    }
+    },
+    "sowDepthCm": 3
   },
   {
     "id": "sunflower",
@@ -1128,7 +1155,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 2.5
   },
   {
     "id": "cabbage",
@@ -1167,7 +1195,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "broccoli",
@@ -1205,7 +1234,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "cauliflower",
@@ -1243,7 +1273,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "celery",
@@ -1282,7 +1313,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0
   },
   {
     "id": "turnip",
@@ -1320,7 +1352,8 @@
     },
     "multisowPerStation": 3,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1
   },
   {
     "id": "mint",
@@ -1358,7 +1391,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0
   },
   {
     "id": "rosemary",
@@ -1396,7 +1430,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 2
-    }
+    },
+    "sowDepthCm": 0.5
   },
   {
     "id": "thyme",
@@ -1433,7 +1468,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0
   },
   {
     "id": "currant",
@@ -1531,7 +1567,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 50,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "arugula",
@@ -1570,7 +1607,8 @@
     },
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 1
   },
   {
     "id": "squash",
@@ -1609,7 +1647,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 3
   },
   {
     "id": "asparagus",
@@ -1648,7 +1687,8 @@
       "difficulty": "advanced",
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
-    }
+    },
+    "plantDepthCm": 20
   },
   {
     "id": "pak_choi",
@@ -1687,7 +1727,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "endive",
@@ -1722,7 +1763,8 @@
       "difficulty": "moderate",
       "isolationDistanceM": 100,
       "seedViabilityYears": 5
-    }
+    },
+    "sowDepthCm": 0.5
   },
   {
     "id": "lambs_lettuce",
@@ -1755,7 +1797,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 4
-    }
+    },
+    "sowDepthCm": 1
   },
   {
     "id": "winter_purslane",
@@ -1788,6 +1831,7 @@
       "difficulty": "easy",
       "isolationDistanceM": 10,
       "seedViabilityYears": 3
-    }
+    },
+    "sowDepthCm": 0.5
   }
 ]
