@@ -508,6 +508,13 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(blocks()[0]).not.toHaveAttribute("data-too-tight");
   });
 
+  it("a drag of a few pixels that lands on its own place changes nothing, not even a too tight size", async () => {
+    seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanY: 5 }] }]);
+    const { blocks } = renderPlanner();
+    await dragBlock(blocks, 6, 4);
+    expect(cabbageNow()).toEqual({ ...cabbageBlock, spanY: 5 });
+  });
+
   it("R while dragging turns the block, as with M", async () => {
     const { blocks } = renderPlanner();
     const el = blocks()[0];

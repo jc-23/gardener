@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -329,10 +329,17 @@ export function GardenPlanner() {
       if (placing) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, plantedDate: seqPlace?.start }, placing, turned);
       const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
       // Moving, by tap or mouse drag alike: full size where it fits, else too tight within the limit, turned on request.
+      // A drag back over its own place, unturned, drops to nothing: the preview shows it unchanged.
+      if (movingCell && movingPlant && !pathMode && dragFromBed && !turned) {
+        const home = dragTap({ x: movingCell.cellX, y: movingCell.cellY }, movingCell);
+        if (tap.x === home.x && tap.y === home.y) {
+          return { planting: movingCell, fits: true, tight: tooTight(movingCell, movingPlant, cellSizeOf(bed, FREE_CELL_CM)) !== null };
+        }
+      }
       if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, seqPlace]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace]);
   const hints = useMemo(() => {
     if (!openBed) return undefined;
     const plantId = movingCell?.plantId ?? placingPlant?.id;
@@ -1053,6 +1060,9 @@ export function GardenPlanner() {
         const source = findPlanting(bed, { x: active.data.current.x as number, y: active.data.current.y as number, planted: active.data.current.planted as string | undefined });
         const plant = source ? plantMap.get(source.plantId) : undefined;
         if (!tap || !source || !plant) { setMovingKey(null); return; }
+        // Dropped on its own place unturned (a click that wobbled a few pixels): nothing happens, not even a regrow.
+        const home = dragTap({ x: source.cellX, y: source.cellY }, source);
+        if (!turned && tap.x === home.x && tap.y === home.y) { setMovingKey(null); return; }
         const got = movedPlanting(bed, source, tap, plant, turned);
         const r = rectOf(got.planting), own = rectOf(source);
         const unchanged = got.fits && r.x === own.x && r.y === own.y && r.w === own.w && r.h === own.h
