@@ -874,7 +874,7 @@
     "detail": {
       "today": "Heute",
       "lastFrost": "Letzter Frost: {{date}}",
-      "spacingTitle": "Pflanzabstand",
+      "spacingTitle": "Abstand",
       "stationPlanting": "Horstpflanzung",
       "singlePlanting": "Einzelpflanzung",
       "perStation": "Pflanzen je Horst",
