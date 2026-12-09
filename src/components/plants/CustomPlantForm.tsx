@@ -21,7 +21,7 @@ import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } fr
 import { Checkbox } from "@/components/ui/Checkbox";
 import { endsAtFrost } from "@/lib/season";
 import { useFormat } from "@/hooks/useFormat";
-import { depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
+import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -76,13 +76,15 @@ interface Draft {
   sowDepth: string;
   plantDepth: string;
   viability: string;
+  /** Viability that counts while the field is empty (catalogue/template value, else 3): its placeholder. */
+  viabilityDefault: number;
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEndsAtFrost: true,
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
-  sowDepth: "", plantDepth: "", viability: "",
+  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS,
 };
 
 /** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
@@ -102,6 +104,7 @@ function toDraft(p: Plant | undefined, num: (n: number) => string): Draft {
     ...multisowDraft(p),
     sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
     viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
+    viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
   };
 }
 
@@ -456,7 +459,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
             label={t("plants.form.viabilityYears")}
             optional
             inputMode="numeric"
-            placeholder={String(viabilityYearsOf(builtin ?? (plant && { ...plant, seedViabilityYears: null })))}
+            placeholder={String(draft.viabilityDefault)}
             value={draft.viability}
             error={viabilityError}
             hint={viabilityError ? undefined : t("plants.form.viabilityHint")}
