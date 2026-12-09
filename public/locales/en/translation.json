@@ -597,7 +597,20 @@
       "change": "change",
       "strip": "Year strip",
       "until": "until {{date}}",
-      "from": "from {{date}}"
+      "from": "from {{date}}",
+      "cleared": "Clear by",
+      "computedEnd": "Computed: {{date}}",
+      "resetCleared": "Reset clearing date",
+      "removeFollowerFirst": "Remove the following crop first",
+      "plantedNeeded": "The planting date is needed for the sequence",
+      "dateTaken": "A planting with this date already stands here",
+      "raisingFrom": "Raise from {{date}}",
+      "overlap_one": "Shares {{count}} day with {{plant}}",
+      "overlap_other": "Shares {{count}} days with {{plant}}",
+      "after": "After …",
+      "afterNeedsDate": "Needs a planting date and an end",
+      "afterOf": "After {{plant}}",
+      "afterPick": "Choose a plant for afterwards"
     }
   },
   "plants": {

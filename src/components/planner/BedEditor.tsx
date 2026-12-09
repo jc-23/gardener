@@ -1,6 +1,6 @@
 import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Layer, Section, Span } from "@/lib/sequence";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -77,6 +77,8 @@ interface Props {
   turned?: boolean;
   onBack: () => void;
   onStopMode: () => void;
+  /** "Danach …": a plant is being chosen for the ground of this one (the bar asks for it). */
+  afterPlant?: Plant | null;
   onSelectCell: (x: number, y: number) => void;
   onEdit: () => void;
   onAutoFill: () => void;
@@ -105,7 +107,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, afterPlant = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -196,7 +198,16 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               : "border-gray-100 text-gray-600 dark:border-white/5 dark:text-gray-400"
         }`}
       >
-        {mode === "place" && placingPlant ? (
+        {afterPlant ? (
+          <>
+            <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold">{t("planner.sequence.afterOf", { plant: getPlantName(afterPlant.id) })}</span>
+              <span className="block text-xs sm:inline sm:pl-2">{t("planner.sequence.afterPick")}</span>
+            </span>
+            <Button size="sm" variant="secondary" onClick={onStopMode}>{t("common.cancel")}</Button>
+          </>
+        ) : mode === "place" && placingPlant ? (
           <>
             <span className="flex size-7 items-center justify-center rounded-md bg-white dark:bg-white/10">
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />

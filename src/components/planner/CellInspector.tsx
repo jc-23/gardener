@@ -1,7 +1,7 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, Bug, ChevronDown, ChevronUp, Copy, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { Apple, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, RotateCcw, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
@@ -47,6 +47,27 @@ interface Props {
   /** Mobile peek: only the actions, plus a button that expands the sheet. */
   compact?: boolean;
   onExpand?: () => void;
+  /** Crop sequences (advanced features, or a planting with a clearing date): see InspectorSequence. */
+  sequence?: InspectorSequence;
+}
+
+/** What the inspector shows and guards for a planting that may be part of a crop sequence. */
+export interface InspectorSequence {
+  /** The clearing date may be changed (advanced features); otherwise it is only shown. */
+  editable: boolean;
+  /** ISO date the planting ends by its culture time (shown while no clearing date is set). */
+  computedEnd: string | null;
+  /** ISO date its raising starts (sowing indoors before the planting date). */
+  raisingStart: string | null;
+  /** Other plantings on its ground standing at the same time, with the days they share. */
+  overlaps: Array<{ plantId: string; days: number }>;
+  /** Plantings on its ground that come later / came earlier. */
+  followers: number;
+  predecessors: number;
+  /** Another planting on the same corner already has this planting date. */
+  dateTaken: (iso: string) => boolean;
+  /** "Danach …": choose a plant for the same ground after this one; undefined = not possible (no dates). */
+  onAfter?: () => void;
 }
 
 /**
@@ -56,10 +77,12 @@ interface Props {
  * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onCopy, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onCopy, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand, sequence,
 }: Props) {
   const { t } = useTranslation();
-  const { formatNumber } = useFormat();
+  const { formatNumber, formatDate } = useFormat();
+  // Why a date change was refused (kept until another planting is inspected: the component is keyed by it).
+  const [refusal, setRefusal] = useState<string | null>(null);
   const free = isFreeBed(bed);
   const cellCm = cellSizeOf(bed, gridCellSizeCm);
   const tight = free ? tooTight(cell, plant, cellCm) : null;
@@ -191,8 +214,62 @@ export const CellInspector = memo(function CellInspector({
         <DatePicker
           label={t("planner.plantedDate")}
           value={cell.plantedDate ?? ""}
-          onChange={(e) => onUpdate({ plantedDate: e.target.value || undefined })}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (!value && sequence && sequence.predecessors + sequence.followers > 0) return setRefusal(t("planner.sequence.plantedNeeded"));
+            if (value && sequence?.dateTaken(value)) return setRefusal(t("planner.sequence.dateTaken"));
+            setRefusal(null);
+            onUpdate({ plantedDate: value || undefined });
+          }}
         />
+        {sequence && (sequence.editable || cell.clearedDate) && (
+          <div className="flex items-end gap-1">
+            <DatePicker
+              wrapperClassName="min-w-0 flex-1"
+              label={t("planner.sequence.cleared")}
+              optional
+              value={cell.clearedDate ?? ""}
+              disabled={!sequence.editable}
+              hint={!cell.clearedDate && sequence.computedEnd
+                ? <span data-computed-end data-date={sequence.computedEnd}>{t("planner.sequence.computedEnd", { date: formatDate(sequence.computedEnd) })}</span>
+                : undefined}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (!value && sequence.followers > 0) return setRefusal(t("planner.sequence.removeFollowerFirst"));
+                setRefusal(null);
+                onUpdate({ clearedDate: value || undefined });
+              }}
+            />
+            {sequence.editable && cell.clearedDate && (
+              <IconButton
+                icon={RotateCcw}
+                label={t("planner.sequence.resetCleared")}
+                className={sequence.computedEnd ? "mb-6" : undefined}
+                onClick={() => {
+                  if (sequence.followers > 0) return setRefusal(t("planner.sequence.removeFollowerFirst"));
+                  setRefusal(null);
+                  onUpdate({ clearedDate: undefined });
+                }}
+              />
+            )}
+          </div>
+        )}
+        {refusal && (
+          <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
+            <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
+            {refusal}
+          </p>
+        )}
+        {sequence?.editable && sequence.raisingStart && (
+          <p data-raising data-date={sequence.raisingStart} className="text-sm text-gray-700 dark:text-gray-300">
+            {t("planner.sequence.raisingFrom", { date: formatDate(sequence.raisingStart) })}
+          </p>
+        )}
+        {sequence?.overlaps.map((o) => (
+          <p key={o.plantId} data-overlap data-days={o.days} className="text-sm text-gray-700 dark:text-gray-300">
+            {t("planner.sequence.overlap", { count: o.days, plant: getPlantName(o.plantId) })}
+          </p>
+        ))}
         <Textarea label={t("harvest.notes")} optional placeholder={t("common.notesPlaceholder")} rows={2} value={cell.notes ?? ""} onChange={(e) => onUpdate({ notes: e.target.value || undefined })} />
       </div>
 
@@ -212,6 +289,13 @@ export const CellInspector = memo(function CellInspector({
           {t("planner.moveCell")}
         </Button>
         {copyButton}
+        {sequence?.editable && (
+          <Button variant="ghost" size="sm" onClick={sequence.onAfter} disabled={!sequence.onAfter}
+            title={sequence.onAfter ? undefined : t("planner.sequence.afterNeedsDate")}>
+            <ArrowRight size={16} aria-hidden="true" />
+            {t("planner.sequence.after")}
+          </Button>
+        )}
         <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}

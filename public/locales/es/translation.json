@@ -623,7 +623,21 @@
       "change": "cambio",
       "strip": "Franja anual",
       "until": "hasta {{date}}",
-      "from": "desde {{date}}"
+      "from": "desde {{date}}",
+      "cleared": "Retirar",
+      "computedEnd": "Calculado: {{date}}",
+      "resetCleared": "Restablecer fecha de retirada",
+      "removeFollowerFirst": "Primero elimina el cultivo siguiente",
+      "plantedNeeded": "La fecha de plantación es necesaria para la secuencia",
+      "dateTaken": "Aquí ya hay una plantación con esta fecha",
+      "raisingFrom": "Semillero desde {{date}}",
+      "overlap_one": "Comparte {{count}} día con {{plant}}",
+      "overlap_other": "Comparte {{count}} días con {{plant}}",
+      "overlap_many": "Comparte {{count}} días con {{plant}}",
+      "after": "Después …",
+      "afterNeedsDate": "Necesita fecha de plantación y un final",
+      "afterOf": "Después de {{plant}}",
+      "afterPick": "Elige una planta para después"
     }
   },
   "plants": {

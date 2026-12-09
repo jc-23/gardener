@@ -597,7 +597,20 @@
       "change": "Wechsel",
       "strip": "Jahresstreifen",
       "until": "bis {{date}}",
-      "from": "ab {{date}}"
+      "from": "ab {{date}}",
+      "cleared": "Räumen",
+      "computedEnd": "Gerechnet: {{date}}",
+      "resetCleared": "Räumtermin zurücksetzen",
+      "removeFollowerFirst": "Erst die Folgekultur entfernen",
+      "plantedNeeded": "Das Pflanzdatum wird für die Abfolge gebraucht",
+      "dateTaken": "Hier steht schon eine Pflanzung mit diesem Pflanzdatum",
+      "raisingFrom": "Anzucht ab {{date}}",
+      "overlap_one": "Steht {{count}} Tag zusammen mit {{plant}}",
+      "overlap_other": "Steht {{count}} Tage zusammen mit {{plant}}",
+      "after": "Danach …",
+      "afterNeedsDate": "Braucht ein Pflanzdatum und ein Ende",
+      "afterOf": "Nach {{plant}}",
+      "afterPick": "Pflanze für danach wählen"
     }
   },
   "plants": {

@@ -623,7 +623,21 @@
       "change": "changement",
       "strip": "Bande annuelle",
       "until": "jusqu’au {{date}}",
-      "from": "à partir du {{date}}"
+      "from": "à partir du {{date}}",
+      "cleared": "Retirer le",
+      "computedEnd": "Calculé : {{date}}",
+      "resetCleared": "Réinitialiser la date de retrait",
+      "removeFollowerFirst": "Retirez d’abord la culture suivante",
+      "plantedNeeded": "La date de plantation est nécessaire à la succession",
+      "dateTaken": "Une plantation avec cette date est déjà ici",
+      "raisingFrom": "Semis en godets dès le {{date}}",
+      "overlap_one": "Partage {{count}} jour avec {{plant}}",
+      "overlap_other": "Partage {{count}} jours avec {{plant}}",
+      "overlap_many": "Partage {{count}} jours avec {{plant}}",
+      "after": "Ensuite …",
+      "afterNeedsDate": "Nécessite une date de plantation et une fin",
+      "afterOf": "Après {{plant}}",
+      "afterPick": "Choisir une plante pour ensuite"
     }
   },
   "plants": {
