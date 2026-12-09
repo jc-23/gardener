@@ -39,6 +39,7 @@ import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
 import { blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, previewMove, type CellPos } from "@/lib/moveCell";
+import { findPlanting, plantingKey, plantingsAtCorner, refOf, refOfKey } from "@/lib/plantingRef";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
@@ -73,6 +74,23 @@ const snapBlockDrag: Modifier = ({ transform, active, activatorEvent, activeNode
     ?? blockDropTarget(block, origin, cellPx, start, transform);
   return { ...transform, x: (to.x - x) * cellPx, y: (to.y - y) * cellPx };
 };
+
+/** The planting a UI key ("x-y" or "x-y-YYYY-MM-DD") stands for. */
+function findByKey(bed: Bed, key: string): CellPlanting | undefined {
+  const ref = refOfKey(key);
+  return ref ? findPlanting(bed, ref) : undefined;
+}
+
+function bedNow(gardenId: string, bedId: string): Bed | undefined {
+  return useStore.getState().gardens.find((g) => g.id === gardenId)?.beds.find((b) => b.id === bedId);
+}
+
+/** Key of the planting with this corner and planting date in the store right now (after a change). */
+function keyNow(gardenId: string, bedId: string, x: number, y: number, plantedDate?: string): string {
+  const bed = bedNow(gardenId, bedId);
+  const c = bed && plantingsAtCorner(bed, x, y).find((p) => p.plantedDate === plantedDate);
+  return bed && c ? plantingKey(bed, c) : `${x}-${y}`;
+}
 
 export function GardenPlanner() {
   const { t } = useTranslation();
@@ -186,7 +204,7 @@ export function GardenPlanner() {
   }
 
   // The planting being moved. When it is gone (undo, "Beet leeren", removed), move mode ends.
-  const movingCell = openBed && movingKey ? openBed.cells.find((c) => `${c.cellX}-${c.cellY}` === movingKey) : undefined;
+  const movingCell = openBed && movingKey ? findByKey(openBed, movingKey) : undefined;
   if (movingKey && !movingCell) setMovingKey(null);
 
   const mode = pathMode ? "path" : movingCell ? "move" : placingPlant ? "place" : "inspect";
@@ -458,7 +476,7 @@ export function GardenPlanner() {
     if (!useStore.getState().moveCell(gid, bed.id, from, to, plant)) return false;
     const revert = () => { useStore.getState().moveCell(gid, bed.id, to, from, plant); };
     pushUndo({ label: "move", undo: revert });
-    setInspectKey(`${to.x}-${to.y}`);
+    setInspectKey(keyNow(gid, bed.id, to.x, to.y, source.plantedDate));
     setSheetOpen(true);
     revealCell(to.x, to.y);
     // Unfavourable neighbours: moved anyway, with a hint and a one-tap undo (as when placing).
@@ -494,11 +512,11 @@ export function GardenPlanner() {
     }
     const gid = activeGardenId;
     setMovingKey(null);
-    const moved = useStore.getState().moveBlock(gid, bed.id, { x: source.cellX, y: source.cellY }, tap, plant, turned);
+    const moved = useStore.getState().moveBlock(gid, bed.id, refOf(bed, source), tap, plant, turned);
     if (!moved) return false;
-    const revert = () => { useStore.getState().replaceBlock(gid, bed.id, { x: moved.cellX, y: moved.cellY }, source, moved); };
+    const revert = () => { useStore.getState().replaceBlock(gid, bed.id, refOf(bedNow(gid, bed.id) ?? bed, moved), source, moved); };
     pushUndo({ label: "move", undo: revert });
-    setInspectKey(`${moved.cellX}-${moved.cellY}`);
+    setInspectKey(keyNow(gid, bed.id, moved.cellX, moved.cellY, moved.plantedDate));
     setSheetOpen(true);
     revealCell(moved.cellX, moved.cellY);
     const neighbour = result.issues.find((i) => i.type === "antagonist" && i.messageKey === "validation.antagonistDirect");
@@ -515,7 +533,7 @@ export function GardenPlanner() {
   const handleResizeBlock = useCallback((at: CellPos, rect: Rect) => {
     const bed = openBed;
     if (!bed || !activeGardenId) return;
-    const block = bed.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = findPlanting(bed, at);
     const plant = block ? plantMap.get(block.plantId) : undefined;
     if (!plant) return;
     const gid = activeGardenId;
@@ -523,7 +541,7 @@ export function GardenPlanner() {
     if (!useStore.getState().resizeBlock(gid, bed.id, at, rect, plant)) return;
     pushUndo({ label: "resize", undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
     // A north or west handle moves the top-left, which is the block's key: keep it selected.
-    setInspectKey(`${rect.x}-${rect.y}`);
+    setInspectKey(keyNow(gid, bed.id, rect.x, rect.y, block?.plantedDate));
     setFeedback(null);
   }, [openBed, activeGardenId, plantMap, pushUndo, setInspectKey, setFeedback]);
 
@@ -534,7 +552,7 @@ export function GardenPlanner() {
   const changeBlock = useCallback((at: CellPos, label: string, change: (gid: string, bedId: string, plant: Plant) => boolean, noFitKey?: string) => {
     const bed = openBed;
     if (!bed || !activeGardenId) return;
-    const block = bed.cells.find((c) => c.cellX === at.x && c.cellY === at.y);
+    const block = findPlanting(bed, at);
     const plant = block ? plantMap.get(block.plantId) : undefined;
     if (!plant) return;
     const gid = activeGardenId;
@@ -586,7 +604,7 @@ export function GardenPlanner() {
     // Free bed: a tap anywhere on a block means the block, i.e. its top-left cell. Except on the
     // block being moved: there the tapped cell is the target (a short move south or east).
     const found = isFreeBed(bed) ? plantingAt(bed, tapX, tapY) : undefined;
-    const block = found && movingKey === `${found.cellX}-${found.cellY}` ? undefined : found;
+    const block = found && movingKey === plantingKey(bed, found) ? undefined : found;
     // Paths never go over blocks.
     if (block && pathMode) return;
     const x = block ? block.cellX : tapX;
@@ -611,7 +629,7 @@ export function GardenPlanner() {
       return;
     }
     if (movingKey) {
-      const from = parseCellKey(movingKey);
+      const from = refOfKey(movingKey);
       if (!from) { setMovingKey(null); return; }
       if (isFreeBed(bed)) {
         // Free bed: the tapped cell (also one under a planting) becomes the planting's middle (a row's start along it),
@@ -704,7 +722,7 @@ export function GardenPlanner() {
   }, [inspectKey, revealGrid, setPlacingPlant, setPathMode, setFeedback, setMovingKey, setSheetOpen]);
 
   const selectedCell = openBed && inspectKey && !placingPlant && !pathMode
-    ? openBed.cells.find((c) => `${c.cellX}-${c.cellY}` === inspectKey)
+    ? findByKey(openBed, inspectKey)
     : undefined;
 
   /** Ctrl+C / "Kopieren": remembers the selected planting as the copy; null if nothing is selected. */
@@ -757,7 +775,7 @@ export function GardenPlanner() {
         if (movingKey) {
           e.preventDefault();
           setMovingKey(null);
-        } else if (inspectKey && !placingPlant && !pathMode && openBed?.cells.some((c) => `${c.cellX}-${c.cellY}` === inspectKey)) {
+        } else if (inspectKey && !placingPlant && !pathMode && (openBed && findByKey(openBed, inspectKey))) {
           e.preventDefault();
           startMove();
         }
@@ -871,7 +889,7 @@ export function GardenPlanner() {
       const block = plantingAt(bed, x, y);
       if (block) {
         setPlacingPlant(null);
-        setInspectKey(`${block.cellX}-${block.cellY}`);
+        setInspectKey(plantingKey(bed, block));
         setSheetOpen(true);
         revealCell(block.cellX, block.cellY);
         return;
@@ -939,7 +957,8 @@ export function GardenPlanner() {
     if (!activeGardenId || !openBed) return;
     const gid = activeGardenId;
     const bedId = openBed.id;
-    removeCell(gid, bedId, cell.cellX, cell.cellY);
+    const ref = refOf(openBed, cell);
+    removeCell(gid, bedId, ref.x, ref.y, ref.planted);
     setInspectKey(null);
     setMovingKey(null);
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
@@ -1097,7 +1116,7 @@ export function GardenPlanner() {
     [seasonArchives, activeGardenId],
   );
   const totalPlants = activeGarden?.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) ?? 0;
-  const inspectedCell = openBed && inspectKey ? openBed.cells.find((c) => `${c.cellX}-${c.cellY}` === inspectKey) : undefined;
+  const inspectedCell = openBed && inspectKey ? findByKey(openBed, inspectKey) : undefined;
   const inspectedPlant = inspectedCell ? plantMap.get(inspectedCell.plantId) : undefined;
   const editingBed = bedDialog.open && bedDialog.bedId ? findBed(bedDialog.bedId) : undefined;
   const autoFillBed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -1150,11 +1169,16 @@ export function GardenPlanner() {
         onRemove={handleRemoveCell}
         onMove={startMove}
         onCopy={copyAndPaste}
-        onUpdate={(updates) => updateCell(activeGardenId, openBed.id, inspectedCell.cellX, inspectedCell.cellY, updates)}
-        onResizeBlock={(rect) => handleResizeBlock({ x: inspectedCell.cellX, y: inspectedCell.cellY }, rect)}
-        onRotate={() => handleRotate({ x: inspectedCell.cellX, y: inspectedCell.cellY })}
-        onKind={(kind) => handleKind({ x: inspectedCell.cellX, y: inspectedCell.cellY }, kind)}
-        onSpacing={(updates) => handleSpacing({ x: inspectedCell.cellX, y: inspectedCell.cellY }, updates)}
+        onUpdate={(updates) => {
+          const ref = refOf(openBed, inspectedCell);
+          updateCell(activeGardenId, openBed.id, ref.x, ref.y, updates, ref.planted);
+          // A new planting date may change the key of a planting in a sequence: keep it selected.
+          if ("plantedDate" in updates) setInspectKey(keyNow(activeGardenId, openBed.id, ref.x, ref.y, updates.plantedDate));
+        }}
+        onResizeBlock={(rect) => handleResizeBlock(refOf(openBed, inspectedCell), rect)}
+        onRotate={() => handleRotate(refOf(openBed, inspectedCell))}
+        onKind={(kind) => handleKind(refOf(openBed, inspectedCell), kind)}
+        onSpacing={(updates) => handleSpacing(refOf(openBed, inspectedCell), updates)}
         gridCellSizeCm={gridCellSizeCm}
         hideHeader={variant === "sheet"}
         compact={variant === "sheet" && !sheetFull}

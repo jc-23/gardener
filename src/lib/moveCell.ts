@@ -1,18 +1,16 @@
 import type { Bed } from "@/types/garden";
+import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import type { Plant } from "@/types/plant";
 import { anchorTopLeft, clashes, fitsPlanting, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
 
 type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm">;
 
-export interface CellPos {
-  x: number;
-  y: number;
-}
+export type { CellPos } from "@/lib/plantingRef";
 
 /** Why a planting cannot move from one cell to another (null = it can). */
 export type MoveRefusal = "empty" | "same" | "outside" | "path" | "taken" | "blocked";
 
-const at = (bed: Bed, pos: CellPos) => bed.cells.find((c) => c.cellX === pos.x && c.cellY === pos.y);
+const at = (bed: Bed, pos: CellPos) => findPlanting(bed, pos);
 
 /**
  * Checks a move within one bed: the source must hold a planting, the target
