@@ -1419,7 +1419,6 @@ export function GardenPlanner() {
   const paletteOrInspector = (variant: "desktop" | "sheet") =>
     inspectedCell && inspectedPlant && openBed && activeGardenId ? (
       <CellInspector
-        key={inspectKey ?? undefined}
         sequence={inspectorSequence(openBed, inspectedCell, inspectedPlant)}
         gardenId={activeGardenId}
         bed={openBed}

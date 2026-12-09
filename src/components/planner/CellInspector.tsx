@@ -84,8 +84,12 @@ export const CellInspector = memo(function CellInspector({
 }: Props) {
   const { t } = useTranslation();
   const { formatNumber, formatDate } = useFormat();
-  // Why a date change was refused (kept until another planting is inspected: the component is keyed by it).
-  const [refusal, setRefusal] = useState<string | null>(null);
+  // Why a date change was refused.
+  // Shown only while the same planting is inspected (the inspector is not remounted per planting: a resize that
+  // moves the corner keeps it, and its size hint, in place).
+  const [refused, setRefused] = useState<{ text: string; of: CellPlanting } | null>(null);
+  const refusal = refused && refused.of === cell ? refused.text : null;
+  const setRefusal = (text: string | null) => setRefused(text ? { text, of: cell } : null);
   // The block inspector's size hint lives here: a resize that moves the corner remounts that inspector.
   const [sizeHint, setSizeHint] = useState<SizeHint | null>(null);
   const free = isFreeBed(bed);
