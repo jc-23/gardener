@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MouseEventHandler, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { isGroup, milpaLayout, milpaSettings, type Pt } from "@/lib/plantGroup";
 import { groupCountsText, groupLabel } from "./groupText";
 import { useTranslation } from "react-i18next";
@@ -232,6 +232,11 @@ function SeqTag({ text, leaving }: { text: string; leaving: boolean }) {
 
 interface EditableGridProps {
   bed: Bed;
+  /**
+   * Mouse only: a right click on cell (x, y) at the pointer (clientX, clientY). A block reports its
+   * top-left cell. Returning true means the planner shows its own menu (the browser's is suppressed).
+   */
+  onContextMenuAt?: (x: number, y: number, clientX: number, clientY: number) => boolean;
   plantMap: Map<string, Plant>;
   getPlantName: (id: string) => string;
   mode: GridMode;
@@ -346,7 +351,13 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey, onContextMenuAt }: EditableGridProps) {
+  // Right click (mouse only): one listener for every cell and block of the grid.
+  const onContextMenu = finePointer && onContextMenuAt ? (e: ReactMouseEvent<HTMLDivElement>) => {
+    const hit = (e.target as HTMLElement).closest<HTMLElement>("[data-x][data-y]");
+    if (!hit || !e.currentTarget.contains(hit)) return;
+    if (onContextMenuAt(Number(hit.dataset.x), Number(hit.dataset.y), e.clientX, e.clientY)) e.preventDefault();
+  } : undefined;
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -376,7 +387,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
 
   if (free) {
     return (
-      <div ref={wrapRef} data-bed-grid className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
+      <div ref={wrapRef} data-bed-grid onContextMenu={onContextMenu} className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
         <FreeBedCells
           bed={shownBed}
           seq={seqView ? { view: seqView, keyOf: (c) => plantingKey(bed, c), onSelectKey } : undefined}
@@ -453,7 +464,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
 
   return (
     // flex + mx-auto: centred while it fits, scrolls from the left edge once zoomed wider.
-    <div ref={wrapRef} data-bed-grid className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
+    <div ref={wrapRef} data-bed-grid onContextMenu={onContextMenu} className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
       <div
         role="group"
         aria-label={t("planner.gridLabel", { name: bed.name, cols: bed.width, rows: bed.height })}
