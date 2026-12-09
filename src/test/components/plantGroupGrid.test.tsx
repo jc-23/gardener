@@ -3,6 +3,7 @@ import { render, within, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n as I18n } from "i18next";
 import { YearStrip } from "@/components/planner/YearStrip";
+import { MiniBedGrid } from "@/components/planner/BedGrid";
 import { plantingSpan } from "@/lib/sequence";
 import { bedSections } from "@/lib/sequence";
 import { newMilpaGroup } from "@/lib/plantGroup";
@@ -58,5 +59,21 @@ describe("a milpa group in the bed", () => {
     expect(within(strip).getByText(/^Milpa-Beet · Cinema/)).toBeInTheDocument();
     // Pumpkin is raised indoors before planting out with the group.
     expect(strip.querySelectorAll("[data-raising]")).toHaveLength(1);
+  });
+});
+
+describe("a milpa group in the overview miniature", () => {
+  it("shows the corn, bean and squash where they stand, not one corn icon", () => {
+    const { container } = render(<MiniBedGrid bed={bed([milpa()])} plantMap={gridPlantMap} conflicts={new Map()} />);
+    const [block] = container.querySelectorAll<HTMLElement>("[data-block]");
+    expect(block.querySelectorAll("[data-corn]")).toHaveLength(24);
+    expect(block.querySelectorAll("[data-bean]")).toHaveLength(24);
+    expect(block.querySelectorAll("[data-squash]")).toHaveLength(3);
+    // The squash sits between the two corn rows (60 cm), centred across the 120 cm bed.
+    const corn = [...block.querySelectorAll<HTMLElement>("[data-corn]")].map((e) => parseFloat(e.style.left) + parseFloat(e.style.width) / 2);
+    const squash = [...block.querySelectorAll<HTMLElement>("[data-squash]")].map((e) => parseFloat(e.style.left) + parseFloat(e.style.width) / 2);
+    const rows = [...new Set(corn)].sort((a, b) => a - b);
+    expect(rows).toHaveLength(2);
+    for (const s of squash) expect(s).toBeCloseTo((rows[0] + rows[1]) / 2, 5);
   });
 });
