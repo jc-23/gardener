@@ -28,7 +28,13 @@ export function isGroup(c: Pick<CellPlanting, "kind" | "group">): boolean {
 }
 
 export function milpaSettings(g: Pick<PlantGroup, "settings">): MilpaSettings {
-  return { ...MILPA_DEFAULTS, ...g.settings };
+  const out = { ...MILPA_DEFAULTS };
+  for (const key of Object.keys(out) as (keyof MilpaSettings)[]) {
+    const v = g.settings?.[key];
+    // A distance must be positive (a zero step would place endlessly); beans per corn may be 0.
+    if (typeof v === "number" && Number.isFinite(v) && (key === "beansPerCorn" ? v >= 0 : v > 0)) out[key] = v;
+  }
+  return out;
 }
 
 /** A new milpa group with the catalogue crops; offsets stay at the defaults. */

@@ -173,6 +173,11 @@ export function bedPlantTotal(bed: Bed, plantMap: Map<string, Plant> | null, gri
   if (!isFreeBed(bed)) return bed.cells.reduce((n, c) => n + (c.perStation ?? 1), 0);
   let total = 0;
   for (const c of bed.cells) {
+    if (isGroup(c)) {
+      // A group counts the members whose plant still exists, also when its main plant is gone.
+      for (const m of memberCounts(c, bed.cellSizeCm ?? FREE_CELL_CM)) if (plantMap?.has(m.member.plantId)) total += m.count;
+      continue;
+    }
     const plant = plantMap?.get(c.plantId);
     if (plant) total += plantCount(c, plant, bed, gridCellSizeCm);
   }
@@ -659,6 +664,8 @@ export function rotatePlanting(bed: Bed, c: CellPlanting, plant: Spacing): CellP
  */
 export function switchKind(bed: Bed, c: CellPlanting, plant: Spacing, kind: PlantingKind): CellPlanting | null {
   if (kindOf(c) === kind) return { ...c, kind };
+  // A plant group stays a group: it is no row or single.
+  if (isGroup(c) || kind === "group") return null;
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   let next: CellPlanting;
   if (kind === "single") {
@@ -681,6 +688,8 @@ export function switchKind(bed: Bed, c: CellPlanting, plant: Spacing, kind: Plan
 export function refitSpacing(bed: Bed, c: CellPlanting, updates: Partial<CellPlanting>, plant: Spacing): CellPlanting {
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const next: CellPlanting = { ...c, ...updates };
+  // A plant group has no spacing rule of its own: its size stays.
+  if (isGroup(next)) return next;
   const fp = footprint(next, plant, cs);
   let sized: CellPlanting;
   if (kindOf(next) === "single") sized = { ...next, spanX: fp.w, spanY: fp.h };
@@ -879,7 +888,8 @@ export function clipBed(
     const inAcross = length ? { ...c, cellX: across.x } : { ...c, cellY: across.y };
     const room = length ? height - r.y : width - r.x;
     const next = withLength(inAcross, Math.min(rowLengthCells(c), room));
-    if (room < (plant ? minLength(c, plant, cs) : 1) || !rectInBed(sized, rectOf(next)) || !free(next)) {
+    const least = isGroup(c) ? groupMinCells(c, cs).along : plant ? minLength(c, plant, cs) : 1;
+    if (room < least || !rectInBed(sized, rectOf(next)) || !free(next)) {
       removed.push(c);
       return;
     }
