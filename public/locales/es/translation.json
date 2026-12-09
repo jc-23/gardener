@@ -622,6 +622,7 @@
     "cropListHarvest": "cosecha {{range}}",
     "cropListHarvestOver": "cosecha terminada ({{range}})",
     "cropListHarvestLate": "cosecha {{range}} · cosechar ya",
+    "cropListLegend": { "raising": "Semillero", "stand": "En el bancal", "harvest": "Cosecha", "today": "Hoy" },
     "sequence": {
       "sections": "Secciones del año",
       "empty": "vacío",

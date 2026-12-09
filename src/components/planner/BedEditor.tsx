@@ -383,7 +383,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* Side pane only: on phones the same crops are one tap away in the grid. */}
       {sideBySide && bed.cells.length > 0 && (
         <div className="hidden @2xl:block">
-          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} />
+          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year} />
         </div>
       )}
       </div>

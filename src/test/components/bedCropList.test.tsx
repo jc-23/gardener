@@ -1,0 +1,68 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { BedCropList } from "@/components/planner/BedCropList";
+import plantsData from "@/data/plants.json";
+import type { Plant } from "@/types/plant";
+import type { Bed, CellPlanting } from "@/types/garden";
+import { useStore } from "@/store";
+
+vi.mock("react-i18next", async (orig) => {
+  const actual = await orig<typeof import("react-i18next")>();
+  return { ...actual, useTranslation: () => ({ t: (k: string, o?: object) => (o ? `${k} ${JSON.stringify(o)}` : k), i18n: { language: "de" } }) };
+});
+
+const plants = plantsData as unknown as Plant[];
+const plantMap = new Map(plants.map((p) => [p.id, p]));
+const names: Record<string, string> = { tomato: "Tomate", lambs_lettuce: "Feldsalat" };
+const block = (y: number, over: Partial<CellPlanting>): CellPlanting => ({ cellX: 0, cellY: y, plantId: "tomato", spanX: 6, spanY: 6, rowDir: "length", ...over });
+const bed = (cells: CellPlanting[]): Bed => ({ id: "b", name: "B", x: 0, y: 0, width: 12, height: 50, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed", cells });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 6, 15, 12));
+  useStore.setState({ lastFrostDate: "2026-05-18", gridCellSizeCm: 30 });
+});
+afterEach(() => vi.useRealTimers());
+
+const show = (b: Bed, year?: number, onSelectCell = () => {}) =>
+  render(<BedCropList bed={b} plantMap={plantMap} getPlantName={(id) => names[id] ?? id} onSelectCell={onSelectCell} year={year} />);
+const rows = () => screen.getAllByRole("listitem");
+
+describe("BedCropList", () => {
+  it("names each row by plant and variety", () => {
+    show(bed([block(0, { variety: "Ochsenherz", plantedDate: "2026-05-20" }), block(10, {})]));
+    const texts = rows().map((li) => li.querySelector("[data-crop-name]")!.textContent);
+    expect(texts).toContain("Tomate Ochsenherz");
+    expect(texts).toContain("Tomate");
+  });
+
+  it("draws a year bar per row: raising, standing, harvest and today", () => {
+    show(bed([block(0, { variety: "Ochsenherz", plantedDate: "2026-05-20" })]), 2026);
+    const [li] = rows();
+    expect(li.querySelector("[data-raising]")).not.toBeNull();
+    expect(li.querySelector("[data-stand]")).not.toBeNull();
+    expect(li.querySelector("[data-harvest]")).not.toBeNull();
+    expect(li.querySelector("[data-today]")).not.toBeNull();
+    expect(li.querySelector("[data-runs-on]")).toBeNull();
+  });
+
+  it("marks no today in another year and an arrow for a crop into the next year", () => {
+    show(bed([block(0, { plantId: "lambs_lettuce", plantedDate: "2027-11-01" })]), 2027);
+    const [li] = rows();
+    expect(li.querySelector("[data-today]")).toBeNull();
+    expect(li.querySelector("[data-runs-on]")).not.toBeNull();
+  });
+
+  it("has a month header and a legend", () => {
+    show(bed([block(0, {})]));
+    expect(document.querySelectorAll("[data-month]")).toHaveLength(12);
+    for (const k of ["raising", "stand", "harvest", "today"]) expect(screen.getByText(`planner.cropListLegend.${k}`)).toBeDefined();
+  });
+
+  it("selects the row's first planting", () => {
+    const onSelect = vi.fn();
+    show(bed([block(20, { variety: "Ochsenherz" }), block(30, { variety: "Ochsenherz" })]), undefined, onSelect);
+    fireEvent.click(rows()[0].querySelector("button")!);
+    expect(onSelect).toHaveBeenCalledWith(0, 20);
+  });
+});
