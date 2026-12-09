@@ -1055,7 +1055,7 @@ export function GardenPlanner() {
     if (!bed) return;
     if (isFreeBed(bed)) {
       // Dropped on a block: select it (as a tap while placing), never a second planting under it.
-      const block = plantingAt(bed, x, y);
+      const block = plantingAt(bed, x, y, shown && bed.id === openBed?.id ? (c) => shown.has(c) : undefined);
       if (block) {
         setPlacingPlant(null);
         setInspectKey(plantingKey(bed, block));
@@ -1064,7 +1064,8 @@ export function GardenPlanner() {
         return;
       }
     }
-    if (bed.cells.some((c) => c.cellX === x && c.cellY === y)) {
+    // Crop sequences: only what the chosen section shows makes the cell busy.
+    if (bed.cells.some((c) => c.cellX === x && c.cellY === y && (!shown || bed.id !== openBed?.id || shown.has(c)))) {
       setFeedback(t("planner.cellTaken"));
       return;
     }

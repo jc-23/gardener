@@ -96,3 +96,33 @@ test("dragging the shown kale moves the kale, not the potatoes under it", async 
     ["kale", 2],
   ]);
 });
+
+test("a plant from the palette lands on a cell that is busy only in another section", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const grid = {
+    id: "g6", name: "Beet 6", x: 0, y: 0, width: 4, height: 2, environmentType: "outdoor_bed",
+    cells: [
+      { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
+      { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-07-20", clearedDate: "2027-02-15" },
+      // Potatoes until 20 July: the cell looks empty in autumn.
+      { cellX: 1, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
+    ],
+  };
+  await seed(page, grid, "g6");
+  await sections(page).getByRole("button").last().click();
+  const palette = page.locator("aside");
+  await palette.getByPlaceholder("Pflanzen suchen …").fill("Feldsalat");
+  const item = palette.getByRole("button", { name: /Feldsalat/ }).first();
+  const ib = (await item.boundingBox())!;
+  // Grid beds collide by the 48 px drag image, which starts at the item's left edge: grab it there.
+  await page.mouse.move(ib.x + 24, ib.y + ib.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(ib.x - 16, ib.y + ib.height / 2, { steps: 5 });
+  // The placing bar appears at drag start and shifts the grid: aim only now.
+  await expect(page.getByText("Feldsalat setzen").first()).toBeVisible();
+  const target = (await page.locator('[data-bed-grid] button[data-x="1"][data-y="0"]').first().boundingBox())!;
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByText(/schon bepflanzt/)).toHaveCount(0);
+  await expect.poll(async () => (await stored(page)).filter((c) => (c as { cellX?: number }).cellX === 1).map((c) => c.plantId)).toEqual(["potato", "lambs_lettuce"]);
+});
