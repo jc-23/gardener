@@ -93,6 +93,71 @@ describe("placing a single: turn and tight", () => {
   });
 });
 
+describe("pasting a copy of a too tight planting", () => {
+  const cabbage = plants.find((p) => p.id === "cabbage")!; // 50 × 60 cm → 5 × 6 cells
+  const tight: CellPlanting = { cellX: 0, cellY: 0, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 5, variety: "Kalibos" };
+
+  it("grows back to full size where that fits", () => {
+    expect(previewPaste(freeBed(20, 20), { x: 10, y: 10 }, tight, cabbage))
+      .toMatchObject({ planting: { spanX: 5, spanY: 6, variety: "Kalibos" }, fits: true, tight: false });
+  });
+
+  it("stays tight only where the full size does not fit", () => {
+    // A 5-cell gap between two blocks: 5 × 5, marked too tight.
+    const gap = freeBed(20, 20, [block(0, 0, 20, 5), block(0, 10, 20, 10)]);
+    expect(previewPaste(gap, { x: 10, y: 7 }, tight, cabbage)).toMatchObject({ planting: { spanX: 5, spanY: 5 }, fits: true, tight: true });
+  });
+
+  it("grows after turning, and a row grows only across", () => {
+    expect(pastedPlanting(freeBed(20, 20), { x: 10, y: 10 }, tight, cabbage, true)).toMatchObject({ rowDir: "width", spanX: 6, spanY: 5 });
+    const row: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 2, spanY: 8 };
+    expect(pastedPlanting(freeBed(12, 20), { x: 6, y: 5 }, row, carrot)).toMatchObject({ spanX: 3, spanY: 8 });
+  });
+});
+
+describe("moving a too tight planting", () => {
+  const cabbage = plants.find((p) => p.id === "cabbage")!; // 50 × 60 cm → 5 × 6 cells
+  const tight: CellPlanting = { cellX: 0, cellY: 0, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 5 };
+
+  it("grows back where there is room, stays tight where not", () => {
+    expect(movedPlanting(freeBed(20, 20, [tight]), tight, { x: 10, y: 10 }, cabbage))
+      .toMatchObject({ planting: { spanX: 5, spanY: 6 }, fits: true, tight: false });
+    const gap = freeBed(20, 20, [tight, block(6, 0, 14, 5), block(6, 10, 14, 10)]);
+    expect(movedPlanting(gap, tight, { x: 10, y: 7 }, cabbage)).toMatchObject({ planting: { spanX: 5, spanY: 5 }, fits: true, tight: true });
+  });
+});
+
+describe("moving a row: shortened to the room", () => {
+  it("ends before an obstacle instead of being refused", () => {
+    const src: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 12 };
+    const bed = freeBed(12, 20, [src, block(4, 14, 8, 6)]);
+    expect(movedPlanting(bed, src, { x: 6, y: 5 }, carrot)).toMatchObject({ planting: { cellX: 5, cellY: 5, spanY: 9 }, fits: true, tight: false });
+  });
+});
+
+describe("placing a row too tight", () => {
+  it("narrower across where the full width does not fit, as long as possible", () => {
+    // A 2-cell strip (20 cm) for a carrot row that needs 3 (30 cm).
+    const strip = freeBed(12, 20, [block(0, 0, 5, 20), block(7, 0, 5, 20)]);
+    const row = newPlanting(strip, { x: 5, y: 2 }, { cellX: 0, cellY: 0, plantId: "carrot", kind: "row" }, carrot);
+    expect(row).toMatchObject({ kind: "row", rowDir: "length", cellX: 5, spanX: 2, spanY: 10 });
+    expect(previewPlace(strip, { x: 6, y: 2 }, { cellX: 0, cellY: 0, plantId: "carrot", kind: "row" }, carrot))
+      .toMatchObject({ planting: { cellX: 5, spanX: 2 }, fits: true, tight: true });
+  });
+
+  it("full width first, shorter if need be", () => {
+    // Room for the full width, but only 6 cells long: a shorter full-width row, not a narrower long one.
+    const short = freeBed(12, 20, [block(0, 8, 12, 12)]);
+    expect(newPlanting(short, { x: 6, y: 2 }, { cellX: 0, cellY: 0, plantId: "carrot", kind: "row" }, carrot))
+      .toMatchObject({ spanX: 3, spanY: 6 });
+  });
+
+  it("never below the limit", () => {
+    const one = freeBed(12, 20, [block(0, 0, 5, 20), block(6, 0, 6, 20)]);
+    expect(newPlanting(one, { x: 5, y: 2 }, { cellX: 0, cellY: 0, plantId: "carrot", kind: "row" }, carrot)).toBeNull();
+  });
+});
+
 describe("pasting and moving: turn and tight", () => {
   const row: CellPlanting = { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8 };
 

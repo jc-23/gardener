@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
-import { anchorMoveTarget, blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, snapMoveTarget } from "@/lib/moveCell";
+import { anchorMoveTarget, blockDragTarget, dragTap, blockDropTarget, moveDropOutcome, moveRefusal, snapMoveTarget } from "@/lib/moveCell";
+import { anchorTopLeft } from "@/lib/blocks";
+import type { CellPlanting } from "@/types/garden";
 import type { Bed, Garden } from "@/types/garden";
 
 const tomato = { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", plantedDate: "2026-05-01", notes: "3 Pflanzen" };
@@ -171,5 +173,18 @@ describe("blockDragTarget: one rule for the drag preview and the drop", () => {
 
   it("pointer outside the bed: null (the drop cancels, the preview does not snap)", () => {
     expect(blockDragTarget(block, bedSize, origin, 20, start, { x: -200, y: 0 })).toBeNull();
+  });
+});
+
+describe("dragTap", () => {
+  const cases: [string, CellPlanting, { x: number; y: number }][] = [
+    ["single", { cellX: 0, cellY: 0, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 6 }, { x: 4, y: 6 }],
+    ["row along", { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8 }, { x: 3, y: 3 }],
+    ["row across", { cellX: 0, cellY: 0, plantId: "carrot", kind: "row", rowDir: "width", spanX: 8, spanY: 3 }, { x: 2, y: 4 }],
+  ];
+  it.each(cases)("%s: the tap whose anchor is the drop's top-left", (_, c, tap) => {
+    const to = { x: 2, y: 3 };
+    expect(dragTap(to, c)).toEqual(tap);
+    expect(anchorTopLeft({ w: c.spanX!, h: c.spanY! }, c.kind!, c.rowDir!, dragTap(to, c))).toEqual(to);
   });
 });
