@@ -6,7 +6,12 @@ import { GardenPlanner } from "@/components/planner/GardenPlanner";
 import { ToastProvider } from "@/components/ui/Toast";
 import { useStore } from "@/store";
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
+import { addDays } from "date-fns";
+import plantsData from "@/data/plants.json";
+import type { Plant } from "@/types/plant";
+import { toISODate } from "@/lib/format";
 
+const plants = (plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[]);
 const potato = (x: number): CellPlanting => ({ cellX: x, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" });
 // Kale stands over the winter: its computed end (75 days) is too early, so the clearing date is set.
 const kale = (x: number): CellPlanting => ({ cellX: x, cellY: 0, plantId: "kale", plantedDate: "2026-07-20", clearedDate: "2027-02-15" });
@@ -60,15 +65,16 @@ describe("planner with a crop sequence (Beet 4)", () => {
 
 describe("placing a following crop in a later section", () => {
   const potatoBlock: CellPlanting = { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", kind: "single", rowDir: "length", spanX: 6, spanY: 6 };
-  // A bed shows its sections only with a crop sequence: radish, then lettuce on another part of it.
-  const radishBlock: CellPlanting = { cellX: 8, cellY: 8, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01", kind: "single", spanX: 3, spanY: 3 };
-  const lettuceBlock: CellPlanting = { ...radishBlock, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" };
+  // A bed shows its sections only with a crop sequence: radish, then lettuce on another part of it. Their
+  // change in October starts a section without the potatoes.
+  const radishBlock: CellPlanting = { cellX: 8, cellY: 8, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-10-01", kind: "single", spanX: 3, spanY: 3 };
+  const lettuceBlock: CellPlanting = { ...radishBlock, plantId: "lettuce", plantedDate: "2026-10-01", clearedDate: "2026-11-15" };
   const freeBed = (): Bed => ({ id: "f", name: "Frei", x: 0, y: 1, width: 12, height: 12, layout: "free", cellSizeCm: 10, cells: [potatoBlock, radishBlock, lettuceBlock], paths: [], environmentType: "outdoor_bed" });
   const gridBed = (): Bed => ({ id: "r", name: "Raster", x: 0, y: 2, width: 2, height: 1, environmentType: "outdoor_bed",
     cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" },
-      { cellX: 1, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" },
-      { cellX: 1, cellY: 0, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" }] });
-  const lastSection = () => screen.getAllByRole("button", { name: /planner\.sequence\.empty/ }).at(-1)!;
+      { cellX: 1, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-10-01" },
+      { cellX: 1, cellY: 0, plantId: "lettuce", plantedDate: "2026-10-01", clearedDate: "2026-11-15" }] });
+  const lastSection = () => within(screen.getByRole("group", { name: "planner.sequence.sections" })).getAllByRole("button").at(-1)!;
 
   it("free bed: kale on the potato ground after its end; undo restores both", async () => {
     seed([freeBed()]);
@@ -80,8 +86,8 @@ describe("placing a following crop in a later section", () => {
     const cells = bedNow("f").cells;
     expect(cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
       ["potato", "2026-04-10", "2026-08-08"],
-      ["radish", "2026-04-01", "2026-05-01"],
-      ["lettuce", "2026-05-01", "2026-06-15"],
+      ["radish", "2026-04-01", "2026-10-01"],
+      ["lettuce", "2026-10-01", "2026-11-15"],
       ["kale", "2026-08-08", undefined],
     ]);
     await userEvent.keyboard("{Control>}z{/Control}");
@@ -121,7 +127,8 @@ describe("neighbours count only within the chosen section", () => {
     seed([bed()]);
     const { cell, unmount } = renderPlanner("n");
     const bar = screen.getByRole("group", { name: "planner.sequence.sections" });
-    await userEvent.click(within(bar).getByRole("button", { name: /tomato/i }));
+    await userEvent.click(within(bar).getAllByRole("button").at(-1)!);
+    expect(cell(0, 0).getAttribute("aria-label")).toMatch(/potato/i);
     expect(cell(1, 0).getAttribute("aria-label")).toMatch(/tomato/i);
     expect(cell(1, 0).getAttribute("aria-label")).not.toMatch(/planner\.conflictWith/);
     unmount();
@@ -139,7 +146,7 @@ describe("review fixes", () => {
         { cellX: 1, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" },
         { cellX: 1, cellY: 0, plantId: "spinach", plantedDate: "2026-05-01", clearedDate: "2026-06-15" }] }]);
     const { cell } = renderPlanner("z", "lettuce");
-    await userEvent.click(screen.getAllByRole("button", { name: /planner\.sequence\.empty/ })[0]);
+    await userEvent.click(within(screen.getByRole("group", { name: "planner.sequence.sections" })).getAllByRole("button")[0]);
     await userEvent.click(cell(0, 0));
     const cells = bedNow("z").cells;
     expect(cells.find((c) => c.plantId === "zucchini")).toBeDefined();
@@ -166,12 +173,14 @@ describe("final review fixes", () => {
   const kaleTo = (x: number, planted: string): CellPlanting => ({ cellX: x, cellY: 0, plantId: "kale", plantedDate: planted, clearedDate: "2027-02-15" });
 
   it("grid, later section: a crop of the cell later on stays, the new one ends before it", async () => {
-    seed([{ id: "l", name: "L", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
-      cells: [potato(0), kaleTo(0, "2026-07-20"), kaleTo(1, "2026-09-15")] }]);
+    // (2, 0) changes crops in September, which makes August a section of its own.
+    seed([{ id: "l", name: "L", x: 0, y: 0, width: 3, height: 1, environmentType: "outdoor_bed",
+      cells: [potato(0), kaleTo(0, "2026-07-20"), kaleTo(1, "2026-09-15"),
+        { ...potato(2), clearedDate: "2026-09-15" }, kaleTo(2, "2026-09-15")] }]);
     const { cell } = renderPlanner("l", "lettuce");
-    // Sections: Jan–Mar empty, Apr–Jun, Jul change, Aug, Sep change, Oct–Dec.
+    // Sections: Jan–Jun, Jul change, Aug, Sep change, Oct–Dec.
     const bar = screen.getByRole("group", { name: "planner.sequence.sections" });
-    await userEvent.click(within(bar).getAllByRole("button")[3]);
+    await userEvent.click(within(bar).getAllByRole("button")[2]);
     await userEvent.click(cell(1, 0));
     const at1 = bedNow("l").cells.filter((c) => c.cellX === 1);
     expect(at1.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
@@ -182,11 +191,11 @@ describe("final review fixes", () => {
 
   it("an earlier crop of the cell without clearing date gets its computed end; nothing is refused", async () => {
     seed([{ id: "e", name: "E", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
-      cells: [potato(0), kaleTo(0, "2026-07-20"), { cellX: 1, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }] }], false);
+      cells: [potato(0), kaleTo(0, "2026-07-20"), { cellX: 1, cellY: 0, plantId: "potato", plantedDate: "2026-03-01" }] }], false);
     const { cell } = renderPlanner("e", "lettuce");
     await userEvent.click(cell(1, 0)); // December: the potatoes of (1, 0) are long gone
     const at1 = bedNow("e").cells.filter((c) => c.cellX === 1);
-    expect(at1.map((c) => [c.plantId, c.clearedDate])).toEqual([["potato", "2026-08-08"], ["lettuce", undefined]]);
+    expect(at1.map((c) => [c.plantId, c.clearedDate])).toEqual([["potato", "2026-06-29"], ["lettuce", undefined]]);
   });
 
   it("advanced features, a dated bed without a sequence: no section bar, the planting is shown", () => {
@@ -195,5 +204,70 @@ describe("final review fixes", () => {
     const { cell } = renderPlanner("s");
     expect(screen.queryByRole("group", { name: "planner.sequence.sections" })).toBeNull();
     expect(cell(0, 0)).toHaveAttribute("aria-label", expect.stringMatching(/lettuce/i));
+  });
+});
+
+describe("„Davor …“: a crop before the selected one", () => {
+  const zucchini: CellPlanting = { cellX: 0, cellY: 0, plantId: "zucchini", plantedDate: "2026-05-20" };
+  const gridBed = (cells: CellPlanting[]): Bed => ({ id: "d", name: "D", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed", cells });
+  const before = () => screen.getByRole("button", { name: "planner.sequence.before" });
+  const pick = async (name: RegExp) => {
+    const palette = within(document.querySelector("aside")!);
+    await userEvent.type(palette.getByRole("searchbox"), "spinach");
+    await userEvent.click((await palette.findAllByRole("button", { name }))[0]);
+  };
+  const dates = () => bedNow("d").cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate]);
+
+  it("grid: spinach cleared the day the zucchini is planted, from its culture time before; one undo", async () => {
+    seed([gridBed([zucchini])]);
+    const { cell } = renderPlanner("d");
+    await userEvent.click(cell(0, 0));
+    await userEvent.click(before());
+    await pick(/spinach/i);
+    const days = plants.find((p) => p.id === "spinach")!.harvestDaysMax;
+    expect(dates()).toEqual([
+      ["zucchini", "2026-05-20", undefined],
+      ["spinach", toISODate(addDays(new Date("2026-05-20T00:00:00"), -days)), "2026-05-20"],
+    ]);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(bedNow("d").cells).toEqual([zucchini]);
+  });
+
+  it("starts no earlier than the end of a crop already before", async () => {
+    seed([gridBed([zucchini, { cellX: 0, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" }])]);
+    const { cell } = renderPlanner("d");
+    await userEvent.click(within(screen.getByRole("group", { name: "planner.sequence.sections" })).getAllByRole("button").at(-1)!);
+    await userEvent.click(cell(0, 0));
+    await userEvent.click(before());
+    await pick(/spinach/i);
+    expect(dates().at(-1)).toEqual(["spinach", "2026-05-01", "2026-05-20"]);
+  });
+
+  it("no room: a crop runs right up to the selected one", async () => {
+    seed([gridBed([zucchini, { cellX: 0, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-20" }])]);
+    const { cell } = renderPlanner("d");
+    await userEvent.click(within(screen.getByRole("group", { name: "planner.sequence.sections" })).getAllByRole("button").at(-1)!);
+    await userEvent.click(cell(0, 0));
+    await userEvent.click(before());
+    await pick(/spinach/i);
+    expect(bedNow("d").cells).toHaveLength(2);
+    expect(screen.getByText("planner.noRoomHere")).toBeInTheDocument();
+  });
+
+  it("free bed: on the ground of the selected planting", async () => {
+    seed([{ id: "d", name: "D", x: 0, y: 0, width: 12, height: 12, layout: "free", cellSizeCm: 10, paths: [], environmentType: "outdoor_bed",
+      cells: [{ ...zucchini, kind: "single", spanX: 12, spanY: 12 }] }]);
+    const { grid } = renderPlanner("d");
+    await userEvent.click(grid().querySelector<HTMLElement>("[data-block]")!);
+    await userEvent.click(before());
+    await pick(/spinach/i);
+    expect(bedNow("d").cells.map((c) => [c.plantId, c.clearedDate])).toEqual([["zucchini", undefined], ["spinach", "2026-05-20"]]);
+  });
+
+  it("needs a planting date", async () => {
+    seed([gridBed([{ cellX: 0, cellY: 0, plantId: "zucchini" }])]);
+    const { cell } = renderPlanner("d");
+    await userEvent.click(cell(0, 0));
+    expect(before()).toBeDisabled();
   });
 });

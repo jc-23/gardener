@@ -79,8 +79,8 @@ interface Props {
   turned?: boolean;
   onBack: () => void;
   onStopMode: () => void;
-  /** "Danach …": a plant is being chosen for the ground of this one (the bar asks for it). */
-  afterPlant?: Plant | null;
+  /** "Danach …" / "Davor …": a plant is being chosen for the ground of this one (the bar asks for it). */
+  sequencePick?: { dir: "after" | "before"; plant: Plant | null } | null;
   onSelectCell: (x: number, y: number) => void;
   onEdit: () => void;
   onAutoFill: () => void;
@@ -109,7 +109,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, afterPlant = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -207,12 +207,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               : "border-gray-100 text-gray-600 dark:border-white/5 dark:text-gray-400"
         }`}
       >
-        {afterPlant ? (
+        {sequencePick?.plant ? (
           <>
-            <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+            {sequencePick.dir === "after" ? <ArrowRight size={18} aria-hidden="true" className="shrink-0" /> : <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />}
             <span className="min-w-0 flex-1">
-              <span className="font-semibold">{t("planner.sequence.afterOf", { plant: getPlantName(afterPlant.id) })}</span>
-              <span className="block text-xs sm:inline sm:pl-2">{t("planner.sequence.afterPick")}</span>
+              <span className="font-semibold">{t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}</span>
+              <span className="block text-xs sm:inline sm:pl-2">{t(`planner.sequence.${sequencePick.dir}Pick`)}</span>
             </span>
             <Button size="sm" variant="secondary" onClick={onStopMode}>{t("common.cancel")}</Button>
           </>

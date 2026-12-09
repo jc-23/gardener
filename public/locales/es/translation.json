@@ -652,10 +652,14 @@
       "overlap_one": "Comparte {{count}} día con {{plant}}",
       "overlap_other": "Comparte {{count}} días con {{plant}}",
       "overlap_many": "Comparte {{count}} días con {{plant}}",
-      "after": "Después …",
+      "before": "Cultivo previo …",
+      "beforeNeedsDate": "Necesita una fecha de plantación",
+      "beforeOf": "Cultivo previo a {{plant}}",
+      "beforePick": "Elige una planta",
+      "after": "Cultivo siguiente …",
       "afterNeedsDate": "Necesita fecha de plantación y un final",
-      "afterOf": "Después de {{plant}}",
-      "afterPick": "Elige una planta para después",
+      "afterOf": "Cultivo siguiente a {{plant}}",
+      "afterPick": "Elige una planta",
       "dateOrder": "La fecha no encaja con el orden de los cultivos"
     },
     "group": {
