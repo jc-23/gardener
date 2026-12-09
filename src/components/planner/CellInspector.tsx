@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, RotateCcw, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { Apple, ArrowLeft, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, RotateCcw, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
@@ -71,6 +71,8 @@ export interface InspectorSequence {
   dateTaken: (iso: string) => boolean;
   /** "Danach …": choose a plant for the same ground after this one; undefined = not possible (no dates). */
   onAfter?: () => void;
+  /** "Davor …": the same for a crop up to this one's planting date; undefined = no planting date. */
+  onBefore?: () => void;
 }
 
 /**
@@ -301,6 +303,13 @@ export const CellInspector = memo(function CellInspector({
           {t("planner.moveCell")}
         </Button>
         {copyButton}
+        {sequence?.editable && (
+          <Button variant="ghost" size="sm" onClick={sequence.onBefore} disabled={!sequence.onBefore}
+            title={sequence.onBefore ? undefined : t("planner.sequence.beforeNeedsDate")}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t("planner.sequence.before")}
+          </Button>
+        )}
         {sequence?.editable && (
           <Button variant="ghost" size="sm" onClick={sequence.onAfter} disabled={!sequence.onAfter}
             title={sequence.onAfter ? undefined : t("planner.sequence.afterNeedsDate")}>
