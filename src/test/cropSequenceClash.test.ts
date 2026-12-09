@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { create } from "zustand";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
-import { clashes, fitsPlanting } from "@/lib/blocks";
+import { clashes, fitsPlanting, overlapsInTime } from "@/lib/blocks";
 import { moveRefusal } from "@/lib/moveCell";
 import { encodeGardenToUrl, decodeGardenFromUrl, importTemplateToStore } from "@/lib/sharing";
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
@@ -40,6 +40,23 @@ describe("collision checks follow clashes", () => {
     expect(moveRefusal(bed, { x: 0, y: 0 }, { x: 1, y: 0 })).toBeNull();
     const undated = gridBed([{ ...potato, cellX: 1, clearedDate: undefined }, kale]);
     expect(moveRefusal(undated, { x: 0, y: 0 }, { x: 1, y: 0 })).toBe("taken");
+  });
+});
+
+describe("placing and moving never create an overlap (overlapsInTime)", () => {
+  const lettuce: CellPlanting = { cellX: 1, cellY: 0, plantId: "lettuce", plantedDate: "2026-05-01" };
+  it("a crop cleared after the other one starts overlaps it", () => {
+    expect(overlapsInTime(potato, lettuce)).toBe(true);
+    expect(overlapsInTime(potato, kale)).toBe(false);
+    // A wanted overlap that already stands is no clash, but no new one is made.
+    expect(overlapsInTime(potato, { ...kale, plantedDate: "2026-07-01" })).toBe(true);
+  });
+  it("grid: the potatoes may not move onto the lettuce standing from May", () => {
+    expect(moveRefusal(gridBed([potato, lettuce]), { x: 0, y: 0 }, { x: 1, y: 0 })).toBe("taken");
+  });
+  it("free: a block may not land on a crop it would stand with", () => {
+    const bed = freeBed([block({ ...lettuce, cellX: 0 })]);
+    expect(fitsPlanting(bed, block(potato), undefined)).toBe(false);
   });
 });
 

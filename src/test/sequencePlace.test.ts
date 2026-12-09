@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { successorDates, withEndsFixed } from "@/lib/sequencePlace";
+import { gridPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
 import type { Span } from "@/lib/sequence";
 import type { Bed, CellPlanting } from "@/types/garden";
 
@@ -31,11 +31,30 @@ describe("successorDates", () => {
   });
 });
 
-describe("withEndsFixed", () => {
-  it("plantings that ended before the section get their computed end as clearing date", () => {
-    const fixed = withEndsFixed(bed([potato, { cellX: 6, cellY: 6, plantId: "tomato" }]), AUTUMN, spanOf);
-    expect(fixed.cells[0].clearedDate).toBe("2026-08-08");
-    // No planting date: stands all year, never a predecessor.
-    expect(fixed.cells[1].clearedDate).toBeUndefined();
+describe("withoutEnded", () => {
+  it("drops the plantings that ended by the end of the section; undated ones stay", () => {
+    const left = withoutEnded(bed([potato, { cellX: 6, cellY: 6, plantId: "tomato" }]), AUTUMN, spanOf);
+    expect(left.cells.map((c) => c.plantId)).toEqual(["tomato"]);
+  });
+});
+
+describe("gridPlacement", () => {
+  const at = (plantId: string, planted?: string, cleared?: string): CellPlanting => ({ cellX: 0, cellY: 0, plantId, plantedDate: planted, clearedDate: cleared });
+  const gridSpan = (c: CellPlanting): Span => ({ start: c.plantedDate ? d(c.plantedDate) : null, end: c.clearedDate ? d(c.clearedDate) : c.plantedDate ? d("2026-08-08") : null });
+  it("replaces what is shown, keeps a later crop and ends before it", () => {
+    const shown = at("radish", "2026-04-01");
+    const later = at("kale", "2026-09-15");
+    const got = gridPlacement([shown, later], at("lettuce", "2026-08-10"), (c) => c === shown, gridSpan)!;
+    expect(got.replaced).toEqual([shown]);
+    expect(got.cells).toEqual([later, at("lettuce", "2026-08-10", "2026-09-15")]);
+  });
+  it("an earlier hidden crop gets its computed end; one standing on refuses", () => {
+    const early = at("potato", "2026-04-10");
+    expect(gridPlacement([early], at("lettuce", "2026-08-10"), () => false, gridSpan)!.cells[0].clearedDate).toBe("2026-08-08");
+    expect(gridPlacement([early], at("lettuce", "2026-08-01"), () => false, gridSpan)).toBeNull();
+  });
+  it("without sections everything on the cell is replaced, as before", () => {
+    const got = gridPlacement([at("radish")], at("lettuce", "2026-05-01"), () => true, gridSpan)!;
+    expect(got.cells).toEqual([at("lettuce", "2026-05-01")]);
   });
 });

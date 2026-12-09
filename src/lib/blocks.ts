@@ -201,6 +201,17 @@ export function clashes(a: CellPlanting, b: CellPlanting): boolean {
   return !earlier.clearedDate;
 }
 
+/**
+ * Two plantings on the same ground stand at the same time: unless both have a planting date, the dates
+ * differ and the earlier one is cleared by the day the later one is planted. Setting, moving and pasting
+ * use this strict rule (they never make an overlap); `clashes` accepts an overlap that already stands.
+ */
+export function overlapsInTime(a: CellPlanting, b: CellPlanting): boolean {
+  if (!a.plantedDate || !b.plantedDate || a.plantedDate === b.plantedDate) return true;
+  const [earlier, later] = a.plantedDate < b.plantedDate ? [a, b] : [b, a];
+  return !earlier.clearedDate || earlier.clearedDate > later.plantedDate!;
+}
+
 export function rectsOverlap(a: Rect, b: Rect): boolean {
   return overlaps(a, b);
 }
@@ -218,7 +229,7 @@ export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefi
   const rect = rectOf(c);
   if (rect.w < 1 || rect.h < 1) return false;
   if (!rectInBed(bed, rect)) return false;
-  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect) && clashes(o, c))) return false;
+  if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect) && overlapsInTime(o, c))) return false;
   for (const key of bed.paths ?? []) {
     const [px, py] = key.split("-").map(Number);
     if (contains(rect, px, py)) return false;
@@ -312,7 +323,7 @@ const NO_IGNORE = {};
 function freeCheck(bed: Bed, ignore?: CellPlanting, subject?: CellPlanting): (r: Rect) => boolean {
   const W = bed.width, H = bed.height;
   // A following crop does not see the plantings it does not clash with; such a table is not cached.
-  const passable = subject ? bed.cells.filter((c) => c !== ignore && !clashes(c, subject)) : [];
+  const passable = subject ? bed.cells.filter((c) => c !== ignore && !overlapsInTime(c, subject)) : [];
   let perBed = freeTables.get(bed);
   if (!perBed) freeTables.set(bed, (perBed = new WeakMap()));
   const key = ignore ?? NO_IGNORE;

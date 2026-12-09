@@ -163,8 +163,12 @@ export function raisingStart(c: CellPlanting, plant: Plant): Date | null {
  * Whether a bed shows its section bar and year strip: with advanced features as soon as a planting has a
  * date; always when it holds a crop sequence (what exists stays visible).
  */
-export function showSequence(bed: Pick<Bed, "cells">, advanced: boolean): boolean {
-  return (advanced && bed.cells.some((c) => c.plantedDate)) || hasSuccession(bed);
+/**
+ * Section bar and year strip: only for a bed with a crop sequence (two crops after each other on the same
+ * ground). A dated bed without one looks as before, with or without advanced features (Tobi 09.12.2026).
+ */
+export function showSequence(bed: Pick<Bed, "cells">): boolean {
+  return hasSuccession(bed);
 }
 
 /** Standing time of the plantings of `bed` outside a hook (clearing date, else the computed end). */

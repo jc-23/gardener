@@ -147,6 +147,10 @@ describe("archiveSeason with plantings that stand into the next year", () => {
         { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
         { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-07-20", clearedDate: "2027-02-15" },
         { cellX: 1, cellY: 0, plantId: "carrot" },
+        // Garlic set in October: its culture time ends in summer 2027.
+        { cellX: 1, cellY: 1, plantId: "garlic", plantedDate: "2026-10-15" },
+        // Potatoes without a clearing date: their computed end lies in 2026.
+        { cellX: 0, cellY: 1, plantId: "potato", plantedDate: "2026-04-10" },
       ],
     };
     useStore.setState({
@@ -155,8 +159,8 @@ describe("archiveSeason with plantings that stand into the next year", () => {
     });
     useStore.getState().archiveSeason("g1");
     const s = useStore.getState();
-    expect(s.seasonArchives[0].beds[0].cells.map((c) => c.plantId)).toEqual(["potato", "kale", "carrot"]);
+    expect(s.seasonArchives[0].beds[0].cells.map((c) => c.plantId)).toEqual(["potato", "kale", "carrot", "garlic", "potato"]);
     expect(s.gardens[0].season).toBe("2027");
-    expect(s.gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["kale"]);
+    expect(s.gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["kale", "garlic"]);
   });
 });

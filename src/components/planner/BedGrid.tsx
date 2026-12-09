@@ -119,17 +119,19 @@ interface CellProps {
   /** Crop sequences: hatching, date tag and badges of the chosen section. */
   seq?: SeqMarks;
   onSelectKey?: (key: string) => void;
+  /** Planting date of the shown planting: a drag names it, as one corner may hold several crops of a sequence. */
+  planted?: string;
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate, seq, onSelectKey,
+  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate, seq, onSelectKey, planted,
 }: CellProps) {
   const { formatNumber } = useFormat();
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
   const canDrag = draggable && !!plant && !isPath;
   const { setNodeRef: setDragRef, listeners } = useDraggable({
     id: `move-${bedId}-${x}-${y}`,
-    data: { kind: "cell", bedId, x, y, plantId: plant?.id },
+    data: { kind: "cell", bedId, x, y, planted, plantId: plant?.id },
     disabled: !canDrag,
   });
   const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
@@ -439,6 +441,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           onActivate={onActivate}
           seq={cell ? seqView?.marks.get(cell) : undefined}
           onSelectKey={onSelectKey}
+          planted={cell?.plantedDate}
         />,
       );
     }
@@ -612,7 +615,7 @@ export const BlockCard = memo(function BlockCard({
   // Moving by mouse: the same drag kind as a grid planting; the planner works out the grab offset from the card.
   const { setNodeRef: setDragRef, listeners } = useDraggable({
     id: `move-${bedId}-${x}-${y}`,
-    data: { kind: "cell", bedId, x, y, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
+    data: { kind: "cell", bedId, x, y, planted: cell.plantedDate, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
     disabled: !draggable,
   });
   const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);

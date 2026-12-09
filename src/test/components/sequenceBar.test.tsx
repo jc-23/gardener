@@ -66,14 +66,12 @@ describe("YearStrip", () => {
 
 describe("showSequence", () => {
   it("beds without dates show nothing", () => {
-    expect(showSequence(bed([at(0, "potato")]), true)).toBe(false);
+    expect(showSequence(bed([at(0, "potato")]))).toBe(false);
   });
-  it("a dated bed shows the bar only with advanced features", () => {
-    const dated = bed([at(0, "potato", "2026-04-10")]);
-    expect(showSequence(dated, true)).toBe(true);
-    expect(showSequence(dated, false)).toBe(false);
+  it("a dated bed without a sequence shows nothing", () => {
+    expect(showSequence(bed([at(0, "potato", "2026-04-10")]))).toBe(false);
   });
-  it("a bed with a crop sequence always shows it", () => {
-    expect(showSequence(beet4, false)).toBe(true);
+  it("a bed with a crop sequence shows it", () => {
+    expect(showSequence(beet4)).toBe(true);
   });
 });

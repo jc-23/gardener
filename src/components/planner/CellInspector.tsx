@@ -273,7 +273,7 @@ export const CellInspector = memo(function CellInspector({
             {t("planner.sequence.raisingFrom", { date: formatDate(sequence.raisingStart) })}
           </p>
         )}
-        {sequence?.overlaps.map((o) => (
+        {sequence?.editable && sequence.overlaps.map((o) => (
           <p key={o.plantId} data-overlap data-days={o.days} className="text-sm text-gray-700 dark:text-gray-300">
             {t("planner.sequence.overlap", { count: o.days, plant: getPlantName(o.plantId) })}
           </p>

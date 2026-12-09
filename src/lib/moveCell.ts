@@ -1,7 +1,7 @@
 import type { Bed } from "@/types/garden";
 import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import type { Plant } from "@/types/plant";
-import { anchorTopLeft, clashes, fitsPlanting, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
+import { anchorTopLeft, fitsPlanting, overlapsInTime, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
 
 type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm">;
 
@@ -26,7 +26,7 @@ export function moveRefusal(bed: Bed, from: CellPos, to: CellPos, plant?: Spacin
   if (from.x === to.x && from.y === to.y) return "same";
   if (to.x < 0 || to.y < 0 || to.x >= bed.width || to.y >= bed.height) return "outside";
   if ((bed.paths ?? []).includes(`${to.x}-${to.y}`)) return "path";
-  if (bed.cells.some((c) => c !== src && c.cellX === to.x && c.cellY === to.y && clashes(c, src))) return "taken";
+  if (bed.cells.some((c) => c !== src && c.cellX === to.x && c.cellY === to.y && overlapsInTime(c, src))) return "taken";
   return null;
 }
 

@@ -60,9 +60,14 @@ describe("planner with a crop sequence (Beet 4)", () => {
 
 describe("placing a following crop in a later section", () => {
   const potatoBlock: CellPlanting = { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", kind: "single", rowDir: "length", spanX: 6, spanY: 6 };
-  const freeBed = (): Bed => ({ id: "f", name: "Frei", x: 0, y: 1, width: 12, height: 12, layout: "free", cellSizeCm: 10, cells: [potatoBlock], paths: [], environmentType: "outdoor_bed" });
+  // A bed shows its sections only with a crop sequence: radish, then lettuce on another part of it.
+  const radishBlock: CellPlanting = { cellX: 8, cellY: 8, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01", kind: "single", spanX: 3, spanY: 3 };
+  const lettuceBlock: CellPlanting = { ...radishBlock, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" };
+  const freeBed = (): Bed => ({ id: "f", name: "Frei", x: 0, y: 1, width: 12, height: 12, layout: "free", cellSizeCm: 10, cells: [potatoBlock, radishBlock, lettuceBlock], paths: [], environmentType: "outdoor_bed" });
   const gridBed = (): Bed => ({ id: "r", name: "Raster", x: 0, y: 2, width: 2, height: 1, environmentType: "outdoor_bed",
-    cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }] });
+    cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" },
+      { cellX: 1, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" },
+      { cellX: 1, cellY: 0, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" }] });
   const lastSection = () => screen.getAllByRole("button", { name: /planner\.sequence\.empty/ }).at(-1)!;
 
   it("free bed: kale on the potato ground after its end; undo restores both", async () => {
@@ -75,10 +80,12 @@ describe("placing a following crop in a later section", () => {
     const cells = bedNow("f").cells;
     expect(cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
       ["potato", "2026-04-10", "2026-08-08"],
+      ["radish", "2026-04-01", "2026-05-01"],
+      ["lettuce", "2026-05-01", "2026-06-15"],
       ["kale", "2026-08-08", undefined],
     ]);
     await userEvent.keyboard("{Control>}z{/Control}");
-    expect(bedNow("f").cells).toEqual([potatoBlock]);
+    expect(bedNow("f").cells).toEqual(freeBed().cells);
   });
 
   it("grid bed: kale on the potato cell after its end", async () => {
@@ -86,14 +93,14 @@ describe("placing a following crop in a later section", () => {
     const { cell } = renderPlanner("r", "kale");
     await userEvent.click(lastSection());
     await userEvent.click(cell(0, 0));
-    expect(bedNow("r").cells.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
+    expect(bedNow("r").cells.filter((c) => c.cellX === 0).map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
       ["potato", "2026-04-10", "2026-08-08"],
       ["kale", "2026-08-08", undefined],
     ]);
   });
 
   it("without advanced features there is no section bar and the potatoes stay alone", async () => {
-    seed([gridBed()], false);
+    seed([{ ...gridBed(), cells: gridBed().cells.slice(0, 1) }], false);
     const { cell } = renderPlanner("r", "kale");
     expect(screen.queryByRole("group", { name: "planner.sequence.sections" })).toBeNull();
     await userEvent.click(cell(0, 0));
@@ -102,12 +109,15 @@ describe("placing a following crop in a later section", () => {
 });
 
 describe("neighbours count only within the chosen section", () => {
-  const bed = (): Bed => ({ id: "n", name: "N", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed", cells: [
+  const bed = (): Bed => ({ id: "n", name: "N", x: 0, y: 0, width: 4, height: 1, environmentType: "outdoor_bed", cells: [
     { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
     { cellX: 1, cellY: 0, plantId: "tomato", plantedDate: "2026-08-01", clearedDate: "2026-10-15" },
+    // A crop sequence further along, so the bed has sections.
+    { cellX: 3, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" },
+    { cellX: 3, cellY: 0, plantId: "lettuce", plantedDate: "2026-05-01", clearedDate: "2026-06-15" },
   ] });
 
-  it("tomato after the potatoes: no conflict in autumn, one in the full year without the feature", async () => {
+  it("tomato after the potatoes: no conflict in autumn, one in a bed without sections", async () => {
     seed([bed()]);
     const { cell, unmount } = renderPlanner("n");
     const bar = screen.getByRole("group", { name: "planner.sequence.sections" });
@@ -115,7 +125,8 @@ describe("neighbours count only within the chosen section", () => {
     expect(cell(1, 0).getAttribute("aria-label")).toMatch(/tomato/i);
     expect(cell(1, 0).getAttribute("aria-label")).not.toMatch(/planner\.conflictWith/);
     unmount();
-    seed([bed()], false);
+    // Without a crop sequence the bed has no sections: all plantings count, the potatoes are a bad neighbour.
+    seed([{ ...bed(), cells: bed().cells.slice(0, 2) }]);
     const again = renderPlanner("n");
     expect(again.cell(1, 0).getAttribute("aria-label")).toMatch(/planner\.conflictWith/);
   });
@@ -124,7 +135,9 @@ describe("neighbours count only within the chosen section", () => {
 describe("review fixes", () => {
   it("a grid tap in an early section keeps a later crop of the cell and ends before it", async () => {
     seed([{ id: "z", name: "Z", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
-      cells: [{ cellX: 0, cellY: 0, plantId: "zucchini", plantedDate: "2026-07-01" }] }]);
+      cells: [{ cellX: 0, cellY: 0, plantId: "zucchini", plantedDate: "2026-07-01" },
+        { cellX: 1, cellY: 0, plantId: "radish", plantedDate: "2026-04-01", clearedDate: "2026-05-01" },
+        { cellX: 1, cellY: 0, plantId: "spinach", plantedDate: "2026-05-01", clearedDate: "2026-06-15" }] }]);
     const { cell } = renderPlanner("z", "lettuce");
     await userEvent.click(screen.getAllByRole("button", { name: /planner\.sequence\.empty/ })[0]);
     await userEvent.click(cell(0, 0));
@@ -146,5 +159,41 @@ describe("review fixes", () => {
     const { cell } = renderPlanner("p", "lettuce");
     await userEvent.click(cell(1, 0));
     expect(bedNow("p").cells.find((c) => c.plantId === "lettuce")?.plantedDate).toBe("2026-12-09");
+  });
+});
+
+describe("final review fixes", () => {
+  const kaleTo = (x: number, planted: string): CellPlanting => ({ cellX: x, cellY: 0, plantId: "kale", plantedDate: planted, clearedDate: "2027-02-15" });
+
+  it("grid, later section: a crop of the cell later on stays, the new one ends before it", async () => {
+    seed([{ id: "l", name: "L", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [potato(0), kaleTo(0, "2026-07-20"), kaleTo(1, "2026-09-15")] }]);
+    const { cell } = renderPlanner("l", "lettuce");
+    // Sections: Jan–Mar empty, Apr–Jun, Jul change, Aug, Sep change, Oct–Dec.
+    const bar = screen.getByRole("group", { name: "planner.sequence.sections" });
+    await userEvent.click(within(bar).getAllByRole("button")[3]);
+    await userEvent.click(cell(1, 0));
+    const at1 = bedNow("l").cells.filter((c) => c.cellX === 1);
+    expect(at1.map((c) => [c.plantId, c.plantedDate, c.clearedDate])).toEqual([
+      ["kale", "2026-09-15", "2027-02-15"],
+      ["lettuce", "2026-08-01", "2026-09-15"],
+    ]);
+  });
+
+  it("an earlier crop of the cell without clearing date gets its computed end; nothing is refused", async () => {
+    seed([{ id: "e", name: "E", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [potato(0), kaleTo(0, "2026-07-20"), { cellX: 1, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }] }], false);
+    const { cell } = renderPlanner("e", "lettuce");
+    await userEvent.click(cell(1, 0)); // December: the potatoes of (1, 0) are long gone
+    const at1 = bedNow("e").cells.filter((c) => c.cellX === 1);
+    expect(at1.map((c) => [c.plantId, c.clearedDate])).toEqual([["potato", "2026-08-08"], ["lettuce", undefined]]);
+  });
+
+  it("advanced features, a dated bed without a sequence: no section bar, the planting is shown", () => {
+    seed([{ id: "s", name: "S", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed",
+      cells: [{ cellX: 0, cellY: 0, plantId: "lettuce", plantedDate: "2026-04-01" }] }]);
+    const { cell } = renderPlanner("s");
+    expect(screen.queryByRole("group", { name: "planner.sequence.sections" })).toBeNull();
+    expect(cell(0, 0)).toHaveAttribute("aria-label", expect.stringMatching(/lettuce/i));
   });
 });

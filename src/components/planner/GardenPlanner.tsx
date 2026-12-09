@@ -19,7 +19,7 @@ import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
 import { bedCellsAt, bedSections, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
-import { applyEnds, successorDates, withEndsFixed } from "@/lib/sequencePlace";
+import { applyEnds, gridPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { Button } from "@/components/ui/Button";
@@ -135,8 +135,8 @@ export function GardenPlanner() {
   const spanOf = useSpanOf(openBed, plantMap);
   const seqYear = Number(activeGarden?.season) || today.getFullYear();
   const sections = useMemo(
-    () => (openBed && showSequence(openBed, advancedFeatures) ? bedSections(openBed, spanOf, seqYear) : null),
-    [openBed, advancedFeatures, spanOf, seqYear],
+    () => (openBed && showSequence(openBed) ? bedSections(openBed, spanOf, seqYear) : null),
+    [openBed, spanOf, seqYear],
   );
   const [sectionPick, setSectionPick] = useState<{ bedId: string; index: number } | null>(null);
   const sectionIdx = sections && openBed
@@ -155,7 +155,7 @@ export function GardenPlanner() {
     const first = sections ? sections.findIndex((s) => !s.empty) : -1;
     if (!advancedFeatures || !openBed || !sections || !section || first < 0 || sectionIdx <= first) return null;
     const window = sectionWindow(section, seqYear);
-    return { window, bed: withEndsFixed(openBed, window, spanOf), start: toISODate(window.start) };
+    return { window, bed: withoutEnded(openBed, window, spanOf), start: toISODate(window.start) };
   }, [advancedFeatures, openBed, sections, section, sectionIdx, seqYear, spanOf]);
   // Neighbours and conflicts count among the plantings of the chosen section only.
   const viewBed = useMemo(() => (openBed && layers ? { ...openBed, cells: layers.map((l) => l.planting) } : openBed), [openBed, layers]);
@@ -434,10 +434,14 @@ export function GardenPlanner() {
       const dates = successorDates(bed, rectOf(landed), follow.window, spanOf);
       const placed: CellPlanting = { ...landed, plantedDate: dates.plantedDate };
       const fixed = applyEnds(bed.cells, dates.fixEnds);
-      // Grid: a tap replaces what still stands on the cell at that time (the plantings shown there), nothing else.
-      const kept = isFreeBed(bed) ? fixed : fixed.filter((c) => !(c.cellX === x && c.cellY === y && clashes(c, placed)));
+      // Grid: a tap replaces only what the section shows on the cell; a crop of another time stays.
+      const got = isFreeBed(bed) ? { cells: [...fixed, placed] } : gridPlacement(fixed, placed, (c) => !!shown?.has(c), spanOf);
+      if (!got) {
+        setFeedback(t("planner.noRoomHere"));
+        return false;
+      }
       const before = bed.cells;
-      useStore.getState().updateBed(gid, bed.id, { cells: [...kept, placed] });
+      useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
       revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
     } else if (isFreeBed(bed)) {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
@@ -465,30 +469,30 @@ export function GardenPlanner() {
       const next: CellPlanting = template
         ? { ...template, cellX: x, cellY: y }
         : { cellX: x, cellY: y, plantId, plantedDate: toISODate(day), ...gridStation(plantMap.get(plantId)) };
-      // The plantings the new one replaces: only those shown in the chosen section (a crop of another time stays).
-      const clashing = bed.cells.filter((c) => c.cellX === x && c.cellY === y && clashes(c, next));
-      const previous = clashing.filter((c) => !shown || shown.has(c));
-      const later = clashing.filter((c) => !previous.includes(c));
-      if (later.length > 0) {
-        // A crop of that cell later in the year stays; the new one ends when it comes.
-        const ends = later.map((c) => c.plantedDate ?? "").sort()[0];
-        if (template || !ends || !next.plantedDate || ends <= next.plantedDate) {
-          setFeedback(t("planner.noRoomHere"));
-          return false;
-        }
-        next.clearedDate = ends;
-      }
+      // Replaced: only what the chosen section shows on the cell (without sections: all of it, as before).
+      // A later crop of the cell stays and the new one ends when it comes; an earlier one gets its computed end.
+      const got = gridPlacement(bed.cells, next, (c) => !shown || shown.has(c), spanOf);
       // A copy never overwrites a planting.
-      if (template && previous.length > 0) {
+      if (!got || (template && (got.replaced.length > 0 || got.placed !== next))) {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
-      setCell(gid, bed.id, next, previous);
-      revert = () => {
-        const now = bedNow(gid, bed.id);
-        const placed = now && plantingsAtCorner(now, x, y).find((c) => c.plantedDate === next.plantedDate);
-        if (now && placed) useStore.getState().updateBed(gid, bed.id, { cells: [...now.cells.filter((c) => c !== placed), ...previous] });
-      };
+      // Only the replacement (no crop of another time touched): the store's setCell and the old undo, as before.
+      const plain = got.placed === next && got.cells.slice(0, -1).every((c) => bed.cells.includes(c));
+      if (plain) {
+        const previous = got.replaced;
+        setCell(gid, bed.id, next, previous);
+        revert = () => {
+          const now = bedNow(gid, bed.id);
+          const placed = now && plantingsAtCorner(now, x, y).find((c) => c.plantedDate === next.plantedDate);
+          if (now && placed) useStore.getState().updateBed(gid, bed.id, { cells: [...now.cells.filter((c) => c !== placed), ...previous] });
+        };
+      } else {
+        // Dates of other crops were written too: undo puts the whole bed back (like a following crop, Task 6).
+        const before = bed.cells;
+        useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
+        revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+      }
     }
     pushUndo({ label: "place", undo: revert });
     // Unfavourable neighbours: placed anyway, with a hint and a one-tap undo.
@@ -801,20 +805,22 @@ export function GardenPlanner() {
     const desired: CellPlanting = { cellX: pred.cellX, cellY: pred.cellY, plantId: plant.id, plantedDate: toISODate(end), ...(free ? {} : gridStation(plant)) };
     // Free: the plant as it would be set by a tap in the middle of the ground, among what still stands then.
     const landed = free
-      ? newPlanting(withEndsFixed(bed, window, spanOf), { x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) }, desired, plant)
+      ? newPlanting(withoutEnded(bed, window, spanOf), { x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) }, desired, plant)
       : desired;
     if (!landed) {
       setFeedback(t("planner.noRoomHere"));
       return;
     }
     const dates = successorDates(bed, rectOf(landed), window, spanOf);
-    const placed: CellPlanting = { ...landed, plantedDate: dates.plantedDate };
-    const cells = [...applyEnds(bed.cells, dates.fixEnds), placed];
-    // Grid: never over another planting of that cell standing at the same time.
-    if (!free && cells.some((c) => c !== placed && c.cellX === placed.cellX && c.cellY === placed.cellY && clashes(c, placed))) {
+    const fixed = applyEnds(bed.cells, dates.fixEnds);
+    // Grid: never over another crop of that cell; a later one stays and the new one ends when it comes.
+    const got = free ? { cells: [...fixed, { ...landed, plantedDate: dates.plantedDate }] } : gridPlacement(fixed, { ...landed, plantedDate: dates.plantedDate }, () => false, spanOf);
+    if (!got) {
       setFeedback(t("planner.noRoomHere"));
       return;
     }
+    const cells = got.cells;
+    const placed = cells[cells.length - 1];
     const before = bed.cells;
     useStore.getState().updateBed(gid, bed.id, { cells });
     pushUndo({ label: "place", undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
@@ -981,7 +987,10 @@ export function GardenPlanner() {
       height: cellPx * (data?.h as number) - 2,
     } : null);
     if (data?.kind === "cell") {
-      const key = `${data.x as number}-${data.y as number}`;
+      // The dragged planting by its corner and date (a corner may hold several crops of a sequence).
+      const bed = openBed;
+      const dragged = bed ? findPlanting(bed, { x: data.x as number, y: data.y as number, planted: data.planted as string | undefined }) : undefined;
+      const key = bed && dragged ? plantingKey(bed, dragged) : `${data.x as number}-${data.y as number}`;
       setPlacingPlant(null);
       setPathMode(false);
       setFeedback(null);
@@ -1008,7 +1017,7 @@ export function GardenPlanner() {
         setMovingKey(null);
         return;
       }
-      const from = { x: active.data.current.x as number, y: active.data.current.y as number };
+      const from: CellPos = { x: active.data.current.x as number, y: active.data.current.y as number, planted: active.data.current.planted as string | undefined };
       const target = over?.data.current;
       let to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
       // A free-bed block lands by its grab point: the cell under the pointer minus the cell it was held by.
@@ -1278,12 +1287,16 @@ export function GardenPlanner() {
   const totalPlants = activeGarden?.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) ?? 0;
   const inspectedCell = openBed && inspectKey ? findByKey(openBed, inspectKey) : undefined;
   const inspectedPlant = inspectedCell ? plantMap.get(inspectedCell.plantId) : undefined;
-  /** Crop sequence facts and guards for the inspected planting (advanced features, or it has a clearing date). */
+  /**
+   * Crop sequence facts and guards for the inspected planting: with advanced features, or when it has a clearing
+   * date or belongs to a sequence (then only shown and guarded: its dates hold the sequence together).
+   */
   const inspectorSequence = (bed: Bed, c: CellPlanting, plant: Plant): InspectorSequence | undefined => {
-    if (!advancedFeatures && !c.clearedDate) return undefined;
     const own = spanOf(c);
     const r = rectOf(c);
-    const ground = c.plantedDate ? bed.cells.filter((o) => o !== c && o.plantedDate && o.plantedDate !== c.plantedDate && rectsOverlap(rectOf(o), r)) : [];
+    // The other crops of a sequence on its ground (before or after it).
+    const ground = c.plantedDate ? bed.cells.filter((o) => o !== c && rectsOverlap(rectOf(o), r) && !clashes(o, c)) : [];
+    if (!advancedFeatures && !c.clearedDate && ground.length === 0) return undefined;
     const overlaps = new Map<string, number>();
     for (const o of ground) {
       const days = overlapDays(own, spanOf(o));

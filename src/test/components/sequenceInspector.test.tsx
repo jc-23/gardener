@@ -14,9 +14,9 @@ beforeEach(setupPlannerEnv);
 
 describe("clearing date", () => {
   it("is set in the field, shows the computed end while empty, and ↺ clears it", async () => {
+    // A bed without a sequence: no section bar, the potatoes are shown as before.
     seed([bed([potato(0)])]);
     const { cell } = renderPlanner("b");
-    await userEvent.click(within(sections()).getByRole("button", { name: /potato/i }));
     await userEvent.click(cell(0, 0));
     const box = inspector();
     expect(box.querySelector("[data-computed-end]")).toHaveAttribute("data-date", "2026-08-08");
@@ -69,7 +69,6 @@ describe("Danach …", () => {
   it("puts the chosen plant on the same cell after the potatoes; undo restores both", async () => {
     seed([bed([potato(0)])]);
     const { cell } = renderPlanner("b");
-    await userEvent.click(within(sections()).getByRole("button", { name: /potato/i }));
     await userEvent.click(cell(0, 0));
     await userEvent.click(within(inspector()).getByRole("button", { name: "planner.sequence.after" }));
     expect(screen.getByText("planner.sequence.afterPick")).toBeInTheDocument();
@@ -113,5 +112,16 @@ describe("date order", () => {
     expect(within(inspector()).getByText("planner.sequence.dateOrder")).toBeInTheDocument();
     fireEvent.change(within(inspector()).getByLabelText("planner.plantedDate"), { target: { value: "2026-07-25" } });
     expect(bedNow("b").cells[0].plantedDate).toBe("2026-04-10");
+  });
+});
+
+describe("without advanced features", () => {
+  it("the planting date of a following crop cannot be cleared", async () => {
+    seed([bed([potato(0, "2026-07-20"), { ...kale(0), clearedDate: undefined }])], false);
+    const { cell } = renderPlanner("b");
+    await userEvent.click(within(sections()).getAllByRole("button", { name: /kale/i })[0]);
+    await userEvent.click(cell(0, 0));
+    fireEvent.change(within(inspector()).getByLabelText("planner.plantedDate"), { target: { value: "" } });
+    expect(bedNow("b").cells[1].plantedDate).toBe("2026-07-20");
   });
 });
