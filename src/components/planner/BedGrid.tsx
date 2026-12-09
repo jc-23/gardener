@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { isGroup, milpaLayout, milpaSettings } from "@/lib/plantGroup";
+import { isGroup, milpaLayout, milpaSettings, type Pt } from "@/lib/plantGroup";
 import { groupCountsText, groupLabel } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { useDndContext, useDndMonitor, useDraggable, useDroppable, type DragMoveEvent, type DragOverEvent } from "@dnd-kit/core";
@@ -1266,6 +1266,44 @@ interface MiniGridProps {
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
+/** A plant group in the miniature: its corn (with a bean mark when there is room) and squash where they stand. */
+function MiniGroup({ cell, plantMap, cellPx, cellCm }: { cell: CellPlanting; plantMap: Map<string, Plant>; cellPx: number; cellCm: number }) {
+  const layout = milpaLayout(cell, cellCm);
+  const s = milpaSettings(cell.group!);
+  const members = cell.group!.members;
+  const plantOf = (i: number) => (i >= 0 ? plantMap.get(members[i].plantId) : undefined);
+  const corn = plantOf(members.findIndex((m) => m.role === "corn"));
+  const bean = plantOf(members.findIndex((m) => m.role === "bean"));
+  const cornPx = Math.max(6, Math.min(18, Math.round((Math.min(s.cornInRowCm, s.cornRowsCm) / cellCm) * cellPx * 0.5)));
+  const squashPx = Math.max(8, Math.min(28, Math.round((s.cornRowsCm / cellCm) * cellPx * 0.6)));
+  // The block has a 1 px margin: positions count from its own corner.
+  const at = (p: Pt, size: number): CSSProperties => ({
+    left: (p.x / cellCm - cell.cellX) * cellPx - 1 - size / 2, top: (p.y / cellCm - cell.cellY) * cellPx - 1 - size / 2, width: size, height: size,
+  });
+  return (
+    <>
+      {layout.corn.map((p, i) => (
+        <span key={`c${i}`} data-corn className="absolute flex items-center justify-center" style={at(p, cornPx)}>
+          {corn && <PlantIconDisplay plantId={corn.id} emoji={corn.icon} size={cornPx} />}
+          {cornPx >= 10 && bean && (
+            <span data-bean className="absolute -right-1 -bottom-1">
+              <PlantIconDisplay plantId={bean.id} emoji={bean.icon} size={Math.round(cornPx * 0.55)} />
+            </span>
+          )}
+        </span>
+      ))}
+      {layout.squash.map(({ at: p, member }, i) => {
+        const sq = plantOf(member);
+        return (
+          <span key={`s${i}`} data-squash className="absolute flex items-center justify-center" style={at(p, squashPx)}>
+            {sq && <PlantIconDisplay plantId={sq.id} emoji={sq.icon} size={squashPx} />}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300 }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
@@ -1297,7 +1335,11 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
               className="relative m-px flex items-center justify-center overflow-hidden rounded-[3px] bg-(--tint)/15 dark:bg-white/[0.08] dark:shadow-[inset_0_-2px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]"
               style={{ gridColumn: `${vx + 1} / span ${w}`, gridRow: `${vy + 1} / span ${h}`, ...(plant ? { "--tint": familyTint(plant) } : {}) } as CSSProperties}
             >
-              {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)))} />}
+              {isGroup(c) ? (
+                <MiniGroup cell={c} plantMap={plantMap} cellPx={cell} cellCm={cellSizeOf(bed, 10)} />
+              ) : (
+                plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)))} />
+              )}
               {conflict && <span className="absolute top-0 right-0 size-2 rounded-full bg-warning ring-1 ring-white dark:ring-gray-900" />}
             </span>
           );
