@@ -313,7 +313,11 @@ export function GardenPlanner() {
 
   // --- Analysis of the open bed --------------------------------------------
   const frostWeeks = openBed ? getFrostProtectionWeeks(openBed) : 0;
-  const analysis = useMemo(() => (viewBed ? analyzeNeighbours(viewBed, plantMap) : { conflicts: [], companionPairs: 0 }), [viewBed, plantMap]);
+  // A section can span months: with a crop sequence only plantings that stand at the same time are neighbours.
+  const analysis = useMemo(
+    () => (viewBed ? analyzeNeighbours(viewBed, plantMap, layers && ((a, b) => overlapDays(spanOf(a), spanOf(b)) > 0)) : { conflicts: [], companionPairs: 0 }),
+    [viewBed, plantMap, layers, spanOf],
+  );
   const conflictMap = useMemo(() => getCellConflicts(analysis.conflicts), [analysis]);
   // Hints for the planting being moved use its bed without it: it is never its own neighbour.
   // A planting of the bed is being dragged with the mouse right now (not only "the last drag was one").

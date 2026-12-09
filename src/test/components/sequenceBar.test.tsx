@@ -38,7 +38,7 @@ describe("SequenceBar", () => {
     render(<Harness b={beet4} />);
     const bar = screen.getByRole("group", { name: "Abschnitte des Jahres" });
     const buttons = within(bar).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Jan–Märleer", "Apr–JunKartoffel", "JulWechsel", "Aug–DezGrünkohl"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Jan–JunKartoffel", "JulWechsel", "Aug–DezGrünkohl"]);
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
   });
 

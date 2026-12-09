@@ -289,8 +289,13 @@ const FORWARD: Array<[number, number]> = [[1, 0], [0, 1], [1, 1], [-1, 1]];
  * Concrete neighbour pairs in a bed: conflicts (antagonists touching, incl.
  * diagonals) and the number of good companion pairs. Only direct neighbours
  * count — a tomato three cells away from a cucumber is not a conflict.
+ * `together` (crop sequences): only pairs that stand in the bed at the same time.
  */
-export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { conflicts: ConflictPair[]; companionPairs: number } {
+export function analyzeNeighbours(
+  bed: Bed,
+  plantMap: Map<string, Plant>,
+  together: (a: Bed["cells"][number], b: Bed["cells"][number]) => boolean = () => true,
+): { conflicts: ConflictPair[]; companionPairs: number } {
   if (isFreeBed(bed)) {
     const size = cellSizeOf(bed, FREE_CELL_CM);
     const conflicts: ConflictPair[] = [];
@@ -300,7 +305,7 @@ export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { con
       for (let j = i + 1; j < bed.cells.length; j++) {
         const ca = bed.cells[i];
         const cb = bed.cells[j];
-        if (rectGapCm(rectOf(ca), rectOf(cb), size) > NEIGHBOUR_GAP_CM) continue;
+        if (rectGapCm(rectOf(ca), rectOf(cb), size) > NEIGHBOUR_GAP_CM || !together(ca, cb)) continue;
         const pa = plantMap.get(ca.plantId);
         const pb = plantMap.get(cb.plantId);
         if (isBadPair(pa, pb)) conflicts.push({ a: cellOf(ca), b: cellOf(cb) });
@@ -309,18 +314,24 @@ export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { con
     }
     return { conflicts, companionPairs };
   }
-  const byKey = new Map<string, NeighbourCell>();
-  for (const c of bed.cells) byKey.set(`${c.cellX}-${c.cellY}`, { x: c.cellX, y: c.cellY, plantId: c.plantId });
+  // A cell of a bed with a crop sequence holds several plantings.
+  const byKey = new Map<string, Bed["cells"]>();
+  for (const c of bed.cells) {
+    const key = `${c.cellX}-${c.cellY}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), c]);
+  }
   const conflicts: ConflictPair[] = [];
   let companionPairs = 0;
-  for (const a of byKey.values()) {
-    const pa = plantMap.get(a.plantId);
+  const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ x: c.cellX, y: c.cellY, plantId: c.plantId });
+  for (const ca of bed.cells) {
+    const pa = plantMap.get(ca.plantId);
     for (const [dx, dy] of FORWARD) {
-      const b = byKey.get(`${a.x + dx}-${a.y + dy}`);
-      if (!b) continue;
-      const pb = plantMap.get(b.plantId);
-      if (isBadPair(pa, pb)) conflicts.push({ a, b });
-      else if (isGoodPair(pa, pb)) companionPairs++;
+      for (const cb of byKey.get(`${ca.cellX + dx}-${ca.cellY + dy}`) ?? []) {
+        if (!together(ca, cb)) continue;
+        const pb = plantMap.get(cb.plantId);
+        if (isBadPair(pa, pb)) conflicts.push({ a: cellOf(ca), b: cellOf(cb) });
+        else if (isGoodPair(pa, pb)) companionPairs++;
+      }
     }
   }
   return { conflicts, companionPairs };

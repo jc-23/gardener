@@ -46,16 +46,27 @@ export function touches(s: Span, w: Window): boolean {
   return startMs(s) < w.end.getTime() && endMs(s) > w.start.getTime();
 }
 
-/** Two plantings on overlapping ground that may follow each other (no clash in time). */
-export function hasSuccession(bed: Pick<Bed, "cells">): boolean {
-  const cells = bed.cells;
+/** One planting follows another on the same ground: a change of crops. */
+export interface Handover { before: CellPlanting; after: CellPlanting }
+
+export function handovers(bed: Pick<Bed, "cells">): Handover[] {
+  const cells = bed.cells, result: Handover[] = [];
   for (let i = 0; i < cells.length; i++)
-    for (let j = i + 1; j < cells.length; j++)
-      if (rectsOverlap(rectOf(cells[i]), rectOf(cells[j])) && !clashes(cells[i], cells[j])) return true;
-  return false;
+    for (let j = i + 1; j < cells.length; j++) {
+      const a = cells[i], b = cells[j];
+      if (!rectsOverlap(rectOf(a), rectOf(b)) || clashes(a, b)) continue;
+      // Without a clash both are dated and the dates differ.
+      result.push(a.plantedDate! < b.plantedDate! ? { before: a, after: b } : { before: b, after: a });
+    }
+  return result;
 }
 
-/** A section of the bed's year: quiet months with the same plantings, or one month in which crops change. Months 0–11. */
+/** Two plantings on overlapping ground that may follow each other (no clash in time). */
+export function hasSuccession(bed: Pick<Bed, "cells">): boolean {
+  return handovers(bed).length > 0;
+}
+
+/** A section of the bed's year: months without a change of crops, or the month(s) of a change. Months 0–11. */
 export interface Section {
   kind: "quiet" | "change";
   from: number;
@@ -68,29 +79,41 @@ export function sectionWindow(s: Pick<Section, "from" | "to">, year: number): Wi
   return { start: new Date(year, s.from, 1), end: new Date(year, s.to + 1, 1) };
 }
 
+/**
+ * Only a handover splits the year: the month in which the follower is planted, up to the clearing of the
+ * earlier crop where both still stand. Plantings that only fill up the bed or leave it change nothing.
+ */
 export function bedSections(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number): Section[] {
   const spans = bed.cells.map((c) => ({ c, s: spanOf(c) }));
-  const months = Array.from({ length: 12 }, (_, m) => {
-    const w = sectionWindow({ from: m, to: m }, year);
+  const yearStart = new Date(year, 0, 1).getTime(), yearEnd = new Date(year + 1, 0, 1).getTime();
+  const monthOf = (t: number) => (t < yearStart ? 0 : t >= yearEnd ? 11 : new Date(t).getMonth());
+  const changes = handovers(bed)
+    .flatMap(({ before, after }) => {
+      const from = startMs(spanOf(after));
+      const to = Math.max(from, endMs(spanOf(before)) - 1);
+      return to < yearStart || from >= yearEnd ? [] : [{ from: monthOf(from), to: monthOf(to) }];
+    })
+    .sort((a, b) => a.from - b.from)
+    // Overlapping changes are one step; neighbouring months stay two.
+    .reduce<Array<{ from: number; to: number }>>((merged, c) => {
+      const last = merged.at(-1);
+      if (last && c.from <= last.to) last.to = Math.max(last.to, c.to);
+      else merged.push({ ...c });
+      return merged;
+    }, []);
+  const section = (kind: Section["kind"], from: number, to: number): Section => {
+    const w = sectionWindow({ from, to }, year);
     const here = spans.filter(({ s }) => touches(s, w));
-    const inside = (t: number) => t > w.start.getTime() && t < w.end.getTime();
-    // A change: something begins or ends inside the month while another planting with another standing time is there.
-    const sameSpan = (a: Span, b: Span) => startMs(a) === startMs(b) && endMs(a) === endMs(b);
-    const change = here.some(({ s }) => (inside(startMs(s)) || inside(endMs(s))) && here.some((o) => !sameSpan(o.s, s)));
-    return { change, here: new Set(here.map(({ c }) => c)) };
-  });
+    return { kind, from, to, plantIds: [...new Set(here.map(({ c }) => c.plantId))].sort(), empty: here.length === 0 };
+  };
   const sections: Section[] = [];
-  const same = (a: Set<CellPlanting>, b: Set<CellPlanting>) => a.size === b.size && [...a].every((c) => b.has(c));
-  let prev: (typeof months)[number] | null = null;
-  months.forEach((m, i) => {
-    const last = sections.at(-1);
-    if (last && prev && !m.change && !prev.change && same(m.here, prev.here)) last.to = i;
-    else {
-      const plantIds = [...new Set([...m.here].map((c) => c.plantId))].sort();
-      sections.push({ kind: m.change ? "change" : "quiet", from: i, to: i, plantIds, empty: m.here.size === 0 });
-    }
-    prev = m;
-  });
+  let next = 0;
+  for (const c of changes) {
+    if (c.from > next) sections.push(section("quiet", next, c.from - 1));
+    sections.push(section("change", c.from, c.to));
+    next = c.to + 1;
+  }
+  if (next <= 11) sections.push(section("quiet", next, 11));
   return sections;
 }
 
@@ -116,8 +139,8 @@ export interface Layer {
 
 /**
  * The plantings standing in `window`. Where two share ground, the one with more days in the window fills
- * (a tie: the later one), the other is a badge. Date tags only in a change step (`change`), once per
- * crop and variety at its top-left planting.
+ * (a tie: the later one), the other is a badge. Hatching and date tags only in a change step (`change`)
+ * and only for plantings that hand over; one tag per crop and variety at its top-left planting.
  */
 export function layersIn(bed: Pick<Bed, "cells">, window: Window, spanOf: (c: CellPlanting) => Span, change = false): Layer[] {
   const w0 = window.start.getTime(), w1 = window.end.getTime();
@@ -125,13 +148,16 @@ export function layersIn(bed: Pick<Bed, "cells">, window: Window, spanOf: (c: Ce
   const days = (s: Span) => Math.max(0, Math.min(endMs(s), w1) - Math.max(startMs(s), w0));
   const beats = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
     days(a.s) > days(b.s) || (days(a.s) === days(b.s) && startMs(a.s) > startMs(b.s));
+  const pairs = change ? handovers(bed) : [];
+  const followed = new Set(pairs.map((p) => p.before));
+  const following = new Set(pairs.map((p) => p.after));
   const layers = visible.map((v): Layer => {
     const partners = visible.filter((o) => o !== v && rectsOverlap(rectOf(o.c), rectOf(v.c)));
     const badge = partners.some((o) => beats(o, v));
     const end = endMs(v.s), start = startMs(v.s);
-    const leaving = end > w0 && end < w1;
-    const comes = start >= w0 && start < w1;
-    const tag = !change ? null : leaving ? "until" : comes ? "from" : null;
+    const leaving = followed.has(v.c) && end > w0 && end < w1;
+    const comes = following.has(v.c) && start >= w0 && start < w1;
+    const tag = leaving ? "until" : comes ? "from" : null;
     return { planting: v.c, span: v.s, role: badge ? "badge" : "fill", leaving, tag, more: badge ? 0 : Math.max(0, partners.length - 1) };
   });
   // One tag per crop and variety: at the planting with the smallest (y, x).

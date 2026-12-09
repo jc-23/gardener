@@ -15,7 +15,7 @@ import { EnvironmentChip } from "./environment";
 import { MiniBedGrid } from "./BedGrid";
 import { useStore } from "@/store";
 import { useToday } from "@/hooks/useToday";
-import { bedAtToday, seasonSpanOf } from "@/lib/sequence";
+import { bedAtToday, hasSuccession, overlapDays, seasonSpanOf } from "@/lib/sequence";
 
 interface Props {
   bed: Bed;
@@ -45,12 +45,14 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
     [bed, plantMap, lastFrostDate, today, year],
   );
   const { conflicts, conflictMap, species } = useMemo(() => {
-    const { conflicts } = analyzeNeighbours(view, plantMap);
+    // With a crop sequence only plantings that stand at the same time are neighbours.
+    const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
+    const { conflicts } = analyzeNeighbours(view, plantMap, hasSuccession(bed) ? (a, b) => overlapDays(spanOf(a), spanOf(b)) > 0 : undefined);
     const counts = new Map<string, number>();
     for (const c of view.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
     const species = [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
-  }, [view, plantMap]);
+  }, [view, bed, plantMap, lastFrostDate, today]);
 
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
   // Six icons, or five plus "+n" so the row never grows past six slots.
