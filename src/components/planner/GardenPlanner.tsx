@@ -4,7 +4,7 @@ import { groupName } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard, TriangleAlert,
+  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard, TriangleAlert, Move, ArrowRight, RotateCw, RotateCcw, ClipboardPaste,
 } from "lucide-react";
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragOverlay,
@@ -14,7 +14,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { FREE_CELL_CM, bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, atNeedSize, bedPlantTotal, canRotate, cellSizeOf, needRect, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -29,7 +29,9 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
-import { Menu } from "@/components/ui/Menu";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { ContextMenu } from "@/components/ui/ContextMenu";
+import { plantingMenu, type PlantingAction } from "@/lib/plantingMenu";
 import { Tabs } from "@/components/ui/Tabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -715,22 +717,29 @@ export function GardenPlanner() {
     pushUndo({ label: "path", undo: () => useStore.getState().updateBed(gid, bed.id, before) });
   }, [openBed, activeGardenId, pushUndo]);
 
-  // One handler for every cell tap; what it does depends on the mode.
-  const handleActivate = (tapX: number, tapY: number) => {
-    const bed = openBed;
-    if (!bed || !activeGardenId) return;
-    // Free bed: a tap anywhere on a block means the block, i.e. its top-left cell. Except on the
-    // block being moved: there the tapped cell is the target (a short move south or east).
+  /**
+   * What a tap (or right click) on cell (tapX, tapY) hits in the shown section: in a free bed a tap
+   * anywhere on a block means the block, i.e. its top-left cell. Except on the block `skipKey` (the
+   * one being moved): there the tapped cell is the target (a short move south or east).
+   */
+  const resolveTap = (bed: Bed, tapX: number, tapY: number, skipKey: string | null = null) => {
     const isShown = shown ? (c: CellPlanting) => shown.has(c) : undefined;
     const found = isFreeBed(bed) ? plantingAt(bed, tapX, tapY, isShown) : undefined;
-    const block = found && movingKey === plantingKey(bed, found) ? undefined : found;
-    // Paths never go over blocks.
-    if (block && pathMode) return;
+    const block = found && skipKey === plantingKey(bed, found) ? undefined : found;
     const x = block ? block.cellX : tapX;
     const y = block ? block.cellY : tapY;
     const key = `${x}-${y}`;
     const cell = block ?? (isShown ? bed.cells.find((c) => c.cellX === x && c.cellY === y && isShown(c)) : findPlanting(bed, { x, y }));
-    const cellKey = cell ? plantingKey(bed, cell) : key;
+    return { x, y, key, block, cell, cellKey: cell ? plantingKey(bed, cell) : key };
+  };
+
+  // One handler for every cell tap; what it does depends on the mode.
+  const handleActivate = (tapX: number, tapY: number) => {
+    const bed = openBed;
+    if (!bed || !activeGardenId) return;
+    const { x, y, key, block, cell, cellKey } = resolveTap(bed, tapX, tapY, movingKey);
+    // Paths never go over blocks.
+    if (block && pathMode) return;
 
     if (pathMode && isFreeBed(bed) && !pointerFine) {
       // Touch: two taps span the rectangle (the same cell twice: just that cell).
@@ -809,6 +818,45 @@ export function GardenPlanner() {
   const activateRef = useRef(handleActivate);
   useLayoutEffect(() => { activateRef.current = handleActivate; });
   const onActivate = useCallback((x: number, y: number) => activateRef.current(x, y), []);
+
+  /**
+   * Right-click menu (mouse): `key` = the planting it is for, null = an empty spot (paste there).
+   * `at` is the pointer, x/y the cell.
+   */
+  const [ctxMenu, setCtxMenu] = useState<{ at: { x: number; y: number }; key: string | null; x: number; y: number } | null>(null);
+
+  /** A right click on cell (tapX, tapY); true = our menu (or a mode ended), false = the browser's menu. */
+  const handleContextMenuAt = (tapX: number, tapY: number, clientX: number, clientY: number): boolean => {
+    const bed = openBed;
+    if (!bed || !activeGardenId) return false;
+    // A mode is on: the right click ends it, like Esc, and opens nothing.
+    if (placingPlant || movingKey || pathMode || afterKey) {
+      setPlacingPlant(null);
+      setPathMode(false);
+      setPathCorner(null);
+      setMovingKey(null);
+      setAfterKey(null);
+      setCtxMenu(null);
+      return true;
+    }
+    const { x, y, cell, cellKey } = resolveTap(bed, tapX, tapY);
+    const at = { x: clientX, y: clientY };
+    if (cell) {
+      setInspectKey(cellKey);
+      setCtxMenu({ at, key: cellKey, x, y });
+      return true;
+    }
+    if (copied && copied.free === isFreeBed(bed) && !(bed.paths ?? []).includes(`${x}-${y}`)) {
+      setInspectKey(null);
+      setCtxMenu({ at, key: null, x, y });
+      return true;
+    }
+    setCtxMenu(null);
+    return false;
+  };
+  const contextMenuRef = useRef(handleContextMenuAt);
+  useLayoutEffect(() => { contextMenuRef.current = handleContextMenuAt; });
+  const onContextMenuAt = useCallback((x: number, y: number, cx: number, cy: number) => contextMenuRef.current(x, y, cx, cy), []);
 
   /** Places `plant` on the ground of the "Danach …" planting, from its end; one undo; shows its section. */
   const placeAfter = useCallback((plant: Plant) => {
@@ -1212,6 +1260,14 @@ export function GardenPlanner() {
           handleRemoveCell(selected);
         }
       }
+      // Shift+F10 or the context-menu key: the right-click menu of the selected planting, at its middle.
+      if (!typing && ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu") && selectedCell && openBed && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        const el = document.querySelector<HTMLElement>("[data-bed-grid] [data-planted][aria-pressed=\"true\"]");
+        const box = el?.getBoundingClientRect();
+        const ref = refOf(openBed, selectedCell);
+        setCtxMenu({ at: box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }, key: plantingKey(openBed, selectedCell), x: ref.x, y: ref.y });
+      }
       if (!typing && (e.ctrlKey || e.metaKey) && e.key === "z") {
         e.preventDefault();
         undo();
@@ -1442,6 +1498,63 @@ export function GardenPlanner() {
         .join(" · ")
     : t("planner.subtitle");
 
+  // --- Right-click menu -------------------------------------------------
+  const menuCell = ctxMenu?.key && openBed ? findByKey(openBed, ctxMenu.key) : undefined;
+  const menuPlant = menuCell ? plantMap.get(menuCell.plantId) : undefined;
+  const menuItems = ((): Array<MenuItem | "separator"> => {
+    if (!ctxMenu || !openBed) return [];
+    const bed = openBed;
+    if (!ctxMenu.key) {
+      const copy = copied;
+      return [{
+        label: t("planner.pasteHere"), icon: ClipboardPaste, shortcut: t("planner.keys.paste"),
+        onSelect: () => { if (copy) placeAt(bed, copy.cell.plantId, ctxMenu.x, ctxMenu.y, copy.cell, null); },
+      }];
+    }
+    if (!menuCell || !menuPlant) return [];
+    const cell = menuCell, plant = menuPlant;
+    const cellCm = cellSizeOf(bed, gridCellSizeCm);
+    const seq = inspectorSequence(bed, cell, plant);
+    const ref = refOf(bed, cell);
+    const entries = plantingMenu({
+      free: isFreeBed(bed),
+      group: isGroup(cell),
+      kind: kindOf(cell) === "row" ? "row" : "single",
+      advanced: advancedFeatures,
+      canRotate: canRotate(cell, plant, cellCm),
+      atNeedSize: atNeedSize(cell, plant, cellCm),
+      after: seq?.editable ? (seq.onAfter ? "on" : "noDate") : "hidden",
+    });
+    const entry: Record<PlantingAction, Omit<MenuItem, "disabled">> = {
+      move: { label: t("planner.moveCell"), icon: Move, shortcut: t("planner.keys.move"), onSelect: startMove },
+      copy: { label: t("planner.copyCell"), icon: Copy, shortcut: t("planner.keys.copy"), onSelect: () => { copySelected(); } },
+      // A preceding crop: not offered yet (plantingMenu gets no `before`); comes with that feature.
+      before: { label: "", onSelect: () => {} },
+      after: { label: t("planner.sequence.after"), icon: ArrowRight, onSelect: () => seq?.onAfter?.() },
+      rotate: { label: t("planner.rotate"), icon: RotateCw, onSelect: () => handleRotate(ref) },
+      toRow: { label: t("planner.toRow"), onSelect: () => handleKind(ref, "row") },
+      toSingle: { label: t("planner.toSingle"), onSelect: () => handleKind(ref, "single") },
+      resetSize: {
+        label: t("planner.sizeReset"), icon: RotateCcw,
+        onSelect: () => {
+          const next = needRect(bed, cell, plant);
+          if (next) handleResizeBlock(ref, next);
+          else setFeedback(t("planner.sizeNoFit"));
+        },
+      },
+      remove: { label: t("planner.removePlant"), icon: Trash2, danger: true, shortcut: t("planner.keys.remove"), onSelect: () => handleRemoveCell(cell) },
+    };
+    return entries.map((e) => (e === "separator" ? e : {
+      ...entry[e.action],
+      ...(e.disabled ? { disabled: true, title: t("planner.sequence.afterNeedsDate") } : {}),
+    }));
+  })();
+  const menuGone = !!ctxMenu?.key && !menuCell;
+  // The planting went away (sync, Delete, undo) or the bed closed: the menu goes too
+  // (adjusted while rendering, so it never comes back when the planting does).
+  if (menuGone || (ctxMenu && !openBed)) setCtxMenu(null);
+  const menuLabel = menuCell ? t("planner.plantingMenu", { name: isGroup(menuCell) ? groupName(t, menuCell) : getPlantName(menuCell.plantId) }) : t("planner.pasteHere");
+
   const paletteOrInspector = (variant: "desktop" | "sheet") =>
     inspectedCell && inspectedPlant && openBed && activeGardenId ? (
       <CellInspector
@@ -1569,6 +1682,7 @@ export function GardenPlanner() {
                 feedback={feedback}
                 onZoom={setZoom}
                 onActivate={onActivate}
+                onContextMenuAt={onContextMenuAt}
                 onResizeBlock={handleResizeBlock}
                 onPathRect={handlePathRect}
                 onRotate={handleRotate}
@@ -1589,6 +1703,7 @@ export function GardenPlanner() {
                 onDuplicate={() => handleDuplicateBed(openBed.id)}
                 onDelete={() => void handleDeleteBed(openBed.id)}
               />
+              <ContextMenu items={menuItems} label={menuLabel} at={ctxMenu && menuItems.length > 0 ? ctxMenu.at : null} onClose={() => setCtxMenu(null)} />
               <aside className="sticky top-4 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-xs md:block dark:border-white/10 dark:bg-gray-900">
                 {paletteOrInspector("desktop")}
               </aside>

@@ -527,6 +527,16 @@
       "w": "Größe ändern: linker Rand"
     },
     "removePlantShortcut": "Entfernen (Entf)",
+    "plantingMenu": "Aktionen für {{name}}",
+    "pasteHere": "Hier einfügen",
+    "toRow": "Als Reihe",
+    "toSingle": "Als Einzelpflanzen",
+    "keys": {
+      "move": "M",
+      "copy": "Strg+C",
+      "paste": "Strg+V",
+      "remove": "Entf"
+    },
     "plantRemoved": "{{name}} entfernt",
     "thisSeason": "Termine diese Saison",
     "harvestAfter": "Erntereif nach",

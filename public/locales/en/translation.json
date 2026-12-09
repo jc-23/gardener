@@ -527,6 +527,16 @@
       "w": "Resize: left edge"
     },
     "removePlantShortcut": "Remove (Del)",
+    "plantingMenu": "Actions for {{name}}",
+    "pasteHere": "Paste here",
+    "toRow": "As a row",
+    "toSingle": "As single plants",
+    "keys": {
+      "move": "M",
+      "copy": "Ctrl+C",
+      "paste": "Ctrl+V",
+      "remove": "Del"
+    },
     "plantRemoved": "{{name}} removed",
     "thisSeason": "Dates this season",
     "harvestAfter": "Ready to harvest after",
