@@ -76,6 +76,8 @@ export function SettingsPage() {
       gridCellSizeCm: s.gridCellSizeCm,
       backendUrl: s.backendUrl,
       alerts: s.alerts,
+      advancedFeatures: s.advancedFeatures,
+      setAdvancedFeatures: s.setAdvancedFeatures,
       setLocale: s.setLocale,
       setTheme: s.setTheme,
       setWeatherApiKey: s.setWeatherApiKey,
@@ -365,6 +367,16 @@ export function SettingsPage() {
               </div>
             ))}
           </div>
+        </Section>
+
+        {/* Advanced features: offered for new beds and plants only; what exists stays visible either way. */}
+        <Section id="settings-advanced" title={t("settings.advancedTitle")} description={t("settings.advancedDesc")}>
+          <Checkbox
+            label={t("settings.advancedToggle")}
+            description={t("settings.advancedToggleDesc")}
+            checked={store.advancedFeatures}
+            onChange={(e) => store.setAdvancedFeatures(e.target.checked)}
+          />
         </Section>
 
         {showSync && <Section id="settings-sync" title={t("settings.backend")} description={t("settings.backendDesc")}>

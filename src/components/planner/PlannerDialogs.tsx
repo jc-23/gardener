@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
 import { FREE_CELL_CM, cellSizeOf } from "@/lib/blocks";
+import { useStore } from "@/store";
 import { ENVIRONMENT_LUCIDE } from "./environment";
 import { ColdFrameConfigPanel, ContainerConfigPanel, GreenhouseConfigPanel, RaisedBedConfigPanel } from "./EnvironmentConfigPanels";
 
@@ -98,6 +99,8 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const [draft, setDraft] = useState<BedDraft>(() => bedToDraft(bed, gridCellSizeCm));
+  // Free beds are an advanced feature: without it, a new bed is a grid bed.
+  const advanced = useStore((s) => s.advancedFeatures);
   const patch = (p: Partial<BedDraft>) => setDraft((d) => ({ ...d, ...p }));
   // What the user typed ("1,8"); the draft holds the parsed metres.
   const [widthText, setWidthText] = useState(() => formatNumber(draft.widthM));
@@ -136,7 +139,7 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
           options={ALL_ENVIRONMENTS.map((env) => ({ value: env, label: t(`planner.environmentTypes.${env}`), icon: ENVIRONMENT_LUCIDE[env] }))}
         />
         {/* Only when creating: an existing bed keeps its type (no conversion between grid and free). */}
-        {!bed && (
+        {!bed && advanced && (
           <div>
             <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">{t("planner.bedLayout")}</p>
             <SegmentedControl

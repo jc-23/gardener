@@ -137,6 +137,8 @@ function importOverwrite(data: GardenerExport["data"]): ImportResult {
       locationName: s.locationName ?? "",
       locationRegion: s.locationRegion ?? "",
       theme: (s.theme as "light" | "dark" | "system") ?? "system",
+      // An older backup without the switch leaves it as it is.
+      advancedFeatures: s.advancedFeatures ?? useStore.getState().advancedFeatures,
     });
     if (s.alerts) {
       useStore.getState().setAlerts(s.alerts);

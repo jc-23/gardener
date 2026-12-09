@@ -31,7 +31,8 @@ const gridBed: Bed = { id: "b2", name: "Raster 1", x: 0, y: 1, width: 4, height:
 
 function seed(beds: Bed[]) {
   const garden: Garden = { id: "g1", name: "Garten", beds, season: "2026", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" };
-  useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, customPlants: [] });
+  // Free beds are created with the advanced features on.
+  useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, customPlants: [], advancedFeatures: true });
 }
 
 const bedNow = (id = "b1") => useStore.getState().gardens[0].beds.find((b) => b.id === id)!;
@@ -127,6 +128,15 @@ describe("free bed grid", () => {
     await userEvent.click(cell(2, 14)!);
     // Single 35 × 70 cm = 4 × 7 cells: x = 2 − 2 = 0, y = 14 − 3 = 11.
     expect(bedNow().cells).toContainEqual(expect.objectContaining({ cellX: 0, cellY: 11, plantId: "potato", kind: "single", rowDir: "length", spanX: 4, spanY: 7 }));
+  });
+
+  it("placing sets no planted date (chosen later in the inspector)", async () => {
+    const { cell } = renderPlanner("b1", "potato");
+    await userEvent.click(cell(2, 14)!);
+    await userEvent.click(cell(2, 14)!);
+    const placed = bedNow().cells.find((c) => c.plantId === "potato")!;
+    expect(placed).toBeDefined();
+    expect(placed.plantedDate).toBeUndefined();
   });
 
   it("placing a cabbage by tap centres a single on the tapped cell", async () => {
