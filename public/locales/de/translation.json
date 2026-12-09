@@ -617,6 +617,9 @@
       "afterOf": "Nach {{plant}}",
       "afterPick": "Pflanze für danach wählen",
       "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen"
+    },
+    "group": {
+      "milpa": "Milpa-Beet"
     }
   },
   "plants": {

@@ -617,6 +617,9 @@
       "afterOf": "After {{plant}}",
       "afterPick": "Choose a plant for afterwards",
       "dateOrder": "The date does not fit the order of the crops"
+    },
+    "group": {
+      "milpa": "Three Sisters"
     }
   },
   "plants": {

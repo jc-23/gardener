@@ -4,7 +4,7 @@ import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
 import { plantedHarvestWindow } from "@/lib/season";
 import { clashes, FREE_CELL_CM, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
-import { isGroup } from "@/lib/plantGroup";
+import { cropIdsOf, isGroup } from "@/lib/plantGroup";
 import { memberPlantings } from "@/lib/groupMembers";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
@@ -111,7 +111,7 @@ export function bedSections(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) =
     const last = sections.at(-1);
     if (last && prev && !m.change && !prev.change && same(m.here, prev.here)) last.to = i;
     else {
-      const plantIds = [...new Set([...m.here].map((c) => c.plantId))].sort();
+      const plantIds = [...new Set([...m.here].flatMap(cropIdsOf))].sort();
       sections.push({ kind: m.change ? "change" : "quiet", from: i, to: i, plantIds, empty: m.here.size === 0 });
     }
     prev = m;

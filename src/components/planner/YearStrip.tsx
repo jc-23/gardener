@@ -1,4 +1,8 @@
 import { memo, useMemo } from "react";
+import { isGroup } from "@/lib/plantGroup";
+import { memberPlantings } from "@/lib/groupMembers";
+import { FREE_CELL_CM } from "@/lib/blocks";
+import { groupLabel } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
@@ -40,13 +44,19 @@ export const YearStrip = memo(function YearStrip({ bed, plantMap, spanOf, year, 
       const s = spanOf(c);
       const start = s.start?.getTime() ?? -Infinity, end = s.end?.getTime() ?? Infinity;
       if (end <= y0 || start >= y1) continue;
-      const key = `${c.plantId}|${c.variety ?? ""}|${start}|${end}`;
+      const group = isGroup(c);
+      const label = group ? groupLabel(t, c, getPlantName) : c.variety ? `${getPlantName(c.plantId)} ${c.variety}` : getPlantName(c.plantId);
+      const key = `${label}|${start}|${end}`;
       if (byKey.has(key)) continue;
       const plant = plantMap.get(c.plantId);
-      const raised = plant ? raisingStart(c, plant) : null;
+      // A plant group: one bar; its raising starts with the first member raised indoors.
+      const raisings = group
+        ? memberPlantings(c, plantMap, FREE_CELL_CM).flatMap((m) => { const p = plantMap.get(m.plantId); const r = p ? raisingStart(m, p) : null; return r ? [r] : []; })
+        : [plant ? raisingStart(c, plant) : null].filter((r): r is Date => !!r);
+      const raised = raisings.length > 0 ? new Date(Math.min(...raisings.map((r) => r.getTime()))) : null;
       byKey.set(key, {
         key,
-        label: c.variety ? `${getPlantName(c.plantId)} ${c.variety}` : getPlantName(c.plantId),
+        label,
         from: share(start),
         to: share(end),
         raising: raised && raised.getTime() < y1 ? share(raised.getTime()) : null,
@@ -54,7 +64,7 @@ export const YearStrip = memo(function YearStrip({ bed, plantMap, spanOf, year, 
       });
     }
     return [...byKey.values()].sort((a, b) => a.from - b.from || a.label.localeCompare(b.label));
-  }, [bed.cells, plantMap, spanOf, year, getPlantName]);
+  }, [bed.cells, plantMap, spanOf, year, getPlantName, t]);
 
   const pct = (v: number) => `${v * 100}%`;
   return (

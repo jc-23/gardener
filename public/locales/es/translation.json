@@ -644,6 +644,9 @@
       "afterOf": "Después de {{plant}}",
       "afterPick": "Elige una planta para después",
       "dateOrder": "La fecha no encaja con el orden de los cultivos"
+    },
+    "group": {
+      "milpa": "Las tres hermanas"
     }
   },
   "plants": {
