@@ -99,6 +99,8 @@ test("planner: choose a plant, place it, then inspect the cell", async ({ page }
   await page.locator("[data-planted]").first().click();
   await expect(page.getByRole("region", { name: /Planting: Basil/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Log harvest/ })).toBeVisible();
+  // A planner plans: placing leaves the planted date empty until it is picked.
+  await expect(page.getByRole("region", { name: /Planting: Basil/ }).getByLabel("Planted date")).toHaveValue("");
 });
 
 test("planner: drag a planting to a free cell, click still selects, Esc cancels", async ({ page }) => {

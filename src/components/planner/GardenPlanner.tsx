@@ -377,7 +377,7 @@ export function GardenPlanner() {
       }
       setCell(gid, bed.id, template
         ? { ...template, cellX: x, cellY: y }
-        : { cellX: x, cellY: y, plantId, plantedDate: toISODate(), ...gridStation(plantMap.get(plantId)) });
+        : { cellX: x, cellY: y, plantId, ...gridStation(plantMap.get(plantId)) });
       revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
     }
     pushUndo({ label: "place", undo: revert });
