@@ -1,6 +1,7 @@
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { DEFAULT_STATION_CM, multisowPreset, sowsInStations } from "@/lib/multisow";
+import { groupMinCm, isGroup, memberCounts, milpaLayout } from "@/lib/plantGroup";
 
 export const FREE_CELL_CM = 10;
 export const NEIGHBOUR_GAP_CM = 30;
@@ -48,10 +49,12 @@ export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number, visibl
   return bed.cells.find((c) => contains(rectOf(c), x, y) && (!visible || visible(c)));
 }
 
-/** Kind of a free-bed planting: missing means "row". */
-export type PlantingKind = "single" | "row";
+/** Kind of a free-bed planting: missing means "row". A group (lib/plantGroup) behaves like a row in placing. */
+export type PlantingKind = "single" | "row" | "group";
 /** Length of a newly placed row. */
 export const DEFAULT_ROW_CM = 100;
+/** Length of a newly placed plant group (one squash of a milpa). */
+export const DEFAULT_GROUP_CM = 150;
 
 const EPS = 1e-6;
 
@@ -81,15 +84,33 @@ export function blockSpacing(
 
 const cellsFor = (cm: number, cellSizeCm: number) => Math.max(1, Math.ceil(cm / cellSizeCm - EPS));
 
+/** The least spans of a plant group in cells, across and along its rows. */
+function groupMinCells(c: Pick<CellPlanting, "group">, cellSizeCm: number): { across: number; along: number } {
+  const min = groupMinCm(c.group ?? {});
+  return { across: cellsFor(min.across, cellSizeCm), along: cellsFor(min.along, cellSizeCm) };
+}
+
+/** A group at least as large as its schema needs (anything else always is). */
+function groupBigEnough(c: CellPlanting, cellSizeCm: number): boolean {
+  if (!isGroup(c)) return true;
+  const min = groupMinCells(c, cellSizeCm);
+  const { w, h } = rectOf(c);
+  return dirOf(c) === "length" ? w >= min.across && h >= min.along : h >= min.across && w >= min.along;
+}
+
 /**
  * The size a planting needs. Single: fixed tile, the shorter side E-W for "length"
  * (swapped for "width"). Row: fixed width across the row × minimum length along it.
  */
 export function footprint(
-  c: Pick<CellPlanting, "kind" | "rowDir" | "perStation" | "stationSpacingCm" | "stationRowSpacingCm">,
+  c: Pick<CellPlanting, "kind" | "rowDir" | "perStation" | "stationSpacingCm" | "stationRowSpacingCm" | "group">,
   plant: Spacing,
   cellSizeCm: number,
 ): { w: number; h: number } {
+  if (isGroup(c)) {
+    const min = groupMinCells(c, cellSizeCm);
+    return dirOf(c) === "length" ? { w: min.across, h: min.along } : { w: min.along, h: min.across };
+  }
   const { inRowCm, betweenRowsCm } = blockSpacing(c, plant);
   const along = cellsFor(inRowCm, cellSizeCm);
   const across = cellsFor(betweenRowsCm, cellSizeCm);
@@ -109,6 +130,7 @@ export function rowLengthCells(c: CellPlanting): number {
 
 /** Stations of a planting: 1 for a single, floor(length ÷ a) for a row. */
 export function stationCount(c: CellPlanting, plant: Spacing, cellSizeCm: number): number {
+  if (isGroup(c)) return milpaLayout(c, cellSizeCm).corn.length;
   if (kindOf(c) === "single") return 1;
   const { inRowCm } = blockSpacing(c, plant);
   return Math.floor((rowLengthCells(c) * cellSizeCm) / inRowCm + EPS);
@@ -117,6 +139,7 @@ export function stationCount(c: CellPlanting, plant: Spacing, cellSizeCm: number
 export function plantCount(c: CellPlanting, plant: Spacing, bed: Bed, gridCellSizeCm: number): number {
   // A grid cell is one station: its plants per station (1 without multisowing).
   if (!isFreeBed(bed)) return c.perStation ?? 1;
+  if (isGroup(c)) return memberCounts(c, cellSizeOf(bed, gridCellSizeCm)).reduce((n, m) => n + m.count, 0);
   return stationCount(c, plant, cellSizeOf(bed, gridCellSizeCm)) * (c.perStation ?? 1);
 }
 
@@ -229,6 +252,7 @@ export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefi
   const rect = rectOf(c);
   if (rect.w < 1 || rect.h < 1) return false;
   if (!rectInBed(bed, rect)) return false;
+  if (!groupBigEnough(c, bed.cellSizeCm ?? FREE_CELL_CM)) return false;
   if (bed.cells.some((o) => o !== ignore && o !== c && overlaps(rectOf(o), rect) && overlapsInTime(o, c))) return false;
   for (const key of bed.paths ?? []) {
     const [px, py] = key.split("-").map(Number);
@@ -239,6 +263,8 @@ export function fitsPlanting(bed: Bed, c: CellPlanting, _plant: Spacing | undefi
 
 /** Spans the planting needs when it is narrower across (row) or smaller (single) than its rule; else null. */
 export function tooTight(c: CellPlanting, plant: Spacing, cellSizeCm: number): { w: number; h: number } | null {
+  // A group has no full size to fall short of, only a minimum (see groupBigEnough).
+  if (isGroup(c)) return null;
   const need = footprint(c, plant, cellSizeCm);
   const { w, h } = rectOf(c);
   if (kindOf(c) === "single") return w < need.w || h < need.h ? need : null;
@@ -275,6 +301,7 @@ function longestFit(
 }
 
 function minLength(c: CellPlanting, plant: Spacing, cellSizeCm: number): number {
+  if (isGroup(c)) return groupMinCells(c, cellSizeCm).along;
   const fp = footprint({ ...c, kind: "row" }, plant, cellSizeCm);
   return dirOf(c) === "length" ? fp.h : fp.w;
 }
@@ -310,9 +337,9 @@ export function turnedPlanting(c: CellPlanting): CellPlanting {
   return { ...c, rowDir: dirOf(c) === "length" ? "width" : "length", spanX: h, spanY: w };
 }
 
-/** A row cut to the bed along its direction; a single unchanged. */
+/** A row (or group) cut to the bed along its direction; a single unchanged. */
 function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlanting {
-  if (kindOf(c) !== "row") return c;
+  if (kindOf(c) === "single") return c;
   const { w, h } = rectOf(c);
   return dirOf(c) === "length" ? { ...c, spanX: w, spanY: Math.min(h, bed.height) } : { ...c, spanX: Math.min(w, bed.width), spanY: h };
 }
@@ -375,8 +402,10 @@ export function fitAt(
   if (free(rectOf(full))) return { planting: full, fits: true, tight: tightOf(full) };
   const need = footprint(full, plant, cs);
   const single = kind === "single";
-  const minW = single || rowDir === "length" ? Math.min(w, minTightSpan(need.w, cs)) : w;
-  const minH = single || rowDir === "width" ? Math.min(h, minTightSpan(need.h, cs)) : h;
+  // A group is never placed smaller than it is (no "too tight").
+  const group = isGroup(desired);
+  const minW = !group && (single || rowDir === "length") ? Math.min(w, minTightSpan(need.w, cs)) : w;
+  const minH = !group && (single || rowDir === "width") ? Math.min(h, minTightSpan(need.h, cs)) : h;
   const f = rectOf(full);
   const mid = { x: f.x + f.w / 2, y: f.y + f.h / 2 };
   // Positions covering the tapped cell (a row keeps its place along its length).
@@ -424,6 +453,7 @@ function newSingle(bed: Bed, given: CellPlanting, plant: Spacing, turn: boolean)
  * tight across (see `fitAt`); null if nothing fits.
  */
 export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): CellPlanting | null {
+  if (isGroup(given)) return newGroup(bed, tap, given, plant, turn);
   const base = withPlantingBase(given, plant);
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const kind = base.kind ?? NEW_PLANTING_KIND;
@@ -443,6 +473,35 @@ export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: Cell
   for (let l = Math.min(len, room); l >= Math.max(1, Math.min(fp.h, room)); l--) {
     const got = fitAt(bed, tap, withLength(c, l), plant);
     if (got.fits) return got.planting;
+  }
+  return null;
+}
+
+/**
+ * A new plant group tapped at `tap`: rows along the length (across when turned), 150 cm long from the tap
+ * (shortened down to its minimum until it fits, as a row), across as wide as the free room at the tap allows,
+ * down to its minimum; the widest wins, then the one closest to centred on the tap. Null if nothing fits.
+ */
+function newGroup(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn: boolean): CellPlanting | null {
+  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
+  const rowDir: RowDir = turn ? "width" : "length";
+  const length = rowDir === "length";
+  const min = groupMinCells(given, cs);
+  const len = Math.max(min.along, Math.round(DEFAULT_GROUP_CM / cs));
+  const room = length ? bed.width : bed.height;
+  const t = length ? tap.x : tap.y;
+  for (let across = room; across >= min.across; across--) {
+    const centred = t - Math.floor(across / 2);
+    const starts: number[] = [];
+    for (let s = Math.max(0, t - across + 1); s <= Math.min(t, room - across); s++) starts.push(s);
+    starts.sort((a, b) => Math.abs(a - centred) - Math.abs(b - centred));
+    for (const s of starts) {
+      const c: CellPlanting = length
+        ? { ...given, kind: "group", rowDir, cellX: s, cellY: tap.y, spanX: across, spanY: len }
+        : { ...given, kind: "group", rowDir, cellX: tap.x, cellY: s, spanX: len, spanY: across };
+      const fit = rowFit(bed, c, len, plant, min.along);
+      if (fit) return fit;
+    }
   }
   return null;
 }
@@ -480,7 +539,7 @@ function grownToNeed(c: CellPlanting, plant: Spacing, cellSizeCm: number): CellP
  */
 function fitShortened(bed: Bed, tap: { x: number; y: number }, desired: CellPlanting, plant: Spacing, ignore?: CellPlanting): PlantingPreview {
   const first = fitAt(bed, tap, desired, plant, ignore);
-  if (kindOf(desired) !== "row" || (first.fits && !first.tight)) return first;
+  if (kindOf(desired) === "single" || (first.fits && !first.tight)) return first;
   const len = rowLengthCells(desired);
   const min = Math.min(len, minLength(desired, plant, bed.cellSizeCm ?? FREE_CELL_CM));
   let tight: PlantingPreview | null = first.fits ? first : null;
@@ -530,6 +589,7 @@ export interface PlantingPreview {
  * the planting in full size (row: start length) at the same anchor, marked as not fitting.
  */
 export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): PlantingPreview {
+  if (isGroup(given)) return previewGroup(bed, tap, given, plant, turn);
   const base = withPlantingBase(given, plant);
   const kind = base.kind ?? NEW_PLANTING_KIND;
   if (kind === "single") return fitAt(bed, tap, newSingle(bed, given, plant, turn), plant);
@@ -545,13 +605,28 @@ export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: Cel
   return { planting: snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: h }), fits: false, tight: false };
 }
 
+/** Preview for placing a plant group: what `newGroup` makes, else its default size at the tap, not fitting. */
+function previewGroup(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn: boolean): PlantingPreview {
+  const made = newGroup(bed, tap, given, plant, turn);
+  if (made) return { planting: made, fits: true, tight: false };
+  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
+  const min = groupMinCells(given, cs);
+  const len = Math.max(min.along, Math.round(DEFAULT_GROUP_CM / cs));
+  const length = !turn;
+  const across = Math.max(min.across, length ? bed.width : bed.height);
+  const spans = length ? { w: across, h: len } : { w: len, h: across };
+  const at = anchorTopLeft(spans, "row", length ? "length" : "width", tap);
+  const c: CellPlanting = { ...given, kind: "group", rowDir: length ? "length" : "width", cellX: at.x, cellY: at.y, spanX: spans.w, spanY: spans.h };
+  return { planting: snapped(bed, c), fits: false, tight: false };
+}
+
 /** Turning changes something: always for a row (its direction), for a single only if its footprint is not square. */
 export function canRotate(
-  c: Pick<CellPlanting, "kind" | "rowDir" | "perStation" | "stationSpacingCm" | "stationRowSpacingCm">,
+  c: Pick<CellPlanting, "kind" | "rowDir" | "perStation" | "stationSpacingCm" | "stationRowSpacingCm" | "group">,
   plant: Spacing,
   cellSizeCm: number,
 ): boolean {
-  if (kindOf(c) === "row") return true;
+  if (kindOf(c) !== "single") return true;
   const { w, h } = footprint(c, plant, cellSizeCm);
   return w !== h;
 }
@@ -668,6 +743,10 @@ export interface BlockSizeLimits {
 export function blockSizeLimits(c: CellPlanting, plant: Spacing, cellSizeCm: number): BlockSizeLimits {
   const need = footprint(c, plant, cellSizeCm);
   const { w, h } = rectOf(c);
+  if (isGroup(c)) {
+    // A group: its minimum (or less, if it already is), no upper bound.
+    return { minW: Math.min(w, need.w), maxW: Infinity, minH: Math.min(h, need.h), maxH: Infinity };
+  }
   const lo = (n: number, cur: number) => Math.min(cur, minTightSpan(n, cellSizeCm));
   const hi = (n: number, cur: number) => Math.max(cur, n);
   if (kindOf(c) === "single") return { minW: lo(need.w, w), maxW: hi(need.w, w), minH: lo(need.h, h), maxH: hi(need.h, h) };
