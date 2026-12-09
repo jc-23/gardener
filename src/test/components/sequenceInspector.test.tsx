@@ -47,6 +47,17 @@ describe("clearing date", () => {
     expect(bedNow("b").cells.map((c) => c.plantedDate)).toEqual(["2026-04-10", "2026-07-20"]);
     expect(within(inspector()).getByText("planner.sequence.dateTaken")).toBeInTheDocument();
   });
+
+  it("a refusal goes away when another planting is inspected", async () => {
+    seed([bed([potato(0, "2026-07-20"), kale(0), potato(1, "2026-07-20")])]);
+    const { cell } = renderPlanner("b");
+    await userEvent.click(within(sections()).getByRole("button", { name: /planner\.sequence\.change/ }));
+    await userEvent.click(cell(0, 0));
+    await userEvent.click(within(inspector()).getByRole("button", { name: "planner.sequence.resetCleared" }));
+    expect(within(inspector()).getByText("planner.sequence.removeFollowerFirst")).toBeInTheDocument();
+    await userEvent.click(cell(1, 0));
+    expect(within(inspector()).queryByText("planner.sequence.removeFollowerFirst")).not.toBeInTheDocument();
+  });
 });
 
 describe("raising and overlap", () => {
