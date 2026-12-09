@@ -74,6 +74,33 @@ test("can navigate to planner and create a bed", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Tomato Bed" })).toBeVisible();
 });
 
+test("planner overview: four beds per row on wide screens, three below", async ({ page }) => {
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem("gardener-storage")!);
+    stored.state.gardens[0].beds = Array.from({ length: 5 }, (_, i) => ({
+      id: `bed-${i}`, name: `Bed ${i + 1}`, x: 0, y: 0, width: 4, height: 16, cells: [], environmentType: "outdoor_bed",
+    }));
+    localStorage.setItem("gardener-storage", JSON.stringify(stored));
+  });
+  const rowTops = async () => {
+    const cards = page.getByRole("region", { name: "Beds" }).locator("article");
+    await expect(cards).toHaveCount(5);
+    return Promise.all((await cards.all()).map(async (c) => Math.round((await c.boundingBox())!.y)));
+  };
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.reload();
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  let tops = await rowTops();
+  expect(new Set(tops.slice(0, 4)).size).toBe(1);
+  expect(tops[4]).toBeGreaterThan(tops[0]);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  tops = await rowTops();
+  expect(new Set(tops.slice(0, 3)).size).toBe(1);
+  expect(tops[3]).toBeGreaterThan(tops[0]);
+});
+
 test("planner: choose a plant, place it, then inspect the cell", async ({ page }) => {
   await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
   await page.getByRole("button", { name: /Add bed/i }).first().click();

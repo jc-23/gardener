@@ -1386,7 +1386,7 @@ export function GardenPlanner() {
               </Card>
             ) : (
               <section aria-label={t("planner.bedsOverview")}>
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {activeGarden.beds.map((bed) => (
                     <li key={bed.id} className="flex">
                       <div className="flex w-full">
