@@ -56,10 +56,10 @@ export const YearStrip = memo(function YearStrip({ bed, plantMap, spanOf, year, 
     return [...byKey.values()].sort((a, b) => a.from - b.from || a.label.localeCompare(b.label));
   }, [bed.cells, plantMap, spanOf, year, getPlantName]);
 
-  const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+  const pct = (v: number) => `${v * 100}%`;
   return (
     <div role="group" aria-label={t("planner.sequence.strip")} className="relative mt-4 text-xs text-gray-700 dark:text-gray-300">
-      <div className="ml-30 flex text-[10px] text-gray-500 dark:text-gray-400" aria-hidden="true">
+      <div className="ml-30 flex text-overline text-gray-500 dark:text-gray-400" aria-hidden="true">
         {Array.from({ length: 12 }, (_, m) => <span key={m} className="flex-1 text-center">{formatDate(new Date(year, m, 1), "month").slice(0, 1)}</span>)}
       </div>
       {/* A click anywhere in a month's column selects that month's section. */}

@@ -201,7 +201,7 @@ const PlannerCell = memo(function PlannerCell({
         </span>
       )}
       {seq?.tagText && <SeqTag text={seq.tagText} leaving={seq.leaving} />}
-      {!!seq?.more && <span aria-hidden="true" className="absolute bottom-0 left-0.5 text-[10px] font-medium text-gray-700 dark:text-gray-300">+{seq.more}</span>}
+      {!!seq?.more && <span aria-hidden="true" className="absolute bottom-0 left-0.5 text-overline font-medium text-gray-700 dark:text-gray-300">+{seq.more}</span>}
     </button>
   );
   if (!seq || seq.badges.length === 0) return cell;
@@ -218,7 +218,7 @@ const PlannerCell = memo(function PlannerCell({
 function SeqTag({ text, leaving }: { text: string; leaving: boolean }) {
   return (
     <span className={cn(
-      "pointer-events-none absolute top-0.5 left-0.5 z-10 rounded-sm border px-0.5 text-[9px] leading-tight whitespace-nowrap",
+      "pointer-events-none absolute top-0.5 left-0.5 z-10 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap",
       leaving ? "border-red-400 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200",
     )}>{text}</span>
   );
@@ -831,7 +831,7 @@ export const BlockCard = memo(function BlockCard({
       )}
       {leaving && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: HATCH }} />}
       {tagText && <SeqTag text={tagText} leaving={leaving} />}
-      {more > 0 && <span aria-hidden="true" className="absolute bottom-0.5 left-0.5 z-10 text-[10px] font-medium text-gray-700 dark:text-gray-300">+{more}</span>}
+      {more > 0 && <span aria-hidden="true" className="absolute bottom-0.5 left-0.5 z-10 text-overline font-medium text-gray-700 dark:text-gray-300">+{more}</span>}
     </button>
   );
 });
