@@ -10,7 +10,7 @@ import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
-import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, minimumSpans, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import type { CellPos } from "@/lib/moveCell";
@@ -882,6 +882,31 @@ export const BlockCard = memo(function BlockCard({
   );
 });
 
+/**
+ * The planting's minimum area (advanced features): dashed and centred, the rest of the planting
+ * dimmed as what could be saved. Null at or below the minimum. Lies over the planting's own rect.
+ */
+function MinAreaMark({ c, plant, cellCm }: { c: CellPlanting; plant: Plant; cellCm: number }) {
+  const { w, h } = rectOf(c);
+  const m = minimumSpans(c, plant, cellCm);
+  if (m.w * m.h >= w * h) return null;
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  return (
+    <span
+      data-min-area
+      data-min-w={m.w}
+      data-min-h={m.h}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
+    >
+      <span
+        className="absolute rounded-sm border-2 border-dashed border-garden-700 shadow-[0_0_0_9999px_rgb(255_255_255/0.45)] dark:border-garden-300 dark:shadow-[0_0_0_9999px_rgb(0_0_0/0.4)]"
+        style={{ left: pct((w - m.w) / 2, w), top: pct((h - m.h) / 2, h), width: pct(m.w, w), height: pct(m.h, h) }}
+      />
+    </span>
+  );
+}
+
 interface FreeBedCellsProps {
   bed: Bed;
   plantMap: Map<string, Plant>;
@@ -1112,6 +1137,21 @@ function FreeBedCells({
         more={marks?.more}
       />,
     );
+    // A plant group has its own minimum size (`groupMinCells`), not one plant's: no mark for it.
+    if (sizeHandles && selectedKey === pk && plant && !group) {
+      // Over the card (its own grid area), below the handles.
+      const r = rectOf(c);
+      children.push(
+        <div
+          key="min-area"
+          aria-hidden="true"
+          className="pointer-events-none relative z-10 m-px"
+          style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
+        >
+          <MinAreaMark c={c} plant={plant} cellCm={cellCm} />
+        </div>,
+      );
+    }
     if (handlesOn && selectedKey === pk && plant) {
       const own = rectOf(stored);
       const row = !single;
@@ -1191,6 +1231,7 @@ function FreeBedCells({
     : null;
   if (shownPreview) {
     const r = rectOf(shownPreview.planting);
+    const previewPlant = plantMap.get(shownPreview.planting.plantId);
     children.push(
       <div
         key="placement-preview"
@@ -1205,6 +1246,7 @@ function FreeBedCells({
         )}
         style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
       >
+        {sizeHandles && shownPreview.fits && previewPlant && <MinAreaMark c={shownPreview.planting} plant={previewPlant} cellCm={cellCm} />}
         {/* Too tight: set smaller than the plant needs (within the limit), marked like a tight planting. */}
         {shownPreview.fits && shownPreview.tight && (
           <span className="absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">

@@ -500,13 +500,13 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 6 });
   });
 
-  it("a too tight block dragged into the open grows back to full size", async () => {
+  it("a too tight block dragged into the open keeps its size", async () => {
     seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanY: 5 }] }]);
     const { blocks } = renderPlanner();
-    // Top-left (4, 8), 5 × 5: the move's tap is its middle (6, 10); full size 5 × 6 is centred there.
+    // Top-left (4, 8), 5 × 5: the move's tap is its middle (6, 10); the 5 × 5 stays centred there.
     await dragBlock(blocks, 40, 100);
-    expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 7, spanX: 5, spanY: 6 });
-    expect(blocks()[0]).not.toHaveAttribute("data-too-tight");
+    expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 5 });
+    expect(blocks()[0]).toHaveAttribute("data-too-tight");
   });
 
   it("a drag of a few pixels that lands on its own place changes nothing, not even a too tight size", async () => {
@@ -592,6 +592,33 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
       expect(screen.getByRole("button", { name: "planner.resizeHandle.w" })).toBeInTheDocument();
     });
 
+    it("a selected planting shows its minimum area, also in the move preview; at minimum size or unselected none", async () => {
+      advanced();
+      const { grid, blocks } = renderPlanner();
+      const mark = (el: Element | null) => el?.querySelector<HTMLElement>("[data-min-area]") ?? null;
+      expect(mark(grid())).toBeNull();
+      await userEvent.click(blocks()[0]);
+      expect(mark(grid())).toHaveAttribute("data-min-w", "4");
+      expect(mark(grid())).toHaveAttribute("data-min-h", "5");
+      await userEvent.keyboard("m");
+      fireEvent.mouseMove(grid().querySelector<HTMLElement>("[role=group]")!, { clientX: 6 * 20 + 5, clientY: 20 * 20 + 5 });
+      expect(mark(grid().querySelector("[data-preview]"))).not.toBeNull();
+    });
+
+    it("no minimum area mark at minimum size or without the setting", async () => {
+      seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanX: 4, spanY: 5 }] }]);
+      advanced();
+      const first = renderPlanner();
+      await userEvent.click(first.blocks()[0]);
+      expect(first.grid().querySelector("[data-min-area]")).toBeNull();
+      first.unmount();
+      seed([{ ...freeBed, cells: [cabbageBlock] }]);
+      useStore.setState({ advancedFeatures: false });
+      const second = renderPlanner();
+      await userEvent.click(second.blocks()[0]);
+      expect(second.grid().querySelector("[data-min-area]")).toBeNull();
+    });
+
     it("the north handle one cell down: 5 × 5 too tight, the planting stays selected", async () => {
       advanced();
       const { blocks } = renderPlanner();
@@ -601,12 +628,12 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
       expect(cabbageNow()).toMatchObject({ cellX: 2, cellY: 4, spanX: 5, spanY: 5 });
       expect(blocks()[0]).toHaveAttribute("aria-pressed", "true");
       expect(blocks()[0]).toHaveAttribute("data-too-tight", "true");
-      // Not below the limit (5 cells for 60 cm), not above what it needs.
+      // Not below the limit (5 cells for 60 cm); above what it needs it may grow.
       await userEvent.keyboard("{ArrowDown}");
       expect(cabbageNow()).toMatchObject({ cellY: 4, spanY: 5 });
       screen.getByRole("button", { name: "planner.resizeHandle.e" }).focus();
       await userEvent.keyboard("{ArrowRight}");
-      expect(cabbageNow()).toMatchObject({ spanX: 5 });
+      expect(cabbageNow()).toMatchObject({ spanX: 6 });
     });
   });
 

@@ -262,7 +262,7 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
     const bed = findBed(get().gardens, gardenId, bedId);
     const block = (bed && findPlanting(bed, at));
     if (!bed || !block || !isFreeBed(bed)) return false;
-    // Each side within what may be set by hand (too tight down to the limit, never above what it needs).
+    // Each side within what may be set by hand (too tight down to the limit; upwards only the bed limits).
     const lim = blockSizeLimits(block, plant, bed.cellSizeCm ?? FREE_CELL_CM);
     if (rect.w < lim.minW || rect.w > lim.maxW || rect.h < lim.minH || rect.h > lim.maxH) return false;
     const next: CellPlanting = { ...block, cellX: rect.x, cellY: rect.y, spanX: rect.w, spanY: rect.h };
