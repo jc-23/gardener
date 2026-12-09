@@ -1,7 +1,7 @@
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { DEFAULT_STATION_CM, multisowPreset, sowsInStations } from "@/lib/multisow";
-import { groupMinCm, isGroup, memberCounts, milpaLayout } from "@/lib/plantGroup";
+import { groupMinCm, isGroup, isMember, memberCounts, milpaLayout } from "@/lib/plantGroup";
 
 export const FREE_CELL_CM = 10;
 export const NEIGHBOUR_GAP_CM = 30;
@@ -130,6 +130,7 @@ export function rowLengthCells(c: CellPlanting): number {
 
 /** Stations of a planting: 1 for a single, floor(length ÷ a) for a row. */
 export function stationCount(c: CellPlanting, plant: Spacing, cellSizeCm: number): number {
+  if (isMember(c)) return 1;
   if (isGroup(c)) return milpaLayout(c, cellSizeCm).corn.length;
   if (kindOf(c) === "single") return 1;
   const { inRowCm } = blockSpacing(c, plant);
@@ -138,6 +139,7 @@ export function stationCount(c: CellPlanting, plant: Spacing, cellSizeCm: number
 
 export function plantCount(c: CellPlanting, plant: Spacing, bed: Bed, gridCellSizeCm: number): number {
   // A grid cell is one station: its plants per station (1 without multisowing).
+  if (isMember(c)) return c.memberCount;
   if (!isFreeBed(bed)) return c.perStation ?? 1;
   if (isGroup(c)) return memberCounts(c, cellSizeOf(bed, gridCellSizeCm)).reduce((n, m) => n + m.count, 0);
   return stationCount(c, plant, cellSizeOf(bed, gridCellSizeCm)) * (c.perStation ?? 1);
@@ -210,6 +212,8 @@ function snapped(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlant
 /** The planting's area in m² (it lies wholly in the bed). */
 // `_bed` stays for the callers (the area no longer depends on the bed: plantings lie wholly in it).
 export function blockAreaM2(c: CellPlanting, _bed: Pick<Bed, "width" | "height">, cellSizeCm: number): number {
+  // A member of a plant group credits its own plants' area (the group's ground is shared).
+  if (isMember(c)) return c.memberAreaM2;
   const r = rectOf(c);
   return ((r.w * cellSizeCm) / 100) * ((r.h * cellSizeCm) / 100);
 }

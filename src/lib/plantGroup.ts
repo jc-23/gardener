@@ -112,3 +112,17 @@ export function memberCounts(c: CellPlanting, cellSizeCm: number): MemberCount[]
     return { member, index, count: Math.floor(n / same.length) + (k < n % same.length ? 1 : 0) };
   });
 }
+
+/**
+ * One crop of a group as a planting of its own, for evaluations (lib/groupMembers): the group's rect, the
+ * member's plant, count and credited area. Counting functions in lib/blocks read these numbers.
+ */
+export interface MemberPlanting extends CellPlanting {
+  memberOf: CellPlanting;
+  memberCount: number;
+  memberAreaM2: number;
+}
+
+export function isMember(c: CellPlanting): c is MemberPlanting {
+  return "memberCount" in c;
+}
