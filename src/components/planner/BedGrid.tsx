@@ -8,7 +8,9 @@ import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
-import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { useStore } from "@/store";
+import { useShallow } from "zustand/react/shallow";
 import type { CellPos } from "@/lib/moveCell";
 import { plantingKey } from "@/lib/plantingRef";
 import type { Layer } from "@/lib/sequence";
@@ -871,6 +873,8 @@ function FreeBedCells({
 }: FreeBedCellsProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
+  // Advanced features: every planting may be made smaller (down to the tight limit) or larger again by hand.
+  const { sizeHandles } = useStore(useShallow((s) => ({ sizeHandles: s.advancedFeatures })));
   const cellCm = cellSizeOf(bed, FREE_CELL_CM);
   const gridRef = useRef<HTMLDivElement>(null);
   // Live preview of a handle drag: the selected block drawn at this rect until the release.
@@ -1074,12 +1078,12 @@ function FreeBedCells({
           rect={own}
           shown={own}
           cellSize={cellSize}
-          // Only a row's two ends resize it; a single has no handles.
-          handles={row ? (along ? ["n", "s"] : ["w", "e"]) : []}
-          clamp={(target) => (row ? clampRowResize(bed, stored, target, plant) : own)}
+          // Advanced: all four sides (within blockSizeLimits). Otherwise only a row's two ends; a single has none.
+          handles={sizeHandles ? ["n", "e", "s", "w"] : row ? (along ? ["n", "s"] : ["w", "e"]) : []}
+          clamp={(target) => (sizeHandles ? clampBlockResize(bed, stored, target, plant) : row ? clampRowResize(bed, stored, target, plant) : own)}
           onPreview={setResizePreview}
           onCommit={(rect) => onResizeBlock?.({ x: stored.cellX, y: stored.cellY }, rect)}
-          rotateAt={row && along ? "w" : "nw"}
+          rotateAt={row && along && !sizeHandles ? "w" : "nw"}
           onRotate={onRotate && canRotate(stored, plant, cellCm) ? () => onRotate({ x: stored.cellX, y: stored.cellY }) : undefined}
         />,
       );
