@@ -396,7 +396,7 @@ test.describe("free bed on the desktop", () => {
     await expect.poll(async () => (await storedBed(page)).cells[0]).toEqual(before);
   });
 
-  test("size by hand: Breite 40 goes too tight; the east handle pulls it back to 50, never wider", async ({ page }) => {
+  test("size by hand: Breite 40 goes too tight; the east handle pulls it wider, also above what it needs", async ({ page }) => {
     await seed(page);
     await createFreeBed(page);
     const kohl = { cellX: 3, cellY: 5, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 6 };
@@ -415,7 +415,7 @@ test.describe("free bed on the desktop", () => {
     await page.mouse.down();
     await page.mouse.move(handle.x + cellPx * 4, handle.y, { steps: 8 });
     await page.mouse.up();
-    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ spanX: 5, spanY: 6 });
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ spanX: 8, spanY: 6 });
     await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(0);
   });
 

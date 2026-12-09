@@ -3,7 +3,7 @@ import { groupCountsText } from "./groupText";
 import { isGroup } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { RotateCcw, RotateCw, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +12,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { ClumpField } from "./ClumpField";
 import {
-  FREE_CELL_CM, blockSizeLimits, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, sizedRect, stationCount,
+  FREE_CELL_CM, atNeedSize, blockSizeLimits, canRotate, minimumSpans, savableM2, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, needRect, rowLengthRect, sizedRect, stationCount,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 import { useStore } from "@/store";
@@ -146,10 +146,10 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
 
-  // Advanced features: width and length by hand, down to the tight limit and never above what the plant needs.
+  // Advanced features: width and length by hand, down to the tight limit; upwards only the bed limits.
   const { advanced } = useStore(useShallow((s) => ({ advanced: s.advancedFeatures })));
   const lim = blockSizeLimits(cell, plant, cellCm);
-  const rangeText = (lo: number, hi: number) => t("planner.sizeRange", { min: formatNumber(lo * cellCm), max: formatNumber(hi * cellCm) });
+  const roomOf = (axis: "w" | "h") => (axis === "w" ? bed.width : bed.height);
   /** A typed width (`w`, east–west) or length (`h`, north–south): rounded to the cells, brought within the limits, about the middle. */
   const resizeSide = (axis: "w" | "h", cm: number) => {
     const cells = Math.max(1, Math.round(cm / cellCm));
@@ -159,28 +159,57 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       return;
     }
     const lo = axis === "w" ? lim.minW : lim.minH;
-    const hi = axis === "w" ? lim.maxW : lim.maxH;
+    const room = roomOf(axis);
     const text = cells < lo
       ? t("planner.blockMinHint", { cm: formatNumber(lo * cellCm) })
-      : cells > hi ? t("planner.sizeMaxHint", { cm: formatNumber(hi * cellCm) }) : null;
+      : cells > room ? t("planner.blockMaxHint", { cm: formatNumber(room * cellCm) }) : null;
     setSizeHint(text ? { text, rect: rectKey(next) } : null);
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
   const sideField = (axis: "w" | "h", label: string) => {
     const lo = axis === "w" ? lim.minW : lim.minH;
-    const hi = axis === "w" ? lim.maxW : lim.maxH;
     return (
       <NumberField
         label={label}
         value={(axis === "w" ? rect.w : rect.h) * cellCm}
         min={lo * cellCm}
-        max={hi * cellCm}
+        max={roomOf(axis) * cellCm}
         step={cellCm}
-        hint={rangeText(lo, hi)}
+        hint={t("planner.sizeFrom", { min: formatNumber(lo * cellCm) })}
         onCommit={(cm) => resizeSide(axis, cm)}
       />
     );
   };
+  /** Back to the size from the plant's master data (a row: only across), about the middle. */
+  const resetSize = () => {
+    const next = needRect(bed, cell, plant);
+    if (!next) {
+      setSizeHint({ text: t("planner.sizeNoFit"), rect: rectKey(rect) });
+      return;
+    }
+    setSizeHint(null);
+    if (rectKey(next) !== rectKey(rect)) onResize(next);
+  };
+  const resetButton = advanced && !atNeedSize(cell, plant, cellCm) && (
+    <Button variant="ghost" size="sm" onClick={resetSize}>
+      <RotateCcw size={16} aria-hidden="true" />
+      {t("planner.sizeReset")}
+    </Button>
+  );
+  // The least the planting may take and what that would save ("einsparbar").
+  const minSpans = minimumSpans(cell, plant, cellCm);
+  const savable = savableM2(cell, plant, cellCm);
+  const minLine = advanced && (
+    <p className="text-sm text-gray-600 tabular-nums dark:text-gray-400">
+      {savable > 0
+        ? t("planner.minSize", {
+          w: formatNumber(minSpans.w * cellCm),
+          h: formatNumber(minSpans.h * cellCm),
+          m2: formatNumber(savable, { maximumFractionDigits: 2 }),
+        })
+        : t("planner.atMinSize")}
+    </p>
+  );
   const hintLine = sizeHint && (
     <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
       <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
@@ -213,6 +242,8 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
             </div>
           )}
           {advanced && hintLine}
+          {minLine}
+          {resetButton}
           <div className="flex items-center justify-between gap-2">
             {!advanced && <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>}
             {/* Turning a square single changes nothing. */}
@@ -227,6 +258,8 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       ) : (
         <>
           {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
+          {minLine}
+          {resetButton}
           <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
           {hintLine}
           <SegmentedControl
