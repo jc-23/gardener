@@ -466,6 +466,8 @@
     "blockLength": "Longueur (cm)",
     "sizeFrom": "à partir de {{min}} cm",
     "sizeReset": "Taille d’origine",
+    "minSize": "Au moins {{w}} × {{h}} cm · {{m2}} m² à gagner",
+    "atMinSize": "À la taille minimale",
     "sizeNoFit": "Ne rentre pas ici – pas de place tout autour.",
     "perStation": "Plantes par poquet",
     "stationSpacing": "Espacement des poquets en cm",

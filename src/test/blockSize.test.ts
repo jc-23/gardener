@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting } from "@/types/garden";
-import { atNeedSize, blockSizeLimits, clampBlockResize, clampRowResize, needRect, needSpans, rectOf, sizedRect } from "@/lib/blocks";
+import { atNeedSize, blockSizeLimits, minimumSpans, savableM2, clampBlockResize, clampRowResize, needRect, needSpans, rectOf, sizedRect } from "@/lib/blocks";
 
 const plants = plantsData as unknown as Plant[];
 const cabbage = plants.find((p) => p.id === "cabbage")!; // 50 × 60 cm → 5 × 6 cells
@@ -127,5 +127,22 @@ describe("original size (needSpans, atNeedSize, needRect)", () => {
     const k = kohl({ spanX: 4, spanY: 5 });
     const bed = freeBed(20, 20, [k, block(9, 0, 11, 20), block(0, 10, 9, 10), block(0, 0, 9, 5), block(0, 5, 5, 5)]);
     expect(needRect(bed, k, cabbage)).toBeNull();
+  });
+});
+
+describe("minimum area (minimumSpans, savableM2)", () => {
+  it("each side down to the tight limit, a row only across; never above the current size", () => {
+    expect(minimumSpans(kohl(), cabbage, 10)).toEqual({ w: 4, h: 5 });
+    expect(minimumSpans(kohl({ spanX: 7, spanY: 8 }), cabbage, 10)).toEqual({ w: 4, h: 5 });
+    expect(minimumSpans(kohl({ spanX: 3, spanY: 3 }), cabbage, 10)).toEqual({ w: 3, h: 3 });
+    expect(minimumSpans(row({ spanX: 3, spanY: 12 }), carrot, 10)).toEqual({ w: 2, h: 12 });
+    expect(minimumSpans(row({ rowDir: "width", spanX: 12, spanY: 3 }), carrot, 10)).toEqual({ w: 12, h: 2 });
+  });
+
+  it("what could be saved in m², never negative", () => {
+    expect(savableM2(kohl(), cabbage, 10)).toBeCloseTo(0.1);
+    expect(savableM2(kohl({ spanX: 7, spanY: 8 }), cabbage, 10)).toBeCloseTo(0.36);
+    expect(savableM2(kohl({ spanX: 4, spanY: 5 }), cabbage, 10)).toBe(0);
+    expect(savableM2(kohl({ spanX: 3, spanY: 3 }), cabbage, 10)).toBe(0);
   });
 });

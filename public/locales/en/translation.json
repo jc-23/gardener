@@ -447,6 +447,8 @@
     "blockLength": "Length (cm)",
     "sizeFrom": "from {{min}} cm",
     "sizeReset": "Original size",
+    "minSize": "At least {{w}} × {{h}} cm · {{m2}} m² to spare",
+    "atMinSize": "At minimum size",
     "sizeNoFit": "Doesn't fit here – no room around it.",
     "perStation": "Plants per clump",
     "stationSpacing": "Clump spacing in cm",

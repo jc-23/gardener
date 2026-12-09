@@ -447,6 +447,8 @@
     "blockLength": "Länge (cm)",
     "sizeFrom": "ab {{min}} cm",
     "sizeReset": "Originalmaße",
+    "minSize": "Mindestens {{w}} × {{h}} cm · einsparbar {{m2}} m²",
+    "atMinSize": "Auf Mindestgröße",
     "sizeNoFit": "Passt hier nicht – ringsum ist kein Platz.",
     "perStation": "Pflanzen je Horst",
     "stationSpacing": "Horstabstand in cm",

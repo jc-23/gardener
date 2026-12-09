@@ -592,6 +592,33 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
       expect(screen.getByRole("button", { name: "planner.resizeHandle.w" })).toBeInTheDocument();
     });
 
+    it("a selected planting shows its minimum area, also in the move preview; at minimum size or unselected none", async () => {
+      advanced();
+      const { grid, blocks } = renderPlanner();
+      const mark = (el: Element | null) => el?.querySelector<HTMLElement>("[data-min-area]") ?? null;
+      expect(mark(grid())).toBeNull();
+      await userEvent.click(blocks()[0]);
+      expect(mark(grid())).toHaveAttribute("data-min-w", "4");
+      expect(mark(grid())).toHaveAttribute("data-min-h", "5");
+      await userEvent.keyboard("m");
+      fireEvent.mouseMove(grid().querySelector<HTMLElement>("[role=group]")!, { clientX: 6 * 20 + 5, clientY: 20 * 20 + 5 });
+      expect(mark(grid().querySelector("[data-preview]"))).not.toBeNull();
+    });
+
+    it("no minimum area mark at minimum size or without the setting", async () => {
+      seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanX: 4, spanY: 5 }] }]);
+      advanced();
+      const first = renderPlanner();
+      await userEvent.click(first.blocks()[0]);
+      expect(first.grid().querySelector("[data-min-area]")).toBeNull();
+      first.unmount();
+      seed([{ ...freeBed, cells: [cabbageBlock] }]);
+      useStore.setState({ advancedFeatures: false });
+      const second = renderPlanner();
+      await userEvent.click(second.blocks()[0]);
+      expect(second.grid().querySelector("[data-min-area]")).toBeNull();
+    });
+
     it("the north handle one cell down: 5 × 5 too tight, the planting stays selected", async () => {
       advanced();
       const { blocks } = renderPlanner();

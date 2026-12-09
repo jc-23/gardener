@@ -10,7 +10,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { ClumpField } from "./ClumpField";
 import {
-  FREE_CELL_CM, atNeedSize, blockSizeLimits, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, needRect, rowLengthRect, sizedRect, stationCount,
+  FREE_CELL_CM, atNeedSize, blockSizeLimits, canRotate, minimumSpans, savableM2, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, needRect, rowLengthRect, sizedRect, stationCount,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 import { useStore } from "@/store";
@@ -192,6 +192,20 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       {t("planner.sizeReset")}
     </Button>
   );
+  // The least the planting may take and what that would save ("einsparbar").
+  const minSpans = minimumSpans(cell, plant, cellCm);
+  const savable = savableM2(cell, plant, cellCm);
+  const minLine = advanced && (
+    <p className="text-sm text-gray-600 tabular-nums dark:text-gray-400">
+      {savable > 0
+        ? t("planner.minSize", {
+          w: formatNumber(minSpans.w * cellCm),
+          h: formatNumber(minSpans.h * cellCm),
+          m2: formatNumber(savable, { maximumFractionDigits: 2 }),
+        })
+        : t("planner.atMinSize")}
+    </p>
+  );
   const hintLine = sizeHint && (
     <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
       <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
@@ -224,6 +238,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
             </div>
           )}
           {advanced && hintLine}
+          {minLine}
           {resetButton}
           <div className="flex items-center justify-between gap-2">
             {!advanced && <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>}
@@ -239,6 +254,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       ) : (
         <>
           {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
+          {minLine}
           {resetButton}
           <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
           {hintLine}

@@ -713,6 +713,25 @@ export function atNeedSize(c: CellPlanting, plant: Spacing, cellSizeCm: number):
   return w === n.w && h === n.h;
 }
 
+/**
+ * The least a planting may be made by hand: each side down to the tight limit of what it needs
+ * (`minTightSpan`), a row only across (its length stays); never larger than it is now.
+ */
+export function minimumSpans(c: CellPlanting, plant: Spacing, cellSizeCm: number): { w: number; h: number } {
+  const need = footprint(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  const lo = (n: number, cur: number) => Math.min(cur, minTightSpan(n, cellSizeCm));
+  if (kindOf(c) === "single") return { w: lo(need.w, w), h: lo(need.h, h) };
+  return dirOf(c) === "length" ? { w: lo(need.w, w), h } : { w, h: lo(need.h, h) };
+}
+
+/** Area in m² the planting could give up by shrinking to `minimumSpans`; 0 at or below it. */
+export function savableM2(c: CellPlanting, plant: Spacing, cellSizeCm: number): number {
+  const { w, h } = rectOf(c);
+  const m = minimumSpans(c, plant, cellSizeCm);
+  return Math.max(0, (w * h - m.w * m.h) * cellSizeCm * cellSizeCm) / 10000;
+}
+
 /** The rect for "Originalmaße": `needSpans` placed as a typed size (`sizedRect`); null if no such place is free. */
 export function needRect(bed: Bed, c: CellPlanting, plant: Spacing): Rect | null {
   const n = needSpans(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);

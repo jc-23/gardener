@@ -466,6 +466,8 @@
     "blockLength": "Largo (cm)",
     "sizeFrom": "desde {{min}} cm",
     "sizeReset": "Tamaño original",
+    "minSize": "Mínimo {{w}} × {{h}} cm · ahorrable {{m2}} m²",
+    "atMinSize": "En tamaño mínimo",
     "sizeNoFit": "No cabe aquí: no hay sitio alrededor.",
     "perStation": "Plantas por golpe",
     "stationSpacing": "Distancia entre golpes en cm",

@@ -495,10 +495,21 @@ describe("inspector: size by hand (advanced features)", () => {
     expect(onionNow()).toMatchObject({ spanX: 2, spanY: 8 });
   });
 
+  it("names the minimum size and what could be saved; at minimum size says so", async () => {
+    seed([kohl, lettuce]);
+    const view = await selectKohl();
+    expect(screen.getByText("Mindestens 40 × 50 cm · einsparbar 0,1 m²")).toBeInTheDocument();
+    view.unmount();
+    seed([{ ...kohl, spanX: 4, spanY: 5 }, lettuce]);
+    await selectKohl();
+    expect(screen.getByText("Auf Mindestgröße")).toBeInTheDocument();
+  });
+
   it("without the setting: no width or length field", async () => {
     useStore.setState({ advancedFeatures: false });
     seed([kohl, lettuce]);
     await selectKohl();
+    expect(screen.queryByText(/^Mindestens/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(WIDTH)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(LENGTH)).not.toBeInTheDocument();
   });
