@@ -595,7 +595,9 @@
       "sections": "Abschnitte des Jahres",
       "empty": "leer",
       "change": "Wechsel",
-      "strip": "Jahresstreifen"
+      "strip": "Jahresstreifen",
+      "until": "bis {{date}}",
+      "from": "ab {{date}}"
     }
   },
   "plants": {

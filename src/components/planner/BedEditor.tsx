@@ -2,7 +2,7 @@ import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode
 import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
-import type { Section, Span } from "@/lib/sequence";
+import type { Layer, Section, Span } from "@/lib/sequence";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, ConflictPair } from "@/lib/placementValidation";
@@ -49,6 +49,9 @@ interface Props {
   conflictMap: Map<string, CellConflict>;
   companionPairs: number;
   selectedKey: string | null;
+  /** Crop sequences: the plantings of the chosen section (see EditableBedGrid) and a tapped badge. */
+  layers?: Layer[];
+  onSelectKey?: (key: string) => void;
   /** Crop sequences: the sections of the bed's year, the chosen one and the standing time of a planting. */
   sequence?: { sections: Section[]; selected: number; year: number; spanOf: (c: CellPlanting) => Span; onSelect: (index: number) => void };
   zoom: number;
@@ -102,7 +105,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -285,6 +288,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           pathCorner={pathCorner}
           preview={preview}
           previewAt={previewAt}
+          layers={layers}
+          onSelectKey={onSelectKey}
         />
 
         {(mode === "place" || mode === "move" || conflicts.length > 0) && (

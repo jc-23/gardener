@@ -621,7 +621,9 @@
       "sections": "Sections de l’année",
       "empty": "vide",
       "change": "changement",
-      "strip": "Bande annuelle"
+      "strip": "Bande annuelle",
+      "until": "jusqu’au {{date}}",
+      "from": "à partir du {{date}}"
     }
   },
   "plants": {

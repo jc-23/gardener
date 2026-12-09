@@ -43,8 +43,9 @@ export function parseCellKey(key: string): { x: number; y: number } | null {
   return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
 }
 
-export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number): CellPlanting | undefined {
-  return bed.cells.find((c) => contains(rectOf(c), x, y));
+/** The planting covering (x, y); with `visible` only among those (crop sequences: the chosen section's). */
+export function plantingAt(bed: Pick<Bed, "cells">, x: number, y: number, visible?: (c: CellPlanting) => boolean): CellPlanting | undefined {
+  return bed.cells.find((c) => contains(rectOf(c), x, y) && (!visible || visible(c)));
 }
 
 /** Kind of a free-bed planting: missing means "row". */

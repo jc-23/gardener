@@ -595,7 +595,9 @@
       "sections": "Sections of the year",
       "empty": "empty",
       "change": "change",
-      "strip": "Year strip"
+      "strip": "Year strip",
+      "until": "until {{date}}",
+      "from": "from {{date}}"
     }
   },
   "plants": {

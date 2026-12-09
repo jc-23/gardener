@@ -105,6 +105,7 @@ export function defaultSection(sections: Section[], today: Date, year: number): 
 /** How a planting is drawn in a window: filling its ground or as a badge, leaving, with a date tag. */
 export interface Layer {
   planting: CellPlanting;
+  span: Span;
   role: "fill" | "badge";
   leaving: boolean;
   tag: "until" | "from" | null;
@@ -130,7 +131,7 @@ export function layersIn(bed: Pick<Bed, "cells">, window: Window, spanOf: (c: Ce
     const leaving = end > w0 && end < w1;
     const comes = start >= w0 && start < w1;
     const tag = !change ? null : leaving ? "until" : comes ? "from" : null;
-    return { planting: v.c, role: badge ? "badge" : "fill", leaving, tag, more: badge ? 0 : Math.max(0, partners.length - 1) };
+    return { planting: v.c, span: v.s, role: badge ? "badge" : "fill", leaving, tag, more: badge ? 0 : Math.max(0, partners.length - 1) };
   });
   // One tag per crop and variety: at the planting with the smallest (y, x).
   const firstOf = new Map<string, Layer>();

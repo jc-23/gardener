@@ -621,7 +621,9 @@
       "sections": "Secciones del año",
       "empty": "vacío",
       "change": "cambio",
-      "strip": "Franja anual"
+      "strip": "Franja anual",
+      "until": "hasta {{date}}",
+      "from": "desde {{date}}"
     }
   },
   "plants": {

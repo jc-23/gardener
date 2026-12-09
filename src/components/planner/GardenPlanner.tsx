@@ -18,7 +18,7 @@ import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedSections, defaultSection, showSequence } from "@/lib/sequence";
+import { bedSections, defaultSection, layersIn, sectionWindow, showSequence } from "@/lib/sequence";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { Button } from "@/components/ui/Button";
@@ -141,6 +141,13 @@ export function GardenPlanner() {
   const sectionIdx = sections && openBed
     ? (sectionPick?.bedId === openBed.id && sectionPick.index < sections.length ? sectionPick.index : defaultSection(sections, today, seqYear))
     : -1;
+  const section = sections && sectionIdx >= 0 ? sections[sectionIdx] : null;
+  const layers = useMemo(
+    () => (openBed && section ? layersIn(openBed, sectionWindow(section, seqYear), spanOf, section.kind === "change") : undefined),
+    [openBed, section, seqYear, spanOf],
+  );
+  // The plantings that fill their ground in the chosen section: what a tap on the bed means.
+  const shown = useMemo(() => (layers ? new Set(layers.filter((l) => l.role === "fill").map((l) => l.planting)) : null), [layers]);
   // A deep link (?bed=…) into another garden switches to that garden.
   useEffect(() => {
     if (!bedParam || openBed) return;
@@ -244,6 +251,15 @@ export function GardenPlanner() {
     }
     setSearchParams({ bed: bedId });
   }, [pendingPlant, setSearchParams, setZoom, setInspectKey, setPathMode, setMovingKey, setFeedback, setPlacingPlant, setPendingPlant]);
+
+  /** Crop sequences: a badge (another crop on the same ground) was tapped: inspect that planting. */
+  const selectKey = useCallback((key: string) => {
+    setPlacingPlant(null);
+    setPathMode(false);
+    setMovingKey(null);
+    setInspectKey(key);
+    setSheetOpen(true);
+  }, [setPlacingPlant, setPathMode, setMovingKey, setInspectKey, setSheetOpen]);
 
   const closeBed = useCallback(() => {
     setPlacingPlant(null);
@@ -633,14 +649,15 @@ export function GardenPlanner() {
     if (!bed || !activeGardenId) return;
     // Free bed: a tap anywhere on a block means the block, i.e. its top-left cell. Except on the
     // block being moved: there the tapped cell is the target (a short move south or east).
-    const found = isFreeBed(bed) ? plantingAt(bed, tapX, tapY) : undefined;
+    const isShown = shown ? (c: CellPlanting) => shown.has(c) : undefined;
+    const found = isFreeBed(bed) ? plantingAt(bed, tapX, tapY, isShown) : undefined;
     const block = found && movingKey === plantingKey(bed, found) ? undefined : found;
     // Paths never go over blocks.
     if (block && pathMode) return;
     const x = block ? block.cellX : tapX;
     const y = block ? block.cellY : tapY;
     const key = `${x}-${y}`;
-    const cell = block ?? findPlanting(bed, { x, y });
+    const cell = block ?? (isShown ? bed.cells.find((c) => c.cellX === x && c.cellY === y && isShown(c)) : findPlanting(bed, { x, y }));
     const cellKey = cell ? plantingKey(bed, cell) : key;
 
     if (pathMode && isFreeBed(bed) && !pointerFine) {
@@ -1300,6 +1317,8 @@ export function GardenPlanner() {
                 conflictMap={conflictMap}
                 companionPairs={analysis.companionPairs}
                 selectedKey={inspectKey}
+                layers={layers}
+                onSelectKey={selectKey}
                 sequence={sections ? {
                   sections, selected: sectionIdx, year: seqYear, spanOf,
                   onSelect: (index) => setSectionPick({ bedId: openBed.id, index }),
