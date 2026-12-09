@@ -2636,5 +2636,10 @@
     "compositionHint": "Gemüse ist kalorienarm – kalorienreiche Kulturen wie Kartoffeln heben den Garten-Anteil am stärksten (siehe Größte Hebel).",
     "surplusNote_one": "Über den Bedarf einer Person hinaus, nicht eingerechnet: {{items}}.",
     "surplusNote_other": "Über den Bedarf von {{count}} Personen hinaus, nicht eingerechnet: {{items}}."
+  },
+  "raising": {
+    "title": "Anzucht geplant",
+    "description": "Aus den Pflanzterminen der Folgekulturen zurückgerechnet.",
+    "item": "{{plant}} für {{bed}} vorziehen – säen ab {{sow}}, pflanzen {{plantOn}}."
   }
 }

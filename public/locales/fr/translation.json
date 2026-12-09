@@ -2768,5 +2768,10 @@
     "surplusNote_one": "Au-delà des besoins d’une personne, non compté : {{items}}.",
     "surplusNote_other": "Au-delà des besoins de {{count}} personnes, non compté : {{items}}.",
     "surplusNote_many": "Au-delà des besoins de {{count}} personnes, non compté : {{items}}."
+  },
+  "raising": {
+    "title": "Semis en godets prévus",
+    "description": "Calculés à partir des dates de plantation des cultures suivantes.",
+    "item": "Préparer {{plant}} pour {{bed}} en godets : semer dès le {{sow}}, planter le {{plantOn}}."
   }
 }

@@ -2636,5 +2636,10 @@
     "compositionHint": "Vegetables are low in calories – potatoes and squash raise the garden share most (see biggest levers).",
     "surplusNote_one": "Beyond what one person needs, not counted: {{items}}.",
     "surplusNote_other": "Beyond what {{count}} people need, not counted: {{items}}."
+  },
+  "raising": {
+    "title": "Raising planned",
+    "description": "Worked back from the planting dates of following crops.",
+    "item": "Raise {{plant}} for {{bed}} – sow from {{sow}}, plant out {{plantOn}}."
   }
 }

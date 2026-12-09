@@ -2768,5 +2768,10 @@
     "surplusNote_one": "Por encima de lo que necesita una persona, sin contar: {{items}}.",
     "surplusNote_other": "Por encima de lo que necesitan {{count}} personas, sin contar: {{items}}.",
     "surplusNote_many": "Por encima de lo que necesitan {{count}} personas, sin contar: {{items}}."
+  },
+  "raising": {
+    "title": "Siembra en semillero prevista",
+    "description": "Calculada a partir de las fechas de plantación de los cultivos siguientes.",
+    "item": "Criar {{plant}} para {{bed}} en semillero: sembrar desde el {{sow}}, plantar el {{plantOn}}."
   }
 }
