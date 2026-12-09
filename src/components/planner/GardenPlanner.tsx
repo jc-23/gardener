@@ -360,7 +360,7 @@ export function GardenPlanner() {
       if (!plant) return false;
       const done = template
         ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant, turned) !== null
-        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() }, plant, turned);
+        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId }, plant, turned);
       if (!done) {
         setFeedback(t("planner.noRoomHere"));
         return false;
