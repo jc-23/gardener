@@ -396,6 +396,29 @@ test.describe("free bed on the desktop", () => {
     await expect.poll(async () => (await storedBed(page)).cells[0]).toEqual(before);
   });
 
+  test("size by hand: Breite 40 goes too tight; the east handle pulls it back to 50, never wider", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const kohl = { cellX: 3, cellY: 5, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 6 };
+    await reshapeBed(page, 16, 25, [kohl]);
+    const block = () => page.locator("[data-bed-grid] [data-block]").first();
+    await block().click();
+    const width = page.getByLabel(/^Breite \(cm\)/).first();
+    await width.fill("40");
+    await width.press("Enter");
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ spanX: 4, spanY: 6 });
+    await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(1);
+
+    const cellPx = (await cell(page, 0, 0).boundingBox())!.width;
+    const handle = await centre(page.getByRole("button", { name: "Größe ändern: rechter Rand" }));
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + cellPx * 4, handle.y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ spanX: 5, spanY: 6 });
+    await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(0);
+  });
+
   test("palette drag: the preview shows exactly where the drop lands, also after scrolling during the drag", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 600 });
     await seed(page);

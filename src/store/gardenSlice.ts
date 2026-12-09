@@ -4,7 +4,7 @@ import type { Plant } from "@/types/plant";
 import { moveRefusal } from "@/lib/moveCell";
 import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import {
-  clampRowResize, clashes, clipBed, fitsPlanting, isFreeBed, kindOf, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rectOf, rotatePlanting, switchKind,
+  FREE_CELL_CM, blockSizeLimits, clashes, clipBed, fitsPlanting, isFreeBed, movedPlanting, newPlanting, pastedPlanting, plantingAt, refitSpacing, rotatePlanting, switchKind,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
 
@@ -41,7 +41,7 @@ export interface GardenSlice {
    * still `expected` and `next` fits there without it. False, no change, otherwise (a late toast undo).
    */
   replaceBlock: (gardenId: string, bedId: string, at: CellPos, next: CellPlanting, expected: CellPlanting) => boolean;
-  /** Free beds, rows only: new ends along the row (the width across must stay). False, no change, if it does not fit or is below the minimum. */
+  /** Free beds: a new rect within `blockSizeLimits` (any side). False, no change, if it does not fit or breaks a limit. */
   resizeBlock: (gardenId: string, bedId: string, at: CellPos, rect: Rect, plant: Plant) => boolean;
   /** Free beds: turns the planting at `at` by 90 degrees. False, no change, if it does not fit. */
   rotateBlock: (gardenId: string, bedId: string, at: CellPos, plant: Plant) => boolean;
@@ -261,13 +261,10 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
   resizeBlock: (gardenId, bedId, at, rect, plant) => {
     const bed = findBed(get().gardens, gardenId, bedId);
     const block = (bed && findPlanting(bed, at));
-    if (!bed || !block || !isFreeBed(bed) || kindOf(block) !== "row") return false;
-    const own = rectOf(block);
-    const length = (block.rowDir ?? "length") === "length";
-    // Only the ends along the row may move.
-    if (length ? rect.x !== own.x || rect.w !== own.w : rect.y !== own.y || rect.h !== own.h) return false;
-    const got = clampRowResize(bed, block, rect, plant);
-    if (got.x !== rect.x || got.y !== rect.y || got.w !== rect.w || got.h !== rect.h) return false;
+    if (!bed || !block || !isFreeBed(bed)) return false;
+    // Each side within what may be set by hand (too tight down to the limit, never above what it needs).
+    const lim = blockSizeLimits(block, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+    if (rect.w < lim.minW || rect.w > lim.maxW || rect.h < lim.minH || rect.h > lim.maxH) return false;
     const next: CellPlanting = { ...block, cellX: rect.x, cellY: rect.y, spanX: rect.w, spanY: rect.h };
     if (!fitsPlanting(bed, next, plant, block)) return false;
     updateBedOf(set, gardenId, bedId, (b) => ({ ...b, cells: b.cells.map((c) => (c === block ? next : c)) }));

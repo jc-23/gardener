@@ -10,10 +10,19 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useFormat } from "@/hooks/useFormat";
 import { ClumpField } from "./ClumpField";
 import {
-  FREE_CELL_CM, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, stationCount,
+  FREE_CELL_CM, blockSizeLimits, canRotate, cellSizeOf, kindOf, plantCount, rectOf, rowLengthCells, rowLengthRect, sizedRect, stationCount,
   type PlantingKind, type Rect,
 } from "@/lib/blocks";
+import { useStore } from "@/store";
+import { useShallow } from "zustand/react/shallow";
 
+
+/** A hint after a clamped or refused size, tied to the planting and the rect it was given for. */
+export interface SizeHint {
+  text: string;
+  rect: string;
+  plantId: string;
+}
 
 /** "20 Pflanzen" / "1 Horst à 5 Pflanzen" / "4 Horste à 5 = 20 Pflanzen": what a planting of a free bed holds (inspector header). */
 export function blockCountText(t: TFunction, cell: CellPlanting, plant: Plant, bed: Bed, cellCm: number): string {
@@ -93,6 +102,9 @@ interface Props {
   onKind: (kind: PlantingKind) => void;
   /** Spacing-relevant updates (plants per station, station spacing): the planting is refitted. */
   onSpacing: (updates: Partial<CellPlanting>) => void;
+  /** The last size hint (kept by the parent, see SizeHint) and its setter. */
+  shownHint: SizeHint | null;
+  onSizeHint: (hint: SizeHint | null) => void;
 }
 
 /**
@@ -101,18 +113,18 @@ interface Props {
  * much is clamped to what fits, with a hint) and its direction. Both: the clump field. The
  * plant count and a too-tight warning sit in the inspector header (blockCountText).
  */
-export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM, onResize, onRotate, onKind, onSpacing }: Props) {
+export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM, onResize, onRotate, onKind, onSpacing, shownHint, onSizeHint }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const cellCm = cellSizeOf(bed, gridCellSizeCm);
   const rect = rectOf(cell);
   const kind = kindOf(cell);
   const alongNS = (cell.rowDir ?? "length") === "length";
-  // Hint after a clamped length, tied to the rect it was given for: a change from
-  // elsewhere (undo, handle drag) drops it.
-  const [sizeHint, setSizeHint] = useState<{ text: string; rect: string } | null>(null);
   const rectKey = (r: Rect) => `${r.x}-${r.y}-${r.w}-${r.h}`;
-  if (sizeHint && sizeHint.rect !== rectKey(rect)) setSizeHint(null);
+  // The hint lives in the parent: a resize that moves the top-left remounts this inspector (keyed by the corner).
+  // It shows only while the planting still has the rect it was given for (undo, a handle drag drop it).
+  const sizeHint = shownHint && shownHint.plantId === cell.plantId && shownHint.rect === rectKey(rect) ? shownHint : null;
+  const setSizeHint = (h: { text: string; rect: string } | null) => onSizeHint(h ? { ...h, plantId: cell.plantId } : null);
 
   // The row ends at the bed edge at the latest (from where it starts).
   const toEdgeCm = (alongNS ? bed.height - rect.y : bed.width - rect.x) * cellCm;
@@ -129,6 +141,48 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
     setSizeHint(text ? { text, rect: rectKey(next) } : null);
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
+
+  // Advanced features: width and length by hand, down to the tight limit and never above what the plant needs.
+  const { advanced } = useStore(useShallow((s) => ({ advanced: s.advancedFeatures })));
+  const lim = blockSizeLimits(cell, plant, cellCm);
+  const rangeText = (lo: number, hi: number) => t("planner.sizeRange", { min: formatNumber(lo * cellCm), max: formatNumber(hi * cellCm) });
+  /** A typed width (`w`, east–west) or length (`h`, north–south): rounded to the cells, brought within the limits, about the middle. */
+  const resizeSide = (axis: "w" | "h", cm: number) => {
+    const cells = Math.max(1, Math.round(cm / cellCm));
+    const next = sizedRect(bed, cell, axis === "w" ? cells : rect.w, axis === "h" ? cells : rect.h, plant);
+    if (!next) {
+      setSizeHint({ text: t("planner.sizeNoFit"), rect: rectKey(rect) });
+      return;
+    }
+    const lo = axis === "w" ? lim.minW : lim.minH;
+    const hi = axis === "w" ? lim.maxW : lim.maxH;
+    const text = cells < lo
+      ? t("planner.blockMinHint", { cm: formatNumber(lo * cellCm) })
+      : cells > hi ? t("planner.sizeMaxHint", { cm: formatNumber(hi * cellCm) }) : null;
+    setSizeHint(text ? { text, rect: rectKey(next) } : null);
+    if (rectKey(next) !== rectKey(rect)) onResize(next);
+  };
+  const sideField = (axis: "w" | "h", label: string) => {
+    const lo = axis === "w" ? lim.minW : lim.minH;
+    const hi = axis === "w" ? lim.maxW : lim.maxH;
+    return (
+      <NumberField
+        label={label}
+        value={(axis === "w" ? rect.w : rect.h) * cellCm}
+        min={lo * cellCm}
+        max={hi * cellCm}
+        step={cellCm}
+        hint={rangeText(lo, hi)}
+        onCommit={(cm) => resizeSide(axis, cm)}
+      />
+    );
+  };
+  const hintLine = sizeHint && (
+    <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
+      <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
+      {sizeHint.text}
+    </p>
+  );
 
   const rowLengthCm = rowLengthCells(cell) * cellCm;
   const sizeText = t("planner.sizeCm", { w: formatNumber(rect.w * cellCm), h: formatNumber(rect.h * cellCm) });
@@ -147,25 +201,30 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
       />
 
       {kind === "single" ? (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>
-          {/* Turning a square single changes nothing. */}
-          {canRotate(cell, plant, cellCm) && (
-            <Button variant="ghost" size="sm" onClick={onRotate}>
-              <RotateCw size={16} aria-hidden="true" />
-              {t("planner.rotate")}
-            </Button>
+        <>
+          {advanced && (
+            <div className="grid grid-cols-2 gap-3">
+              {sideField("w", t("planner.blockWidth"))}
+              {sideField("h", t("planner.blockLength"))}
+            </div>
           )}
-        </div>
+          {advanced && hintLine}
+          <div className="flex items-center justify-between gap-2">
+            {!advanced && <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>}
+            {/* Turning a square single changes nothing. */}
+            {canRotate(cell, plant, cellCm) && (
+              <Button variant="ghost" size="sm" onClick={onRotate}>
+                <RotateCw size={16} aria-hidden="true" />
+                {t("planner.rotate")}
+              </Button>
+            )}
+          </div>
+        </>
       ) : (
         <>
+          {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
           <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
-          {sizeHint && (
-            <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
-              <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
-              {sizeHint.text}
-            </p>
-          )}
+          {hintLine}
           <SegmentedControl
             label={t("planner.rowDirection")}
             value={alongNS ? "length" : "width"}

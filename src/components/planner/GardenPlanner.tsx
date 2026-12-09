@@ -651,7 +651,8 @@ export function GardenPlanner() {
     const gid = activeGardenId;
     const before = bed.cells;
     if (!useStore.getState().resizeBlock(gid, bed.id, at, rect, plant)) return;
-    pushUndo({ label: "resize", undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
+    // Undo also brings the selection back to the old corner (a north/west change moved the key).
+    pushUndo({ label: "resize", undo: () => { useStore.getState().updateBed(gid, bed.id, { cells: before }); setInspectKey(`${at.x}-${at.y}`); } });
     // A north or west handle moves the top-left, which is the block's key: keep it selected.
     setInspectKey(keyNow(gid, bed.id, rect.x, rect.y, block?.plantedDate));
     setFeedback(null);

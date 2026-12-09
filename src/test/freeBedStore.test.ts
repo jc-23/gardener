@@ -78,7 +78,32 @@ describe("placeBlock", () => {
   });
 });
 
-describe("resizeBlock (rows only)", () => {
+describe("resizeBlock: any planting within its limits", () => {
+  const carrot = { id: "carrot", spacingCm: 5, rowSpacingCm: 30 } as Plant;
+  it("a single goes down to the tight limit, not below, not above what it needs", () => {
+    const single = cell(2, 2, { kind: "single", rowDir: "length", spanX: 3, spanY: 3 });
+    const { store, bedNow } = setup(makeBed({ cells: [single] }));
+    expect(store.getState().resizeBlock("g1", "b1", { x: 2, y: 2 }, { x: 2, y: 2, w: 1, h: 3 }, plant)).toBe(false);
+    expect(store.getState().resizeBlock("g1", "b1", { x: 2, y: 2 }, { x: 2, y: 2, w: 4, h: 3 }, plant)).toBe(false);
+    expect(store.getState().resizeBlock("g1", "b1", { x: 2, y: 2 }, { x: 3, y: 2, w: 2, h: 3 }, plant)).toBe(true);
+    expect(bedNow().cells[0]).toMatchObject({ cellX: 3, cellY: 2, spanX: 2, spanY: 3 });
+  });
+  it("a row may lose width across, within the limit", () => {
+    const row = cell(0, 0, { plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 5 });
+    const { store, bedNow } = setup(makeBed({ width: 20, height: 20, cells: [row] }));
+    expect(store.getState().resizeBlock("g1", "b1", { x: 0, y: 0 }, { x: 0, y: 0, w: 2, h: 5 }, carrot)).toBe(true);
+    expect(bedNow().cells[0]).toMatchObject({ spanX: 2, spanY: 5 });
+    expect(store.getState().resizeBlock("g1", "b1", { x: 0, y: 0 }, { x: 0, y: 0, w: 1, h: 5 }, carrot)).toBe(false);
+  });
+  it("refuses a size over another planting or a path", () => {
+    const single = cell(2, 2, { kind: "single", rowDir: "length", spanX: 2, spanY: 3 });
+    const { store } = setup(makeBed({ cells: [single, cell(5, 2, { kind: "single", spanX: 3, spanY: 3 })], paths: ["2-1"] }));
+    expect(store.getState().resizeBlock("g1", "b1", { x: 2, y: 2 }, { x: 2, y: 2, w: 3, h: 3 }, plant)).toBe(true);
+    expect(store.getState().resizeBlock("g1", "b1", { x: 2, y: 2 }, { x: 2, y: 1, w: 3, h: 3 }, plant)).toBe(false);
+  });
+});
+
+describe("resizeBlock (rows)", () => {
   const carrot = { id: "carrot", spacingCm: 5, rowSpacingCm: 30 } as Plant;
   const row = () => cell(0, 0, { plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 5 });
   it("refuses a changed width across the row", () => {
@@ -91,7 +116,7 @@ describe("resizeBlock (rows only)", () => {
     expect(store.getState().resizeBlock("g1", "b1", { x: 0, y: 0 }, { x: 0, y: 0, w: 3, h: 9 }, carrot)).toBe(true);
     expect(bedNow().cells[0]).toMatchObject({ spanX: 3, spanY: 9 });
   });
-  it("refuses growing into a neighbour and below the minimum, and singles", () => {
+  it("refuses growing into a neighbour, below the minimum and a single above what it needs", () => {
     const { store } = setup(makeBed({ width: 20, height: 20, cells: [row(), cell(0, 7, { kind: "single", spanX: 3, spanY: 3 })] }));
     expect(store.getState().resizeBlock("g1", "b1", { x: 0, y: 0 }, { x: 0, y: 0, w: 3, h: 9 }, carrot)).toBe(false);
     expect(store.getState().resizeBlock("g1", "b1", { x: 0, y: 0 }, { x: 0, y: 0, w: 3, h: 0 }, carrot)).toBe(false);
