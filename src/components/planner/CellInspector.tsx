@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Apple, Bug, ChevronDown, ChevronUp, Copy, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
@@ -17,7 +17,7 @@ import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 import { useFormat } from "@/hooks/useFormat";
 import { cellSizeOf, isFreeBed, tooTight, type PlantingKind, type Rect } from "@/lib/blocks";
-import { BlockInspector, blockCountText, blockSizeText } from "./BlockInspector";
+import { BlockInspector, blockCountText, blockSizeText, type SizeHint } from "./BlockInspector";
 import { ClumpField } from "./ClumpField";
 
 interface Props {
@@ -60,6 +60,8 @@ export const CellInspector = memo(function CellInspector({
 }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
+  // The block inspector's size hint lives here: a resize that moves the corner remounts that inspector.
+  const [sizeHint, setSizeHint] = useState<SizeHint | null>(null);
   const free = isFreeBed(bed);
   const cellCm = cellSizeOf(bed, gridCellSizeCm);
   const tight = free ? tooTight(cell, plant, cellCm) : null;
@@ -177,6 +179,8 @@ export const CellInspector = memo(function CellInspector({
           onRotate={onRotate}
           onKind={onKind}
           onSpacing={onSpacing}
+          shownHint={sizeHint}
+          onSizeHint={setSizeHint}
         />
       )}
       {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
