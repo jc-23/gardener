@@ -391,7 +391,8 @@ function newSingle(bed: Bed, given: CellPlanting, plant: Spacing, turn: boolean)
 /**
  * A new planting tapped at `tap`: kind from the base, else a single (see `fitAt`, turned on
  * request); rows along the length (across when turned). A row is 1 m long, shortened down to
- * its minimum length until it fits; null if nothing fits.
+ * its minimum length until it fits; if no length fits at full width, as long as possible too
+ * tight across (see `fitAt`); null if nothing fits.
  */
 export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): CellPlanting | null {
   const base = withPlantingBase(given, plant);
@@ -407,7 +408,14 @@ export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: Cell
   const spans = rowDir === "length" ? { w: fp.w, h: len } : { w: len, h: fp.w };
   const at = anchorTopLeft(spans, kind, rowDir, tap);
   const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: spans.w, spanY: spans.h };
-  return rowFit(bed, c, len, plant, fp.h);
+  const full = rowFit(bed, c, len, plant, fp.h);
+  if (full) return full;
+  const room = rowDir === "length" ? bed.height : bed.width;
+  for (let l = Math.min(len, room); l >= Math.max(1, Math.min(fp.h, room)); l--) {
+    const got = fitAt(bed, tap, withLength(c, l), plant);
+    if (got.fits) return got.planting;
+  }
+  return null;
 }
 
 /**
@@ -452,9 +460,13 @@ export function pastedPlanting(bed: Bed, tap: { x: number; y: number }, template
   return got.fits ? got.planting : null;
 }
 
-/** Preview for moving `src` to `tap` (turned on request; `src` is no obstacle): as `fitAt`. */
+/**
+ * Preview for moving `src` to `tap` (turned on request; `src` is no obstacle): as `fitAt`. A too tight
+ * planting grows back to what the plant needs (as a pasted copy) and stays smaller only where that does not fit.
+ */
 export function movedPlanting(bed: Bed, src: CellPlanting, tap: { x: number; y: number }, plant: Spacing, turn = false): PlantingPreview {
-  return fitAt(bed, tap, rowCutToBed(bed, turn ? turnedPlanting(src) : src), plant, src);
+  const turned = turn ? turnedPlanting(src) : src;
+  return fitAt(bed, tap, rowCutToBed(bed, grownToNeed(turned, plant, bed.cellSizeCm ?? FREE_CELL_CM)), plant, src);
 }
 
 /** A planting as it would look before placing it at `tap`, whether it fits there, and whether it is too tight. */

@@ -152,7 +152,7 @@ describe("turning on touch keeps the first tap", () => {
 
 describe("turning a square planting", () => {
   it("M, R, tap on itself: nothing changes, move mode ends", async () => {
-    const square: CellPlanting = { cellX: 0, cellY: 0, plantId: "pumpkin", kind: "single", rowDir: "length", spanX: 10, spanY: 10 };
+    const square: CellPlanting = { cellX: 0, cellY: 0, plantId: "rosemary", kind: "single", rowDir: "length", spanX: 6, spanY: 6 };
     seed([free("sq", 30, 30, [square])]);
     const { blocks } = renderPlanner("sq");
     await userEvent.click(blocks()[0]);
