@@ -500,13 +500,13 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 6 });
   });
 
-  it("a too tight block dragged into the open grows back to full size", async () => {
+  it("a too tight block dragged into the open keeps its size", async () => {
     seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanY: 5 }] }]);
     const { blocks } = renderPlanner();
-    // Top-left (4, 8), 5 × 5: the move's tap is its middle (6, 10); full size 5 × 6 is centred there.
+    // Top-left (4, 8), 5 × 5: the move's tap is its middle (6, 10); the 5 × 5 stays centred there.
     await dragBlock(blocks, 40, 100);
-    expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 7, spanX: 5, spanY: 6 });
-    expect(blocks()[0]).not.toHaveAttribute("data-too-tight");
+    expect(cabbageNow()).toMatchObject({ cellX: 4, cellY: 8, spanX: 5, spanY: 5 });
+    expect(blocks()[0]).toHaveAttribute("data-too-tight");
   });
 
   it("a drag of a few pixels that lands on its own place changes nothing, not even a too tight size", async () => {

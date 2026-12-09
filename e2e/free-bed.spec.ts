@@ -352,7 +352,7 @@ test.describe("free bed on the desktop", () => {
     await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ plantId: "pumpkin", rowDir: "width", spanX: 20, spanY: 10 });
   });
 
-  test("dragging works like moving with M: too tight into a narrow gap, back to full size, R turns", async ({ page }) => {
+  test("dragging works like moving with M: too tight into a narrow gap, keeps that size in the open, R turns", async ({ page }) => {
     await seed(page);
     await createFreeBed(page);
     const bean = (x: number, w: number) => ({ cellX: x, cellY: 0, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: 25 });
@@ -375,11 +375,11 @@ test.describe("free bed on the desktop", () => {
     await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ cellX: 3, spanX: 9, spanY: 20 });
     await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(1);
 
-    // Back into the open: full size again.
+    // Into the open: it keeps its size (still 90 cm, still ⚠).
     const tight = (await storedBed(page)).cells[2];
     await drag(tight.cellX, tight.cellY, { x: 21, y: 10 });
-    await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ spanX: 10, spanY: 20 });
-    await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(0);
+    await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ spanX: 9, spanY: 20 });
+    await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(1);
 
     // R while dragging turns it (an empty bed: 2 m across fit).
     await reshapeBed(page, 30, 25, [pumpkin]);
