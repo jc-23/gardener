@@ -220,12 +220,16 @@ const PlannerCell = memo(function PlannerCell({
   );
 });
 
-/** "bis 20.07." (red, the crop leaves) / "ab 20.07." (green, it comes). */
-function SeqTag({ text, leaving }: { text: string; leaving: boolean }) {
+const seqTagColors = (leaving: boolean) =>
+  leaving ? "border-red-400 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
+
+/** "bis 20.07." (red, the crop leaves) / "ab 20.07." (green, it comes). `className` places it. */
+function SeqTag({ text, leaving, className = "top-0.5 left-0.5" }: { text: string; leaving: boolean; className?: string }) {
   return (
-    <span className={cn(
-      "pointer-events-none absolute top-0.5 left-0.5 z-10 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap",
-      leaving ? "border-red-400 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200",
+    <span data-seq-tag className={cn(
+      "pointer-events-none absolute z-10 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap",
+      className,
+      seqTagColors(leaving),
     )}>{text}</span>
   );
 }
@@ -592,6 +596,8 @@ const ROW_LABEL_MIN_PX = 14;
 const ROW_LABEL_UPRIGHT_PX = 56;
 /** Airy row tags: the free height they need above the first tile's icon. */
 const ROW_TAG_AIRY_PX = 22;
+/** A row lower than this has no room for the name tag at the top and the date tag at the bottom. */
+const SEQ_TAG_STACK_PX = 40;
 /** Small singles: from this width the tag runs across the top, narrower ones write it upright. */
 const SINGLE_TAG_ACROSS_PX = 32;
 /** The card sits 1 px inside its cells (m-px) and has a 1 px border: its content starts 2 px in. */
@@ -673,6 +679,8 @@ export const BlockCard = memo(function BlockCard({
       ? "across"
       : hPx - singleIconSize - 6 - badgeRoom >= 24 ? "upright" : null;
 
+  // The date tag sits bottom right, away from the name tag; a flat row takes it into the name tag's line.
+  let dateInName = false;
   let body: ReactNode = null;
   if (isGroup(cell)) {
     // A plant group: its corn (with a bean mark each) and squash where the schema puts them, the name on top.
@@ -754,6 +762,7 @@ export const BlockCard = memo(function BlockCard({
     if (centres.length > 0 && stepPx < MIN_TILE_PX) {
       const start = (along ? centres[0].y : centres[0].x) / cellCm - stepCells / 2;
       const iconSize = Math.max(12, Math.min(24, Math.round(acrossPx * 0.4)));
+      dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX;
       body = (
         <span
           data-strip
@@ -767,6 +776,7 @@ export const BlockCard = memo(function BlockCard({
             className={cn("truncate text-[11px] leading-tight text-gray-800 tabular-nums dark:text-gray-200", upright ? "max-h-full" : "max-w-full")}
             style={upright ? { writingMode: "vertical-rl" } : undefined}
           >{`${cell.variety || name} · ${t("planner.blockPlants", { count: plants })}`}</span>
+          {dateInName && <span data-seq-tag className={cn("shrink-0 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap", seqTagColors(leaving))}>{tagText}</span>}
         </span>
       );
     } else if (centres.length > 0) {
@@ -774,6 +784,7 @@ export const BlockCard = memo(function BlockCard({
       const showIcon = Math.min(stepPx, acrossPx) >= 20;
       // One form for every row tag of the bed (see rowTagRoom): airy where it fits above the icon in all rows.
       const airy = airyRowTags && !upright;
+      dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX && acrossPx >= ROW_LABEL_MIN_PX;
       body = (
         <span aria-hidden="true" className="contents">
           {centres.map((p, i) => (
@@ -799,12 +810,14 @@ export const BlockCard = memo(function BlockCard({
                   ? cn("top-1 truncate rounded-md px-1.5 py-px text-xs leading-tight shadow-xs", along ? "inset-x-1 text-center" : "left-1 max-w-[60%]")
                   // Tight: compact. East–west: the top-left corner, one tight line, so the first tile's icon stays visible below it.
                   : cn("truncate rounded-[3px] px-0.5 text-[11px]", !along ? "top-0.5 left-0.5 max-w-[60%] leading-none" : upright ? "top-0.5 left-0.5 py-0.5 leading-tight" : "inset-x-0.5 top-0.5 leading-tight"),
+                dateInName && "max-w-[calc(100%-0.25rem)]",
                 // Upright: stop short of the too-tight badge at the row's end (bottom).
                 upright && (tooTight ? "max-h-[calc(100%-1.5rem)]" : "max-h-[60%]"),
               )}
               style={upright ? { writingMode: "vertical-rl" } : undefined}
             >
               {cell.variety || name}
+              {dateInName && <span data-seq-tag className={cn("ml-1 rounded-sm border px-0.5", seqTagColors(leaving))}>{tagText}</span>}
             </span>
           )}
         </span>
@@ -898,7 +911,14 @@ export const BlockCard = memo(function BlockCard({
         </span>
       )}
       {leaving && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: HATCH }} />}
-      {tagText && <SeqTag text={tagText} leaving={leaving} />}
+      {tagText && !dateInName && (
+        <SeqTag
+          text={tagText}
+          leaving={leaving}
+          // Left of the notes mark and of the too-tight badge where those sit at the bottom right.
+          className={cn("bottom-0.5", tooTight && !single && !along ? (notesShown ? "right-16" : "right-11") : notesShown ? "right-5.5" : "right-0.5")}
+        />
+      )}
       {more > 0 && <span aria-hidden="true" className="absolute bottom-0.5 left-0.5 z-10 text-overline font-medium text-gray-700 dark:text-gray-300">+{more}</span>}
     </button>
   );

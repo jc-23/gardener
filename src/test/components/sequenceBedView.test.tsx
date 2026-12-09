@@ -96,3 +96,26 @@ describe("free bed in a section", () => {
     expect(onSelectKey).toHaveBeenCalledWith("0-0-2026-07-25");
   });
 });
+
+describe("date tag of a row", () => {
+  const row = (spanY: number): Bed => ({
+    ...freeBeet4(), width: 20, height: 10,
+    cells: [{ cellX: 0, cellY: 0, kind: "row", rowDir: "width", spanX: 20, spanY, plantId: "kale", plantedDate: "2026-07-05" },
+      { cellX: 0, cellY: 0, kind: "single", spanX: 4, spanY, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-05" }],
+  });
+  const kaleCard = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-block][data-kind="row"]')!;
+
+  it("sits at the bottom right, away from the name at the top left", () => {
+    const { container } = show(row(6), JULY, true);
+    const card = kaleCard(container);
+    expect(card.querySelector("[data-seq-tag]")).toHaveClass("bottom-0.5", "right-0.5");
+    expect(card.querySelector("[data-name-tag]")).not.toHaveTextContent("ab 05.07.");
+  });
+
+  it("a flat row writes it behind the name", () => {
+    const { container } = show(row(1), JULY, true);
+    const card = kaleCard(container);
+    expect(card.querySelector("[data-name-tag]")).toHaveTextContent("Grünkohlab 05.07.");
+    expect(card.querySelectorAll("[data-seq-tag]")).toHaveLength(1);
+  });
+});

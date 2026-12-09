@@ -34,27 +34,52 @@ function beet4(potatoUntil = "2026-07-20", kaleFrom = "2026-07-20"): Bed {
 const shape = (bed: Bed) => bedSections(bed, spanOf, 2026).map((s) => [s.kind, s.from, s.to, s.empty, s.plantIds]);
 
 describe("bedSections", () => {
-  it("Beet 4: empty, potatoes, change in July, kale until December", () => {
+  it("Beet 4: potatoes (months before planting included), change in July, kale until December", () => {
     expect(shape(beet4())).toEqual([
-      ["quiet", 0, 2, true, []],
-      ["quiet", 3, 5, false, ["potato"]],
+      ["quiet", 0, 5, false, ["potato"]],
       ["change", 6, 6, false, ["custom-palmkohl", "kale", "potato"]],
       ["quiet", 7, 11, false, ["custom-palmkohl", "kale"]],
     ]);
   });
 
-  it("three crops: a clearing on the first of a month is no change", () => {
+  it("plantings that only fill up the bed or leave it are no change", () => {
+    const bed = grid([
+      at(0, 0, "onion", "2026-03-01", "2026-07-15"),
+      at(1, 0, "zucchini", "2026-05-20", "2026-10-15"),
+      at(1, 0, "lamb_lettuce", "2026-10-15"),
+      at(2, 0, "tomato", "2026-05-20", "2026-09-10"),
+    ]);
+    expect(shape(bed)).toEqual([
+      ["quiet", 0, 8, false, ["onion", "tomato", "zucchini"]],
+      ["change", 9, 9, false, ["lamb_lettuce", "zucchini"]],
+      ["quiet", 10, 11, false, ["lamb_lettuce"]],
+    ]);
+  });
+
+  it("three crops: a follower on the first of a month makes that month the change", () => {
     const bed = grid([
       at(0, 0, "spinach", "2026-03-01", "2026-05-01"),
       at(0, 0, "tomato", "2026-05-01", "2026-09-15"),
       at(0, 0, "lamb_lettuce", "2026-09-15"),
     ]);
+    expect(shape(bed).map(([kind, from, to]) => [kind, from, to])).toEqual([
+      ["quiet", 0, 3], ["change", 4, 4], ["quiet", 5, 7], ["change", 8, 8], ["quiet", 9, 11],
+    ]);
+  });
+
+  it("a gap between clearing and follower: the change is the follower's month", () => {
+    const bed = grid([at(0, 0, "onion", "2026-03-01", "2026-07-15"), at(0, 0, "lamb_lettuce", "2026-09-10")]);
     expect(shape(bed)).toEqual([
-      ["quiet", 0, 1, true, []],
-      ["quiet", 2, 3, false, ["spinach"]],
-      ["quiet", 4, 7, false, ["tomato"]],
-      ["change", 8, 8, false, ["lamb_lettuce", "tomato"]],
+      ["quiet", 0, 7, false, ["onion"]],
+      ["change", 8, 8, false, ["lamb_lettuce"]],
       ["quiet", 9, 11, false, ["lamb_lettuce"]],
+    ]);
+  });
+
+  it("an overlap: one change step until the earlier crop is cleared", () => {
+    const bed = grid([at(0, 0, "potato", "2026-04-10", "2026-08-10"), at(0, 0, "kale", "2026-07-22")]);
+    expect(shape(bed).map(([kind, from, to]) => [kind, from, to])).toEqual([
+      ["quiet", 0, 5], ["change", 6, 7], ["quiet", 8, 11],
     ]);
   });
 
@@ -68,22 +93,21 @@ describe("bedSections", () => {
     expect(kinds).toContainEqual(["change", 7, 7]);
   });
 
-  it("a crop from the year before stands in January to March", () => {
+  it("a crop from the year before, alone on its ground, is no change", () => {
     expect(shape(grid([at(0, 0, "garlic", "2025-09-01", "2026-03-31")]))).toEqual([
-      ["quiet", 0, 2, false, ["garlic"]],
-      ["quiet", 3, 11, true, []],
+      ["quiet", 0, 11, false, ["garlic"]],
     ]);
   });
 
   it("sectionWindow is half open: first of the first month to first of the month after the last", () => {
-    const [, potatoes] = bedSections(beet4(), spanOf, 2026);
-    expect(sectionWindow(potatoes, 2026)).toEqual({ start: d("2026-04-01"), end: d("2026-07-01") });
+    const [potatoes] = bedSections(beet4(), spanOf, 2026);
+    expect(sectionWindow(potatoes, 2026)).toEqual({ start: d("2026-01-01"), end: d("2026-07-01") });
   });
 
   it("defaultSection: the section of today, else the first one with plantings", () => {
     const sections = bedSections(beet4(), spanOf, 2026);
-    expect(defaultSection(sections, d("2026-07-05"), 2026)).toBe(2);
-    expect(defaultSection(sections, d("2027-01-10"), 2026)).toBe(1);
+    expect(defaultSection(sections, d("2026-07-05"), 2026)).toBe(1);
+    expect(defaultSection(sections, d("2027-01-10"), 2026)).toBe(0);
   });
 });
 
@@ -105,6 +129,19 @@ describe("layersIn", () => {
     const layers = julyOf(beet4("2026-07-06", "2026-07-06"));
     expect(layers.filter((l) => l.planting.plantId === "kale").every((l) => l.role === "fill")).toBe(true);
     expect(layers.filter((l) => l.planting.plantId === "potato").every((l) => l.role === "badge" && l.leaving)).toBe(true);
+  });
+
+  it("in a change step only the crops that hand over are hatched and tagged", () => {
+    const bed = beet4();
+    bed.cells.push(at(3, 5, "onion", "2026-03-01", "2026-07-15"), at(2, 5, "radish", "2026-07-05"));
+    const others = julyOf(bed).filter((l) => ["onion", "radish"].includes(l.planting.plantId));
+    expect(others.map((l) => [l.leaving, l.tag])).toEqual([[false, null], [false, null]]);
+  });
+
+  it("in a quiet section nothing is hatched, even if a follower comes later", () => {
+    const bed = grid([at(0, 0, "onion", "2026-03-01", "2026-07-15"), at(0, 0, "lamb_lettuce", "2026-09-10")]);
+    const layers = layersIn(bed, { start: d("2026-01-01"), end: d("2026-09-01") }, spanOf, false);
+    expect(layers.map((l) => [l.planting.plantId, l.leaving])).toEqual([["onion", false]]);
   });
 
   it("in a quiet section there are no tags", () => {

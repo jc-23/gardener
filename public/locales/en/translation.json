@@ -619,10 +619,14 @@
       "raisingFrom": "Raise from {{date}}",
       "overlap_one": "Shares {{count}} day with {{plant}}",
       "overlap_other": "Shares {{count}} days with {{plant}}",
-      "after": "After …",
+      "before": "Preceding crop …",
+      "beforeNeedsDate": "Needs a planting date",
+      "beforeOf": "Preceding crop for {{plant}}",
+      "beforePick": "Choose a plant",
+      "after": "Following crop …",
       "afterNeedsDate": "Needs a planting date and an end",
-      "afterOf": "After {{plant}}",
-      "afterPick": "Choose a plant for afterwards",
+      "afterOf": "Following crop for {{plant}}",
+      "afterPick": "Choose a plant",
       "dateOrder": "The date does not fit the order of the crops"
     },
     "group": {

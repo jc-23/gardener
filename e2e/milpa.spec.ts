@@ -55,7 +55,7 @@ test("Beet 6 as one milpa group, with a crop after it", async ({ page }) => {
   // Dated and cleared: lamb's lettuce after it on the same ground.
   await inspector.getByLabel("Pflanzdatum").fill("2026-05-18");
   await inspector.getByLabel(/Räumen/).fill("2026-09-30");
-  await inspector.getByRole("button", { name: "Danach …" }).click();
+  await inspector.getByRole("button", { name: "Nachkultur …" }).click();
   await palette.getByPlaceholder("Pflanzen suchen …").fill("Feldsalat");
   await palette.getByRole("button", { name: /Feldsalat/ }).first().click();
   await expect.poll(async () => (await stored(page)).map((c) => [c.plantId, c.kind ?? "", c.plantedDate, c.clearedDate ?? ""])).toEqual([

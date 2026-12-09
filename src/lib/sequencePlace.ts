@@ -1,9 +1,10 @@
 import type { Bed, CellPlanting } from "@/types/garden";
-import { toISODate } from "@/lib/format";
+import { addDays } from "date-fns";
+import { toDate, toISODate } from "@/lib/format";
 import { overlapsInTime, rectOf, rectsOverlap, type Rect } from "@/lib/blocks";
 import type { Span, Window } from "@/lib/sequence";
 
-/** Placing a following crop in a later section of a crop sequence. */
+/** Placing a following or a preceding crop in a crop sequence. */
 
 /** Dated plantings that have ended by the end of `window` (they may give way to a following crop). */
 function endedBy(c: CellPlanting, s: Span, window: Window): boolean {
@@ -70,4 +71,37 @@ export function applyEnds(cells: CellPlanting[], fixEnds: Array<{ planting: Cell
     const fix = fixEnds.find((f) => f.planting === c);
     return fix ? { ...c, clearedDate: fix.clearedDate } : c;
   });
+}
+
+/**
+ * A crop before the planting that starts on `until`: cleared that day, planted its culture time (`days`)
+ * earlier, but not before `earliest` nor before an earlier crop of its ground ends (which gets that end as
+ * its clearing date where it is only computed). `land` puts it on the bed as it stands the day before
+ * `until`. Returns the bed's cells with the new planting last, or null: no room.
+ */
+export function predecessorPlacement(
+  bed: Bed, until: string, planting: CellPlanting, days: number, earliest: Date, spanOf: (c: CellPlanting) => Span,
+  land: (bed: Bed, desired: CellPlanting) => CellPlanting | null,
+): CellPlanting[] | null {
+  const end = toDate(until);
+  if (!end) return null;
+  const window = { start: earliest, end };
+  const ended = bed.cells.flatMap((c) => {
+    const s = spanOf(c);
+    return !c.clearedDate && endedBy(c, s, window) ? [{ planting: c, clearedDate: toISODate(s.end!) }] : [];
+  });
+  const closed = applyEnds(bed.cells, ended);
+  const landed = land({ ...bed, cells: closed }, { ...planting, plantedDate: toISODate(addDays(end, -1)), clearedDate: until });
+  if (!landed) return null;
+  const rect = rectOf(landed);
+  let from = Math.max(addDays(end, -days).getTime(), earliest.getTime());
+  const fixEnds: typeof ended = [];
+  for (const c of bed.cells) {
+    const s = spanOf(c);
+    if (!endedBy(c, s, window) || !rectsOverlap(rectOf(c), rect)) continue;
+    from = Math.max(from, s.end!.getTime());
+    if (!c.clearedDate) fixEnds.push({ planting: c, clearedDate: toISODate(s.end!) });
+  }
+  if (from >= end.getTime()) return null;
+  return [...applyEnds(bed.cells, fixEnds), { ...landed, plantedDate: toISODate(new Date(from)) }];
 }

@@ -619,10 +619,14 @@
       "raisingFrom": "Anzucht ab {{date}}",
       "overlap_one": "Steht {{count}} Tag zusammen mit {{plant}}",
       "overlap_other": "Steht {{count}} Tage zusammen mit {{plant}}",
-      "after": "Danach …",
+      "before": "Vorkultur …",
+      "beforeNeedsDate": "Braucht ein Pflanzdatum",
+      "beforeOf": "Vorkultur zu {{plant}}",
+      "beforePick": "Pflanze wählen",
+      "after": "Nachkultur …",
       "afterNeedsDate": "Braucht ein Pflanzdatum und ein Ende",
-      "afterOf": "Nach {{plant}}",
-      "afterPick": "Pflanze für danach wählen",
+      "afterOf": "Nachkultur zu {{plant}}",
+      "afterPick": "Pflanze wählen",
       "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen"
     },
     "group": {

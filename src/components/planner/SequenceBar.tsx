@@ -31,12 +31,16 @@ export const SequenceBar = memo(function SequenceBar({ sections, selected, onSel
             type="button"
             aria-pressed={i === selected}
             onClick={() => onSelect(i)}
+            // Selected and unselected colours are exclusive: cn does not merge, and in the CSS bg-white would win.
             className={cn(
               "min-h-11 min-w-0 rounded-md border px-2 py-1 text-center text-xs leading-tight sm:min-h-0",
-              "border-gray-300 bg-white text-gray-800 dark:border-white/15 dark:bg-white/5 dark:text-gray-200",
-              s.kind === "change" && "border-2 border-amber-500 bg-amber-50 dark:bg-amber-500/10",
-              s.empty && "border-dashed text-gray-500 dark:text-gray-400",
-              i === selected && "border-garden-700 bg-garden-700 text-white dark:border-garden-500 dark:bg-garden-700 dark:text-white",
+              s.kind === "change" && "border-2",
+              s.empty && "border-dashed",
+              i === selected
+                ? "border-garden-700 bg-garden-700 text-white dark:border-garden-500"
+                : s.kind === "change"
+                  ? "border-amber-500 bg-amber-50 text-gray-800 dark:bg-amber-500/10 dark:text-gray-200"
+                  : cn("border-gray-300 bg-white dark:border-white/15 dark:bg-white/5", s.empty ? "text-gray-500 dark:text-gray-400" : "text-gray-800 dark:text-gray-200"),
             )}
           >
             <span className="block font-medium">{months}</span>
