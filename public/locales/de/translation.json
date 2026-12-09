@@ -590,7 +590,13 @@
     "cropListCount_other": "{{count}} Pflanzen",
     "cropListHarvest": "Ernte {{range}}",
     "cropListHarvestOver": "Ernte vorbei ({{range}})",
-    "cropListHarvestLate": "Ernte {{range}} · Zügig ernten"
+    "cropListHarvestLate": "Ernte {{range}} · Zügig ernten",
+    "sequence": {
+      "sections": "Abschnitte des Jahres",
+      "empty": "leer",
+      "change": "Wechsel",
+      "strip": "Jahresstreifen"
+    }
   },
   "plants": {
     "title": "Pflanzen",

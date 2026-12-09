@@ -590,7 +590,13 @@
     "cropListCount_other": "{{count}} plants",
     "cropListHarvest": "harvest {{range}}",
     "cropListHarvestOver": "harvest over ({{range}})",
-    "cropListHarvestLate": "harvest {{range}} · pick now"
+    "cropListHarvestLate": "harvest {{range}} · pick now",
+    "sequence": {
+      "sections": "Sections of the year",
+      "empty": "empty",
+      "change": "change",
+      "strip": "Year strip"
+    }
   },
   "plants": {
     "title": "Plants",

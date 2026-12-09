@@ -1,7 +1,8 @@
 import { memo, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
+import type { Section, Span } from "@/lib/sequence";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, ConflictPair } from "@/lib/placementValidation";
@@ -18,6 +19,8 @@ import type { PlantingPreview, Rect } from "@/lib/blocks";
 import type { CellPos } from "@/lib/moveCell";
 import { EditableBedGrid, heightBoundBedWidth, type GridMode } from "./BedGrid";
 import { BedStats } from "./BedStats";
+import { SequenceBar } from "./SequenceBar";
+import { YearStrip } from "./YearStrip";
 import { BedCropList } from "./BedCropList";
 import { GuildPicker } from "./GuildPicker";
 import { usePointerFine } from "./usePointerFine";
@@ -46,6 +49,8 @@ interface Props {
   conflictMap: Map<string, CellConflict>;
   companionPairs: number;
   selectedKey: string | null;
+  /** Crop sequences: the sections of the bed's year, the chosen one and the standing time of a planting. */
+  sequence?: { sections: Section[]; selected: number; year: number; spanOf: (c: CellPlanting) => Span; onSelect: (index: number) => void };
   zoom: number;
   feedback: string | null;
   onZoom: (zoom: number) => void;
@@ -97,7 +102,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -258,6 +263,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         style={sideBySide ? ({ "--bed-col": `${heightBoundBedWidth(bed.width, bed.height, free) + 32}px` } as CSSProperties) : undefined}
       >
       <div className="px-3 py-4 sm:px-4">
+        {sequence && (
+          <SequenceBar sections={sequence.sections} selected={sequence.selected} onSelect={sequence.onSelect} getPlantName={getPlantName} year={sequence.year} />
+        )}
         <EditableBedGrid
           bed={bed}
           plantMap={plantMap}
@@ -298,6 +306,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               </li>
             )}
           </ul>
+        )}
+        {sequence && (
+          <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
+            section={sequence.sections[sequence.selected]} getPlantName={getPlantName}
+            onSelectMonth={(m) => sequence.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)))} />
         )}
       </div>
 

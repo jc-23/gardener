@@ -156,3 +156,11 @@ export function raisingStart(c: CellPlanting, plant: Plant): Date | null {
   const planted = c.plantedDate ? toDate(c.plantedDate) : null;
   return weeks && planted ? addDays(planted, -7 * weeks) : null;
 }
+
+/**
+ * Whether a bed shows its section bar and year strip: with advanced features as soon as a planting has a
+ * date; always when it holds a crop sequence (what exists stays visible).
+ */
+export function showSequence(bed: Pick<Bed, "cells">, advanced: boolean): boolean {
+  return (advanced && bed.cells.some((c) => c.plantedDate)) || hasSuccession(bed);
+}

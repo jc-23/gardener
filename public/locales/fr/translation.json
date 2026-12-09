@@ -616,7 +616,13 @@
     "cropListCount_many": "{{count}} plantes",
     "cropListHarvest": "récolte {{range}}",
     "cropListHarvestOver": "récolte terminée ({{range}})",
-    "cropListHarvestLate": "récolte {{range}} · à récolter vite"
+    "cropListHarvestLate": "récolte {{range}} · à récolter vite",
+    "sequence": {
+      "sections": "Sections de l’année",
+      "empty": "vide",
+      "change": "changement",
+      "strip": "Bande annuelle"
+    }
   },
   "plants": {
     "title": "Plantes",

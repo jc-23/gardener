@@ -16,6 +16,9 @@ import { bedPlantTotal, cellSizeOf, clashes, isFreeBed, tooTight, occupiedCellCo
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
+import { useToday } from "@/hooks/useToday";
+import { useSpanOf } from "@/hooks/useSpanOf";
+import { bedSections, defaultSection, showSequence } from "@/lib/sequence";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { Button } from "@/components/ui/Button";
@@ -125,6 +128,19 @@ export function GardenPlanner() {
   // The open bed lives in the URL (?bed=…) so the back button returns to the overview.
   const bedParam = searchParams.get("bed");
   const openBed = activeGarden?.beds.find((b) => b.id === bedParam) ?? null;
+  // Crop sequences: the sections of the open bed's year and the chosen one (reset when another bed opens).
+  const advancedFeatures = useStore((s) => s.advancedFeatures);
+  const today = useToday();
+  const spanOf = useSpanOf(openBed, plantMap);
+  const seqYear = Number(activeGarden?.season) || today.getFullYear();
+  const sections = useMemo(
+    () => (openBed && showSequence(openBed, advancedFeatures) ? bedSections(openBed, spanOf, seqYear) : null),
+    [openBed, advancedFeatures, spanOf, seqYear],
+  );
+  const [sectionPick, setSectionPick] = useState<{ bedId: string; index: number } | null>(null);
+  const sectionIdx = sections && openBed
+    ? (sectionPick?.bedId === openBed.id && sectionPick.index < sections.length ? sectionPick.index : defaultSection(sections, today, seqYear))
+    : -1;
   // A deep link (?bed=…) into another garden switches to that garden.
   useEffect(() => {
     if (!bedParam || openBed) return;
@@ -1284,6 +1300,10 @@ export function GardenPlanner() {
                 conflictMap={conflictMap}
                 companionPairs={analysis.companionPairs}
                 selectedKey={inspectKey}
+                sequence={sections ? {
+                  sections, selected: sectionIdx, year: seqYear, spanOf,
+                  onSelect: (index) => setSectionPick({ bedId: openBed.id, index }),
+                } : undefined}
                 zoom={zoom}
                 feedback={feedback}
                 onZoom={setZoom}
