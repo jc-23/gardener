@@ -19,7 +19,8 @@ export interface PlantingMenuInput {
   before?: SequenceOffer;
 }
 
-export type PlantingMenuEntry = { action: PlantingAction; disabled?: "afterNeedsDate" } | "separator";
+/** `disabled`: shown, but it needs a planting date (and for "after" an end) first. */
+export type PlantingMenuEntry = { action: PlantingAction; disabled?: true } | "separator";
 
 /**
  * The entries in order: move, copy, before, after | rotate, single/row, original size | remove.
@@ -27,8 +28,8 @@ export type PlantingMenuEntry = { action: PlantingAction; disabled?: "afterNeeds
  */
 export function plantingMenu(input: PlantingMenuInput): PlantingMenuEntry[] {
   const seq = (action: "before" | "after", offer: SequenceOffer | undefined) =>
-    offer === "on" ? [{ action }] : offer === "noDate" ? [{ action, disabled: "afterNeedsDate" as const }] : [];
-  const groups: Array<Array<{ action: PlantingAction; disabled?: "afterNeedsDate" }>> = [
+    offer === "on" ? [{ action }] : offer === "noDate" ? [{ action, disabled: true as const }] : [];
+  const groups: Array<Array<{ action: PlantingAction; disabled?: true }>> = [
     [{ action: "move" }, { action: "copy" }, ...seq("before", input.before), ...seq("after", input.after)],
     input.free
       ? [

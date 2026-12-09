@@ -36,8 +36,9 @@ describe("plantingMenu", () => {
     expect(actions({ free: true, group: true })).toEqual(["move", "copy", "|", "remove"]);
   });
 
-  it("after without a planting date is disabled with its reason", () => {
-    expect(plantingMenu({ ...base, after: "noDate" })).toContainEqual({ action: "after", disabled: "afterNeedsDate" });
+  it("after or before without a planting date is disabled", () => {
+    expect(plantingMenu({ ...base, after: "noDate" })).toContainEqual({ action: "after", disabled: true });
+    expect(plantingMenu({ ...base, before: "noDate" })).toContainEqual({ action: "before", disabled: true });
   });
 
   it("before comes ahead of after once it exists", () => {

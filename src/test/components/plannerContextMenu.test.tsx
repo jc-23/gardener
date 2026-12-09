@@ -166,4 +166,22 @@ describe("right-click menu: free bed", () => {
     await userEvent.click(item(/planner\.removePlant/));
     expect(bedNow("f").cells.map((c) => c.plantId)).toEqual(["carrot", "radish"]);
   });
+
+  it("a planting with a date offers a preceding and a following crop; Vorkultur starts picking one", async () => {
+    const { block, rightClick } = renderPlanner("f");
+    rightClick(block());
+    expect(item(/planner\.sequence\.after/)).toBeEnabled();
+    await userEvent.click(item(/planner\.sequence\.before/));
+    expect(menu()).toBeNull();
+    // Picking mode: the palette asks for the crop before the carrots.
+    expect(screen.getByText("planner.sequence.beforeOf")).toBeInTheDocument();
+  });
+
+  it("without a planting date both are disabled with their reasons", () => {
+    seed([gridBed, { ...freeBed, cells: [{ ...carrotRow, plantedDate: undefined }] }]);
+    const { block, rightClick } = renderPlanner("f");
+    rightClick(block());
+    expect(item(/planner\.sequence\.before/)).toHaveAttribute("title", "planner.sequence.beforeNeedsDate");
+    expect(item(/planner\.sequence\.after/)).toHaveAttribute("title", "planner.sequence.afterNeedsDate");
+  });
 });

@@ -4,7 +4,7 @@ import { groupName } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard, TriangleAlert, Move, ArrowRight, RotateCw, RotateCcw, ClipboardPaste,
+  Plus, Trash2, Download, Upload, Archive, Share2, Undo2, Copy, Printer, ChevronDown, ChevronUp, LayoutGrid, Fence, X, Sprout, Clipboard, TriangleAlert, Move, ArrowRight, RotateCw, RotateCcw, ClipboardPaste, ArrowLeft,
 } from "lucide-react";
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragOverlay,
@@ -1537,12 +1537,12 @@ export function GardenPlanner() {
       canRotate: canRotate(cell, plant, cellCm),
       atNeedSize: atNeedSize(cell, plant, cellCm),
       after: seq?.editable ? (seq.onAfter ? "on" : "noDate") : "hidden",
+      before: seq?.editable ? (seq.onBefore ? "on" : "noDate") : "hidden",
     });
     const entry: Record<PlantingAction, Omit<MenuItem, "disabled">> = {
       move: { label: t("planner.moveCell"), icon: Move, shortcut: t("planner.keys.move"), onSelect: startMove },
       copy: { label: t("planner.copyCell"), icon: Copy, shortcut: t("planner.keys.copy"), onSelect: () => { copySelected(); } },
-      // A preceding crop: not offered yet (plantingMenu gets no `before`); comes with that feature.
-      before: { label: "", onSelect: () => {} },
+      before: { label: t("planner.sequence.before"), icon: ArrowLeft, onSelect: () => seq?.onBefore?.() },
       after: { label: t("planner.sequence.after"), icon: ArrowRight, onSelect: () => seq?.onAfter?.() },
       rotate: { label: t("planner.rotate"), icon: RotateCw, onSelect: () => handleRotate(ref) },
       toRow: { label: t("planner.toRow"), onSelect: () => handleKind(ref, "row") },
@@ -1559,7 +1559,7 @@ export function GardenPlanner() {
     };
     return entries.map((e) => (e === "separator" ? e : {
       ...entry[e.action],
-      ...(e.disabled ? { disabled: true, title: t("planner.sequence.afterNeedsDate") } : {}),
+      ...(e.disabled ? { disabled: true, title: t(e.action === "before" ? "planner.sequence.beforeNeedsDate" : "planner.sequence.afterNeedsDate") } : {}),
     }));
   })();
   const menuGone = !!ctxMenu?.key && !menuCell;
