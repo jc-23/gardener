@@ -137,3 +137,26 @@ describe("Zustand store", () => {
     });
   });
 });
+
+describe("archiveSeason with plantings that stand into the next year", () => {
+  it("archives everything, keeps plantings whose clearing date lies after the season", async () => {
+    const { useStore } = await import("@/store");
+    const bed = {
+      id: "b4", name: "Beet 4", x: 0, y: 0, width: 2, height: 2, environmentType: "outdoor_bed" as const,
+      cells: [
+        { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-20" },
+        { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-07-20", clearedDate: "2027-02-15" },
+        { cellX: 1, cellY: 0, plantId: "carrot" },
+      ],
+    };
+    useStore.setState({
+      seasonArchives: [],
+      gardens: [{ id: "g1", name: "G", season: "2026", beds: [bed], createdAt: "", updatedAt: "" }],
+    });
+    useStore.getState().archiveSeason("g1");
+    const s = useStore.getState();
+    expect(s.seasonArchives[0].beds[0].cells.map((c) => c.plantId)).toEqual(["potato", "kale", "carrot"]);
+    expect(s.gardens[0].season).toBe("2027");
+    expect(s.gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["kale"]);
+  });
+});

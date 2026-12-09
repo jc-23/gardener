@@ -41,6 +41,9 @@ const PERSISTED_KEYS = [
   "lastBackupDate", "lastSyncedAt", "advancedFeatures",
 ] as const satisfies ReadonlyArray<keyof AppStore>;
 
+/** Crop sequences: a planting whose clearing date lies after the season stays in the bed (it is archived too). */
+const standsIntoNextYear = (season: string) => (c: { clearedDate?: string }) => !!c.clearedDate && c.clearedDate > `${season}-12-31`;
+
 export const useStore = create<AppStore>()(
   persist(
     (...a) => ({
@@ -75,7 +78,7 @@ export const useStore = create<AppStore>()(
           seasonArchives: [...state.seasonArchives, archive],
           gardens: state.gardens.map((g) =>
             g.id === gardenId
-              ? { ...g, season: nextYear, beds: g.beds.map((b) => ({ ...b, cells: [] })), updatedAt: new Date().toISOString() }
+              ? { ...g, season: nextYear, beds: g.beds.map((b) => ({ ...b, cells: b.cells.filter(standsIntoNextYear(garden.season)) })), updatedAt: new Date().toISOString() }
               : g
           ),
         }));
