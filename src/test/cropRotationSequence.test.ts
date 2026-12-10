@@ -4,7 +4,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { classifyBed } from "@/lib/cropRotation";
 import { occupiedCellCount } from "@/lib/blocks";
-import { bedCellsAt, bedInSeason, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
+import { bedCellsAt, bedInSeason, bedSections, sectionAtMonth, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
 
 const catalog = (plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[]);
 const plantMap = new Map(catalog.map((p) => [p.id, p]));
@@ -119,5 +119,31 @@ describe("overview and print show the whole season", () => {
   it("seasonSpanOf builds spans from the clearing date or the computed end", () => {
     const s = seasonSpanOf(beet4(), plantMap, "2026-05-18", d("2026-12-09"));
     expect(s(beet4().cells[0]).end).toEqual(d("2026-07-20"));
+  });
+});
+
+describe("the chosen section follows its month", () => {
+  const secs = (fromTo: Array<[number, number]>) => fromTo.map(([from, to]) => ({ kind: "quiet" as const, from, to, plantIds: [], empty: false }));
+
+  it("finds the section holding the month", () => {
+    const s = secs([[0, 5], [6, 6], [7, 11]]);
+    expect(sectionAtMonth(s, 0)).toBe(0);
+    expect(sectionAtMonth(s, 6)).toBe(1);
+    expect(sectionAtMonth(s, 9)).toBe(2);
+  });
+
+  it("no section with the month: -1", () => {
+    expect(sectionAtMonth(secs([[0, 5]]), 8)).toBe(-1);
+  });
+
+  it("after a date change moves the change, the same month stays chosen", () => {
+    const bed = beet4();
+    const before = bedSections(bed, spanOf, 2026);
+    const month = before[sectionAtMonth(before, 9)].from;
+    // potatoes cleared a month earlier: the change moves from July to June, sections shift
+    const moved = grid(bed.cells.map((c) => (c.plantId === "potato" ? { ...c, clearedDate: "2026-06-20" } : { ...c, plantedDate: "2026-06-20" })));
+    const after = bedSections(moved, spanOf, 2026);
+    const i = sectionAtMonth(after, month);
+    expect(after[i].from <= 9 && 9 <= after[i].to).toBe(true);
   });
 });

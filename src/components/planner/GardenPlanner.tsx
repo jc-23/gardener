@@ -18,7 +18,7 @@ import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedCellsAt, bedSections, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
+import { bedCellsAt, bedSections, defaultSection, sectionAtMonth, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, gridPlacement, predecessorPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
@@ -138,10 +138,10 @@ export function GardenPlanner() {
     () => (openBed && showSequence(openBed) ? bedSections(openBed, spanOf, seqYear) : null),
     [openBed, spanOf, seqYear],
   );
-  const [sectionPick, setSectionPick] = useState<{ bedId: string; index: number } | null>(null);
-  const sectionIdx = sections && openBed
-    ? (sectionPick?.bedId === openBed.id && sectionPick.index < sections.length ? sectionPick.index : defaultSection(sections, today, seqYear))
-    : -1;
+  // The choice keeps its first month: after a date change moves the sections, the section with that month stays chosen.
+  const [sectionPick, setSectionPick] = useState<{ bedId: string; month: number } | null>(null);
+  const pickedIdx = sections && openBed && sectionPick?.bedId === openBed.id ? sectionAtMonth(sections, sectionPick.month) : -1;
+  const sectionIdx = sections && openBed ? (pickedIdx >= 0 ? pickedIdx : defaultSection(sections, today, seqYear)) : -1;
   const section = sections && sectionIdx >= 0 ? sections[sectionIdx] : null;
   const layers = useMemo(
     () => {
@@ -854,7 +854,7 @@ export function GardenPlanner() {
     };
     let index = secs.findIndex((sec, i) => inside(i) && sec.kind === "quiet" && sec.plantIds.includes(plant.id));
     if (index < 0) index = secs.findIndex((_, i) => inside(i));
-    if (index >= 0) setSectionPick({ bedId: bed.id, index });
+    if (index >= 0) setSectionPick({ bedId: bed.id, month: secs[index].from });
     setInspectKey(plantingKey({ cells }, placed));
     setSheetOpen(true);
   }, [activeGardenId, openBed, seqPick, spanOf, seqYear, pushUndo, t, setFeedback, setInspectKey, setSheetOpen]);
@@ -1529,7 +1529,7 @@ export function GardenPlanner() {
                 onSelectKey={selectKey}
                 sequence={sections ? {
                   sections, selected: sectionIdx, year: seqYear, spanOf,
-                  onSelect: (index) => setSectionPick({ bedId: openBed.id, index }),
+                  onSelect: (index) => setSectionPick({ bedId: openBed.id, month: sections[index].from }),
                 } : undefined}
                 zoom={zoom}
                 feedback={feedback}
