@@ -369,6 +369,8 @@ test.describe("free bed on the desktop", () => {
     // A 90 cm gap for a pumpkin that needs 100 cm: the preview is yellow, it lands 90 cm wide with ⚠.
     await drag(16, 0, { x: 7, y: 10 }, async () => {
       await expect(page.locator('[data-preview][data-fits="true"][data-tight="true"]')).toHaveCount(1);
+      // Only the grid preview (= the result): no second preview at the pointer that could disagree with it.
+      await expect(page.locator("[data-drag-preview]")).toHaveCount(0);
     });
     await expect.poll(async () => (await storedBed(page)).cells[2]).toMatchObject({ cellX: 3, spanX: 9, spanY: 20 });
     await expect(page.locator('[data-bed-grid] [data-block][data-too-tight="true"]')).toHaveCount(1);
