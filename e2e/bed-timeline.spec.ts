@@ -68,3 +68,13 @@ test("with a crop sequence the crop list picks the section and the year strip gi
   await page.getByRole("button", { name: "August", exact: true }).click();
   expect(await pressed()).not.toBe(spring);
 });
+
+test("a bed wider than long (430 × 120 cm) shows the crop list under the bed, with the key figures", async ({ page }) => {
+  const wide = { ...beet, id: "b8", name: "Beet 8", width: 43, height: 12, cells: [
+    { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", spanX: 10, spanY: 6, rowDir: "length", plantedDate: "2026-05-20" },
+  ] };
+  await seed(page, wide);
+  await expect(page.getByText("Belegung")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Im Beet" })).toBeVisible();
+  await expect(page.locator("[data-crop-name]", { hasText: "Tomate Ochsenherz" })).toBeVisible();
+});

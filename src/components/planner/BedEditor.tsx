@@ -509,8 +509,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           <GuildPicker gardenId={gardenId} bedId={bed.id} bedWidth={bed.width} bedHeight={bed.height} />
         </div>
       )}
-      {/* Side pane only: on phones the same crops are one tap away in the grid. */}
-      {sideBySide && bed.cells.length > 0 && (
+      {/* In the side pane, or under the key figures when the bed is as wide as long or wider (no side pane). Not on
+          phones: there the same crops are one tap away in the grid. */}
+      {bed.cells.length > 0 && (
         <div className="hidden @2xl:block">
           <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year}
             section={sequence?.sections[sequence.selected]} onSelectMonth={sequence ? selectMonth : undefined} />
