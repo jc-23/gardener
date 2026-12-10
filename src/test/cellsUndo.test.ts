@@ -32,11 +32,25 @@ describe("revertCells: undo only what the action changed", () => {
     expect(revertCells([potato, synced, kale], before, after)).toEqual([potato, synced]);
   });
 
-  it("the action's own planting changed since: null, nothing overwritten", () => {
-    const changed = { ...potato, clearedDate: "2026-07-20" };
-    const after = [changed, onion];
-    const synced = { ...changed, notes: "geändert" };
-    expect(revertCells([synced, onion], before, after)).toBeNull();
+  it("the placed planting got a note or date since (inspector): still taken out", () => {
+    const kale = at(2, "kale", { plantedDate: "2026-07-20" });
+    const after = [...before, kale];
+    const edited = { ...kale, notes: "3 je Horst", plantedDate: "2026-07-22" };
+    expect(revertCells([...before, edited], before, after)).toEqual(before);
+  });
+
+  it("the placed planting was moved or replaced since: null, nothing overwritten", () => {
+    const kale = at(2, "kale");
+    const after = [...before, kale];
+    expect(revertCells([...before, { ...kale, cellX: 3 }], before, after)).toBeNull();
+    expect(revertCells([...before, { ...kale, plantId: "chard" }], before, after)).toBeNull();
+  });
+
+  it("key order inside nested values does not count as a change", () => {
+    const group = at(2, "corn", { group: { a: 1, b: 2 } } as unknown as Partial<CellPlanting>);
+    const after = [...before, group];
+    const reordered = { ...group, group: { b: 2, a: 1 } } as unknown as CellPlanting;
+    expect(revertCells([...before, reordered], before, after)).toBe(before);
   });
 
   it("key order does not matter (a planting written back by the sync)", () => {
@@ -79,7 +93,7 @@ describe("cellsUndo: one undo step against the store", () => {
     useStore.getState().updateBed("g1", "b1", { cells: [...before, kale] });
     let stale = false;
     const undo = cellsUndo("g1", "b1", before, () => { stale = true; });
-    const changed = [potato, onion, { ...kale, notes: "geändert" }];
+    const changed = [potato, onion, { ...kale, cellX: 3 }];
     useStore.getState().updateBed("g1", "b1", { cells: changed });
     undo();
     expect(stale).toBe(true);

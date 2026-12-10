@@ -1,10 +1,24 @@
 import type { CellPlanting } from "@/types/garden";
 import { useStore } from "@/store";
 
+/** JSON with sorted keys at every depth, without undefined values. */
+function stable(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stable);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => [k, stable(o[k])]);
+  }
+  return v;
+}
+
 /** Content of a planting, independent of key order (the sync may write a planting back with other key order). */
 function contentKey(c: CellPlanting): string {
-  const record = c as unknown as Record<string, unknown>;
-  return JSON.stringify(Object.keys(record).sort().filter((k) => record[k] !== undefined).map((k) => [k, record[k]]));
+  return JSON.stringify(stable(c));
+}
+
+/** Where and what a planting is: its ground and plant. Notes, dates and the like may change without it being another. */
+function placeKey(c: CellPlanting): string {
+  return JSON.stringify([c.cellX, c.cellY, c.spanX ?? 1, c.spanY ?? 1, c.plantId, c.kind ?? null]);
 }
 
 /**
@@ -22,21 +36,33 @@ export function revertCells(current: CellPlanting[], before: CellPlanting[], aft
   };
   const beforeCount = count(before), afterCount = count(after);
   // What the action added: in `after` more often than in `before`.
-  const toTakeOut = new Map<string, number>();
-  for (const [k, n] of afterCount) if (n > (beforeCount.get(k) ?? 0)) toTakeOut.set(k, n - (beforeCount.get(k) ?? 0));
-  const kept: CellPlanting[] = [];
-  for (const c of current) {
-    const k = contentKey(c), n = toTakeOut.get(k) ?? 0;
-    if (n > 0) toTakeOut.set(k, n - 1);
-    else kept.push(c);
+  const added: CellPlanting[] = [];
+  const extra = new Map<string, number>();
+  for (const [k, n] of afterCount) if (n > (beforeCount.get(k) ?? 0)) extra.set(k, n - (beforeCount.get(k) ?? 0));
+  for (const c of after) {
+    const k = contentKey(c), n = extra.get(k) ?? 0;
+    if (n > 0) { extra.set(k, n - 1); added.push(c); }
   }
-  if ([...toTakeOut.values()].some((n) => n > 0)) return null;
+  // Take each out of `current`: unchanged first, else the same ground and plant (edited since, e.g. a note or date).
+  const left = new Set(current.map((_, i) => i));
+  for (const pass of [contentKey, placeKey]) {
+    for (let a = added.length - 1; a >= 0; a--) {
+      const want = pass(added[a]);
+      const i = [...left].find((j) => pass(current[j]) === want);
+      if (i === undefined) continue;
+      left.delete(i);
+      added.splice(a, 1);
+    }
+  }
+  // Moved or replaced since: the bed changed under the action.
+  if (added.length > 0) return null;
+  const kept = current.filter((_, i) => left.has(i));
   // What the action removed: in `before` more often than in `after`.
   const restored: CellPlanting[] = [];
-  const left = new Map(afterCount);
+  const stays = new Map(afterCount);
   for (const c of before) {
-    const k = contentKey(c), n = left.get(k) ?? 0;
-    if (n > 0) left.set(k, n - 1);
+    const k = contentKey(c), n = stays.get(k) ?? 0;
+    if (n > 0) stays.set(k, n - 1);
     else restored.push(c);
   }
   return [...kept, ...restored];
