@@ -542,6 +542,7 @@
     "moveCellShortcut": "Mover (M)",
     "copyCell": "Copiar",
     "copyCellShortcut": "Copiar (Ctrl+C)",
+    "copyCellShortcutMac": "Copiar (⌘C)",
     "plantCopied": "{{name}} copiado",
     "pasting": "Pegar copia de {{plant}}",
     "pasteWrongBed": "La copia solo cabe en un bancal del mismo tipo (libre o cuadrícula).",
