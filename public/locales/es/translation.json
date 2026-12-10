@@ -644,6 +644,7 @@
       "afterPick": "Elige una planta",
       "dateOrder": "La fecha no encaja con el orden de los cultivos",
       "moreCrops_one": "{{count}} cultivo más",
+      "moreCrops_many": "{{count}} cultivos más",
       "moreCrops_other": "{{count}} cultivos más"
     }
   },
