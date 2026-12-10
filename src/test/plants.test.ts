@@ -68,9 +68,10 @@ describe("catalogue multisow presets (Dowding, pole bean)", () => {
     basil: [2, 25, 25], beetroot: [4, 30, 30], chard: [2, 25, 25], dill: [2, 22, 22], parsley: [2, 22, 22],
     fennel: [2, 30, 30], leek: [3, 30, 30], onion: [5, 30, 30], pea: [2, 15, 75], radish: [4, 15, 15],
     arugula: [2, 22, 22], spinach: [3, 22, 22], turnip: [3, 30, 30], bean: [5, 30, 30],
+    kale: [3, 30, 30],
   };
 
-  it("exactly these 14 plants carry presets, with these values", () => {
+  it("exactly these 15 plants carry presets, with these values", () => {
     const withPreset = plants.filter((p) => p.multisowPerStation !== undefined);
     expect(withPreset.map((p) => p.id).sort()).toEqual(Object.keys(expected).sort());
     for (const p of withPreset) {

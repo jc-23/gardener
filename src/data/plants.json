@@ -794,7 +794,10 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 1
+    "sowDepthCm": 1,
+    "multisowPerStation": 3,
+    "multisowInRowCm": 30,
+    "multisowBetweenRowsCm": 30
   },
   {
     "id": "spinach",
