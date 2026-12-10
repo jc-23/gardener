@@ -8,6 +8,7 @@ import type { Plant } from "@/types/plant";
 import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
 import { miniMaxWidth } from "@/lib/overviewWide";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
 import { Menu } from "@/components/ui/Menu";
@@ -40,6 +41,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
+  const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
 
   const lastFrostDate = useStore((s) => s.lastFrostDate);
   const today = useToday();
@@ -98,8 +100,15 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
 
       {/* A picture only: clicks pass through to the card's open button (its cells are positioned and would
           otherwise sit above the button's full-card hit area). */}
-      <div className={`pointer-events-none mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={view.bed} badges={view.badges} plantMap={plantMap} conflicts={conflictMap} maxWidth={miniMaxWidth(wide)} />
+      <div ref={areaRef} className={`pointer-events-none mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
+        <MiniBedGrid
+          bed={view.bed}
+          badges={view.badges}
+          plantMap={plantMap}
+          conflicts={conflictMap}
+          maxWidth={areaWidth || miniMaxWidth(wide)}
+          maxHeight={areaWidth ? Math.max(220, areaWidth) : undefined}
+        />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">

@@ -19,3 +19,21 @@ export function wideBeds(beds: readonly Pick<Bed, "id" | "width">[]): Set<string
 export function miniMaxWidth(wide: boolean): number {
   return wide ? 2 * MINI_WIDTH_PX + CARD_GAP_PX : MINI_WIDTH_PX;
 }
+
+/** Frame of a miniature: `p-1` on both sides, `gap-0.5` between grid cells (free beds have none). */
+const MINI_PAD_PX = 8;
+const MINI_GAP_PX = 2;
+
+/** Cell size of a miniature that fits the given width (and height, if measured); grid beds 12-40 px, free beds 3-40 px. */
+export function miniCellPx(
+  bed: { width: number; height: number },
+  maxWidth: number,
+  maxHeight?: number,
+  free = false,
+): number {
+  const gap = free ? 0 : MINI_GAP_PX;
+  const fit = (avail: number, n: number) => Math.floor((avail - MINI_PAD_PX - gap * (n - 1)) / n);
+  let cell = fit(maxWidth, bed.width);
+  if (maxHeight !== undefined) cell = Math.min(cell, fit(maxHeight, bed.height));
+  return Math.max(free ? 3 : 12, Math.min(40, cell));
+}

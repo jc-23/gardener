@@ -9,6 +9,7 @@ import type { Plant } from "@/types/plant";
 import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
+import { miniCellPx } from "@/lib/overviewWide";
 import { familyColors, familyOf } from "@/data/plantFamilies";
 import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, minimumSpans, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { useStore } from "@/store";
@@ -1356,10 +1357,12 @@ interface MiniGridProps {
   bed: Bed;
   plantMap: Map<string, Plant>;
   conflicts: Map<string, CellConflict>;
-  /** Available width in px; the cell size adapts (14–26 px). */
+  /** Available width in px; the cell size adapts (12–40 px). */
   maxWidth?: number;
   /** Crop sequences: the season's other crops (before/after the main crop), drawn as small icons. */
   badges?: CellPlanting[];
+  /** Available height in px; unlimited when omitted. */
+  maxHeight?: number;
 }
 
 const NO_BADGES: CellPlanting[] = [];
@@ -1420,11 +1423,11 @@ function MiniGroup({ cell, plantMap, cellPx, cellCm }: { cell: CellPlanting; pla
   );
 }
 
-export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, badges = NO_BADGES }: MiniGridProps) {
+export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, maxHeight, badges = NO_BADGES }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
-  const cell = Math.max(free ? 4 : 14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - (free ? 0 : 2)));
-  const icon = Math.round(cell * 0.72);
+  const cell = miniCellPx(bed, maxWidth, maxHeight, free);
+  const icon = Math.min(28, Math.round(cell * 0.72));
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
   // Badges by their top-left cell: one icon per cell, "+N" for the rest.
