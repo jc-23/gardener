@@ -101,6 +101,31 @@ test("planner: choose a plant, place it, then inspect the cell", async ({ page }
   await expect(page.getByRole("button", { name: /Log harvest/ })).toBeVisible();
 });
 
+test("planner: the bed does not move when placing starts or feedback appears", async ({ page }) => {
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  await page.getByRole("button", { name: /Add bed/i }).first().click();
+  await page.getByRole("dialog").locator("input").first().fill("Calm Bed");
+  await page.getByRole("dialog").getByRole("button", { name: /^Save$/i }).click();
+  await expect(page.getByRole("heading", { name: "Calm Bed" })).toBeVisible();
+
+  const cell = page.locator('[data-x="0"][data-y="0"]');
+  const top = async () => (await cell.boundingBox())!.y;
+  const before = await top();
+
+  // Feedback ("choose a plant first") shows inside the mode bar and does not push the bed down
+  await cell.click();
+  await expect(page.locator("[data-mode-bar] [data-feedback]")).toBeVisible();
+  expect(await top()).toBe(before);
+
+  // Choosing a plant (longer hint with neighbour marks) keeps the bar's height
+  await page.keyboard.press("Escape");
+  const palette = page.locator("aside");
+  await palette.getByPlaceholder("Search plants…").fill("basil");
+  await palette.getByRole("button", { name: /Basil/ }).first().click();
+  await expect(page.getByText(/Placing Basil/).first()).toBeVisible();
+  expect(await top()).toBe(before);
+});
+
 test("can navigate to plant database and search", async ({ page }) => {
   await page.getByRole("link", { name: /^Plants$/ }).first().click();
 
