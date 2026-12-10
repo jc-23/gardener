@@ -411,14 +411,14 @@ export function GardenPlanner() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         if (placingPlant) setPlacingPlant(null);
         else if (movingKey) setMovingKey(null);
         else if (pathMode) setPathMode(false);
         else if (inspectKey) setInspectKey(null);
       }
-      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open]")) {
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "m" && !document.querySelector("dialog[open], [role=\"menu\"]")) {
         if (movingKey) {
           e.preventDefault();
           setMovingKey(null);

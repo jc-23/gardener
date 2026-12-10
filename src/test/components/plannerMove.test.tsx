@@ -268,6 +268,28 @@ describe("planner flow", () => {
     expect(moving()).not.toBeInTheDocument();
   });
 
+  it("M is ignored while a select has focus", async () => {
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    const select = document.createElement("select");
+    document.body.appendChild(select);
+    select.focus();
+    await userEvent.keyboard("m");
+    select.remove();
+    expect(moving()).not.toBeInTheDocument();
+  });
+
+  it("M is ignored while a menu is open", async () => {
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(0, 0));
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    document.body.appendChild(menu);
+    await userEvent.keyboard("m");
+    menu.remove();
+    expect(moving()).not.toBeInTheDocument();
+  });
+
   it("removing the source ends move mode", async () => {
     const { cell, startMove } = renderPlanner();
     await startMove();
