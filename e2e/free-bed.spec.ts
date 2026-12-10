@@ -478,7 +478,8 @@ test.describe("free bed on the desktop", () => {
       return box.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(0);
-    const target = await centre(cell(page, 8, 15));
+    // Clear of dnd-kit's auto-scroll zone at the window edge.
+    const target = await centre(cell(page, 8, 12));
     await page.mouse.move(target.x, target.y, { steps: 12 });
     await expect(preview).toBeVisible();
     // Stable for a moment (no flicker while the pointer rests).
