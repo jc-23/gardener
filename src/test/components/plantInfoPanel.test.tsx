@@ -51,6 +51,23 @@ describe("PlantInfoPanel planting date", () => {
     expect(screen.getByText(range(new Date(2026, 6, 9), new Date(2026, 9, 15)))).toBeInTheDocument();
   });
 
+  it("a clearing date before the end ends the harvest range (crop sequence)", () => {
+    // Chard as a continuous cropper would run to 15 Oct; cleared on 25 Jul it ends there.
+    render(<PlantInfoPanel plant={byId("chard")} plantedDate="2026-05-20" planting={{ clearedDate: "2026-07-25" }} />);
+    expect(screen.getByText(range(new Date(2026, 6, 9), new Date(2026, 6, 25)))).toBeInTheDocument();
+  });
+
+  it("a clearing date after the end changes nothing", () => {
+    render(<PlantInfoPanel plant={beet} plantedDate="2026-05-20" planting={{ clearedDate: "2026-11-30" }} />);
+    expect(screen.getByText(range(new Date(2026, 7, 8), new Date(2026, 9, 17)))).toBeInTheDocument();
+  });
+
+  it("cleared before the harvest starts: the days, no range", () => {
+    render(<PlantInfoPanel plant={beet} plantedDate="2026-05-20" planting={{ clearedDate: "2026-07-01" }} />);
+    expect(screen.getByText(de.planner.harvestAfter)).toBeInTheDocument();
+    expect(screen.queryByText(de.planner.harvestReady)).not.toBeInTheDocument();
+  });
+
   it("a perennial keeps the days", () => {
     render(<PlantInfoPanel plant={byId("asparagus")} plantedDate="2026-05-20" />);
     expect(screen.getByText(de.planner.harvestAfter)).toBeInTheDocument();
