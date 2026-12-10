@@ -1234,16 +1234,47 @@ interface MiniGridProps {
   conflicts: Map<string, CellConflict>;
   /** Available width in px; the cell size adapts (14–26 px). */
   maxWidth?: number;
+  /** Crop sequences: the season's other crops (before/after the main crop), drawn as small icons. */
+  badges?: CellPlanting[];
+}
+
+const NO_BADGES: CellPlanting[] = [];
+
+/** One badge icon of the mini view, "+N" for further badges with the same top-left cell. */
+function MiniBadge({ group, plantMap, size }: { group: CellPlanting[]; plantMap: Map<string, Plant>; size: number }) {
+  const plant = plantMap.get(group[0].plantId);
+  return (
+    <span className="absolute top-0 left-0 flex items-center">
+      <span className="flex items-center justify-center rounded-full bg-white ring-1 ring-white dark:bg-gray-800 dark:ring-gray-900" style={{ width: size + 4, height: size + 4 }}>
+        {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} />}
+      </span>
+      {group.length > 1 && (
+        <span data-season-more className="ml-px rounded-full bg-gray-100 px-0.5 text-overline leading-none font-semibold text-gray-600 tabular-nums ring-1 ring-white dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-900">
+          +{group.length - 1}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
-export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300 }: MiniGridProps) {
+export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, badges = NO_BADGES }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
   const cell = Math.max(free ? 4 : 14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - (free ? 0 : 2)));
   const icon = Math.round(cell * 0.72);
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+  // Badges by their top-left cell: one icon per cell, "+N" for the rest.
+  const badgeGroups = useMemo(() => {
+    const groups = new Map<string, CellPlanting[]>();
+    for (const c of badges) {
+      const key = `${c.cellX}-${c.cellY}`;
+      groups.set(key, [...(groups.get(key) ?? []), c]);
+    }
+    return groups;
+  }, [badges]);
+  const badgeIcon = Math.max(8, Math.min(14, icon));
 
   if (free) {
     return (
@@ -1273,6 +1304,16 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
             </span>
           );
         })}
+        {[...badgeGroups].map(([key, group]) => (
+          <span
+            key={`badge-${key}`}
+            data-season-badge
+            className="relative z-10 overflow-visible"
+            style={{ gridColumn: `${group[0].cellX + 1}`, gridRow: `${group[0].cellY + 1}` }}
+          >
+            <MiniBadge group={group} plantMap={plantMap} size={badgeIcon} />
+          </span>
+        ))}
       </div>
     );
   }
@@ -1302,6 +1343,12 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
             </span>
           )}
           {isPath && cell >= 20 && <Footprints size={10} aria-hidden="true" className="text-gray-500 dark:text-earth-300" />}
+          {badgeGroups.has(key) && (
+            // Bottom left: the top right holds the ⚠.
+            <span data-season-badge className="absolute -bottom-1 -left-1 z-10" style={{ width: badgeIcon + 4, height: badgeIcon + 4 }}>
+              <MiniBadge group={badgeGroups.get(key)!} plantMap={plantMap} size={badgeIcon} />
+            </span>
+          )}
         </span>,
       );
     }
