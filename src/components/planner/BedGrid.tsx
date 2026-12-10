@@ -6,6 +6,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
+import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
 import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
@@ -126,6 +127,7 @@ interface CellProps {
 const PlannerCell = memo(function PlannerCell({
   bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate, seq, onSelectKey, planted,
 }: CellProps) {
+  const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
   const canDrag = draggable && !!plant && !isPath;
@@ -203,7 +205,7 @@ const PlannerCell = memo(function PlannerCell({
         </span>
       )}
       {seq?.tagText && <SeqTag text={seq.tagText} leaving={seq.leaving} />}
-      {!!seq?.more && <span aria-hidden="true" className="absolute bottom-0 left-0.5 text-overline font-medium text-gray-700 dark:text-gray-300">+{seq.more}</span>}
+      {!!seq?.more && seq.badges.length < 2 && <span aria-hidden="true" className="absolute bottom-0 left-0.5 text-overline font-medium text-gray-700 dark:text-gray-300">+{seq.more}</span>}
     </button>
   );
   if (!seq || seq.badges.length === 0) return cell;
@@ -212,6 +214,17 @@ const PlannerCell = memo(function PlannerCell({
     <div className="relative" style={{ width: cellSize, height: cellSize }}>
       {cell}
       <SeqBadgeButton badge={seq.badges[0]} onSelectKey={onSelectKey} className="absolute -right-1 -bottom-1" />
+      {seq.badges.length > 1 && (
+        // The crops without a badge of their own: "+N" opens their list (a grid cell has room for one badge).
+        <Menu
+          label={t("planner.sequence.moreCrops", { count: seq.badges.length - 1 })}
+          trigger={<>+{seq.badges.length - 1}</>}
+          triggerClassName="rounded-full bg-white/90 px-1 text-overline font-medium text-gray-700 shadow-xs hover:bg-white dark:bg-gray-800/90 dark:text-gray-300"
+          align="start"
+          className="!absolute bottom-0 left-0.5 z-20"
+          items={seq.badges.slice(1).map((b) => ({ label: b.label, onSelect: () => onSelectKey?.(b.key) }))}
+        />
+      )}
     </div>
   );
 });

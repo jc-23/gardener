@@ -76,6 +76,32 @@ describe("grid bed in a section", () => {
   });
 });
 
+describe("grid bed with three crops in a section", () => {
+  function gridThree(): Bed {
+    const cells: CellPlanting[] = [
+      { cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10", clearedDate: "2026-07-10" },
+      { cellX: 0, cellY: 0, plantId: "radish", plantedDate: "2026-07-10", clearedDate: "2026-07-25" },
+      { cellX: 0, cellY: 0, plantId: "kale", plantedDate: "2026-07-25" },
+    ];
+    return { id: "b3", name: "Beet 3", x: 0, y: 0, width: 1, height: 1, cells, environmentType: "outdoor_bed" };
+  }
+
+  it("+1 is a button whose list selects the crop without a badge of its own", async () => {
+    const { onSelectKey } = show(gridThree(), JULY, true);
+    const badges = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-badge"));
+    expect(badges).toHaveLength(1);
+    const more = screen.getByRole("button", { name: "1 weitere Kultur" });
+    expect(more).toHaveTextContent("+1");
+    await userEvent.click(more);
+    const items = screen.getAllByRole("menuitem");
+    expect(items).toHaveLength(1);
+    const other = badges[0].getAttribute("aria-label")!.startsWith("Grünkohl") ? /^Kartoffel/ : /^Grünkohl/;
+    expect(items[0]).toHaveAccessibleName(other);
+    await userEvent.click(items[0]);
+    expect(onSelectKey).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("free bed in a section", () => {
   it("July with three crops: the radish fills, the others are badges, +1 on the fill", () => {
     const { container } = show(freeBeet4(true), JULY, true);

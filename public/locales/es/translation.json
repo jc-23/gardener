@@ -642,7 +642,9 @@
       "afterNeedsDate": "Necesita fecha de plantación y un final",
       "afterOf": "Cultivo siguiente a {{plant}}",
       "afterPick": "Elige una planta",
-      "dateOrder": "La fecha no encaja con el orden de los cultivos"
+      "dateOrder": "La fecha no encaja con el orden de los cultivos",
+      "moreCrops_one": "{{count}} cultivo más",
+      "moreCrops_other": "{{count}} cultivos más"
     }
   },
   "plants": {

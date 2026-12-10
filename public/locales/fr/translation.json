@@ -642,7 +642,9 @@
       "afterNeedsDate": "Nécessite une date de plantation et une fin",
       "afterOf": "Culture après {{plant}}",
       "afterPick": "Choisir une plante",
-      "dateOrder": "La date ne respecte pas l’ordre des cultures"
+      "dateOrder": "La date ne respecte pas l’ordre des cultures",
+      "moreCrops_one": "{{count}} autre culture",
+      "moreCrops_other": "{{count}} autres cultures"
     }
   },
   "plants": {
