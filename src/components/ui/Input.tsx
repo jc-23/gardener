@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { splitUnit } from "@/lib/fieldUnit";
 import { CONTROL_CLASS, Field, describedBy } from "./Field";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -11,9 +12,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: ReactNode;
   /** Class for the wrapper (label + field), e.g. grid placement or width. */
   wrapperClassName?: string;
+  /** Unit shown grey inside the field. Default: a known unit ending the label in brackets; null turns it off. */
+  unit?: string | null;
 }
 
-export function Input({ label, optional, hint, error, wrapperClassName, className = "", id, "aria-describedby": ariaDescribedBy, type, ...props }: InputProps) {
+export function Input({ label, optional, hint, error, wrapperClassName, unit, style, className = "", id, "aria-describedby": ariaDescribedBy, type, ...props }: InputProps) {
   // No caller passes an id, so without a generated one every label pointed at
   // nothing and screen readers announced the fields unlabelled.
   const generatedId = useId();
@@ -24,17 +27,32 @@ export function Input({ label, optional, hint, error, wrapperClassName, classNam
     ? (props.step && String(props.step).includes(".") ? "decimal" : "numeric")
     : props.inputMode;
 
+  // The unit leaves the visible label but stays in the accessible name (sr-only).
+  const split = label && unit !== null ? splitUnit(label) : null;
+  const shownUnit = unit === undefined ? split?.unit : unit;
+  const labelNode = label && shownUnit
+    ? <>{split?.text ?? label}<span className="sr-only"> ({shownUnit})</span></>
+    : label;
+
   return (
-    <Field id={inputId} label={label} optional={optional} hint={hint} error={error} className={wrapperClassName}>
-      <input
-        id={inputId}
-        type={type}
-        inputMode={inputMode}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(inputId, hint, error, ariaDescribedBy)}
-        className={`${CONTROL_CLASS} ${className}`}
-        {...props}
-      />
+    <Field id={inputId} label={labelNode} optional={optional} hint={hint} error={error} className={wrapperClassName}>
+      <div className="relative">
+        <input
+          id={inputId}
+          type={type}
+          inputMode={inputMode}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, hint, error, ariaDescribedBy)}
+          className={`${CONTROL_CLASS} ${className}`}
+          style={shownUnit ? { paddingRight: `calc(1.5rem + ${shownUnit.length}ch)`, ...style } : style}
+          {...props}
+        />
+        {shownUnit && (
+          <span data-unit aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500 dark:text-gray-400">
+            {shownUnit}
+          </span>
+        )}
+      </div>
     </Field>
   );
 }

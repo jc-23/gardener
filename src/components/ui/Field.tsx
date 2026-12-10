@@ -33,7 +33,7 @@ export function describedBy(id: string, hint?: ReactNode, error?: ReactNode, ext
 }
 
 /**
- * Label text with the shared optional marker: "Notizen (optional)". A label
+ * Label text with the shared optional marker: "Notizen (optional)".
  * that already ends in a bracket (a unit) gets " · optional" instead of a
  * second pair of brackets: "Kosten (€) · optional" (DESIGN_SYSTEM rule 9).
  */
