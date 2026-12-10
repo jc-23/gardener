@@ -29,30 +29,56 @@ function renderForm(plant?: Plant) {
     </ToastProvider>,
   );
 }
-const frostBox = () => screen.getByRole("checkbox", { name: "plants.form.harvestEndsAtFrost" });
+const harvestEnd = () => screen.getByRole("combobox", { name: "plants.form.harvestEnd" }) as HTMLSelectElement;
+const bean = catalog.find((p) => p.id === "bean")!;
 
-describe("plant form: harvest ends at the first frost", () => {
-  it("catalogue leek: off; switched on, only the switch is stored; reset removes it", async () => {
+describe("plant form: harvest end", () => {
+  it("catalogue leek: winter-hardy; continuous stores the frost switch, the list keeps it continuous; reset removes it", async () => {
     const user = userEvent.setup();
     const { unmount } = renderForm(leek);
-    expect(frostBox()).not.toBeChecked();
-    await user.click(frostBox());
+    expect(harvestEnd().value).toBe("hardy");
+    await user.selectOptions(harvestEnd(), "continuous");
     await user.click(screen.getByRole("button", { name: "common.save" }));
     const saved = useStore.getState().customPlants;
+    // leek is on the catalogue list: only the changed frost switch is stored
     expect(saved).toEqual([{ ...leek, family: "amaryllidaceae", harvestEndsAtFrost: true }]);
     unmount();
 
     renderForm(saved[0]);
-    expect(frostBox()).toBeChecked();
+    expect(harvestEnd().value).toBe("continuous");
     await user.click(screen.getByRole("button", { name: "plants.resetCatalog" }));
     const buttons = await screen.findAllByRole("button", { name: "plants.resetCatalog" });
     await user.click(buttons[buttons.length - 1]);
     await vi.waitFor(() => expect(useStore.getState().customPlants).toEqual([]));
   });
 
-  it("a new custom plant starts with the switch on", () => {
+  it("catalogue leek set to 'at the frost at the latest' stores both fields", async () => {
+    const user = userEvent.setup();
+    renderForm(leek);
+    await user.selectOptions(harvestEnd(), "frost");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    expect(useStore.getState().customPlants).toEqual([{ ...leek, family: "amaryllidaceae", harvestEndsAtFrost: true, harvestContinuous: false }]);
+  });
+
+  it("catalogue tomato: continuous; set to 'at the frost at the latest' stores only harvestContinuous", async () => {
+    const user = userEvent.setup();
+    renderForm(tomato);
+    expect(harvestEnd().value).toBe("continuous");
+    await user.selectOptions(harvestEnd(), "frost");
+    await user.click(screen.getByRole("button", { name: "common.save" }));
+    const [saved] = useStore.getState().customPlants;
+    expect(saved.harvestContinuous).toBe(false);
+    expect(saved.harvestEndsAtFrost).toBe(tomato.harvestEndsAtFrost);
+  });
+
+  it("a new custom plant starts with 'at the frost at the latest'", () => {
     renderForm();
-    expect(frostBox()).toBeChecked();
+    expect(harvestEnd().value).toBe("frost");
+  });
+
+  it("a custom plant marked continuous opens as continuous", () => {
+    renderForm({ ...bean, id: "custom-zapallito", displayName: "Zapallito", harvestContinuous: true });
+    expect(harvestEnd().value).toBe("continuous");
   });
 });
 
@@ -63,13 +89,20 @@ describe("plant detail: harvest tile", () => {
     </MemoryRouter>,
   );
 
-  it("tomato: says the harvest ends at the first frost", () => {
+  it("tomato: says it bears until the first frost", () => {
     renderDetail(tomato);
+    expect(screen.getByText("plants.detail.continuousToFrost")).toBeInTheDocument();
+    expect(screen.queryByText("plants.detail.endsAtFrost")).toBeNull();
+  });
+
+  it("bean: says the harvest ends at the first frost", () => {
+    renderDetail(bean);
     expect(screen.getByText("plants.detail.endsAtFrost")).toBeInTheDocument();
   });
 
   it("leek: says nothing about it", () => {
     renderDetail(leek);
     expect(screen.queryByText("plants.detail.endsAtFrost")).toBeNull();
+    expect(screen.queryByText("plants.detail.continuousToFrost")).toBeNull();
   });
 });
