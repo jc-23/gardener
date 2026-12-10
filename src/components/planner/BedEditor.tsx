@@ -145,7 +145,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const getPlantName = usePlantName();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
-  const sideBySide = bed.height > bed.width;
+  // From @2xl every bed gets the side pane (crop list, figures) beside it, also square and wide ones (Tobi
+  // 10.12.2026): the grid fits the remaining width, zoom makes it larger.
+  const sideBySide = true;
   // Crop sequences: a month (year strip or crop list) picks the section that holds it.
   const selectMonth = (m: number) => sequence?.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)));
   const modeBarRef = useRef<HTMLDivElement>(null);
