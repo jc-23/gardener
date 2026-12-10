@@ -522,6 +522,8 @@
     "plantRemoved": "{{name}} entfernt",
     "thisSeason": "Termine diese Saison",
     "harvestAfter": "Erntereif nach",
+    "planted": "Gepflanzt",
+    "harvestReady": "Erntereif",
     "daysRange": "{{min}}–{{max}} Tagen",
     "spacing": "{{value}} cm Abstand",
     "bedNamePlaceholder": "z. B. Beet am Zaun",

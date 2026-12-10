@@ -545,6 +545,8 @@
     "plantRemoved": "{{name}} quitada",
     "thisSeason": "Fechas de esta temporada",
     "harvestAfter": "Lista para cosechar tras",
+    "planted": "Plantado",
+    "harvestReady": "Lista para cosechar",
     "daysRange": "{{min}}–{{max}} días",
     "spacing": "{{value}} cm de separación",
     "bedNamePlaceholder": "p. ej. Bancal sur",

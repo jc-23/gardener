@@ -293,7 +293,7 @@ export const CellInspector = memo(function CellInspector({
           <ChevronDown size={16} aria-hidden="true" className="text-gray-500 transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-gray-200 p-3 dark:border-white/10">
-          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} planting={cell} free={free} />
+          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} plantedDate={cell.plantedDate} planting={cell} free={free} />
         </div>
       </details>
 

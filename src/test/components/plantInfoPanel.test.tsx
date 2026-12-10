@@ -1,0 +1,66 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+import de from "../../../public/locales/de/translation.json";
+import { PlantInfoPanel } from "@/components/planner/PlantInfoPanel";
+import { formatDate, formatDateRange } from "@/lib/format";
+import { useStore } from "@/store";
+import plantsData from "@/data/plants.json";
+import type { Plant } from "@/types/plant";
+
+const catalog = plantsData as unknown as Plant[];
+const byId = (id: string): Plant => {
+  const p = catalog.find((x) => x.id === id);
+  if (!p) throw new Error(`plant ${id} missing`);
+  return p;
+};
+const beet: Plant = { ...byId("beetroot"), harvestDaysMin: 80, harvestDaysMax: 150 };
+const NOW = new Date(2026, 5, 1, 12);
+// Testing Library collapses the non-breaking spaces of formatDate in the DOM text.
+const short = (d: Date) => formatDate(d, "short", { locale: "de", now: NOW }).replace(/\s+/g, " ");
+const range = (a: Date, b: Date) => formatDateRange(a, b, { locale: "de", now: NOW }).replace(/\s+/g, " ");
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  if (!i18n.isInitialized) await i18n.use(initReactI18next).init({ lng: "de", fallbackLng: "de", resources: { de: { translation: de } }, interpolation: { escapeValue: false } });
+  useStore.setState({ lastFrostDate: "2026-05-18" });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("PlantInfoPanel planting date", () => {
+  it("with a planting date shows planted and the harvest range", () => {
+    render(<PlantInfoPanel plant={beet} plantedDate="2026-05-20" />);
+    expect(screen.getByText(de.planner.planted)).toBeInTheDocument();
+    expect(screen.getByText(short(new Date(2026, 4, 20)))).toBeInTheDocument();
+    expect(screen.getByText(de.planner.harvestReady)).toBeInTheDocument();
+    expect(screen.getByText(range(new Date(2026, 7, 8), new Date(2026, 9, 17)))).toBeInTheDocument();
+    expect(screen.queryByText(de.planner.harvestAfter)).not.toBeInTheDocument();
+  });
+
+  it("without a planting date keeps the days", () => {
+    render(<PlantInfoPanel plant={beet} />);
+    expect(screen.getByText(de.planner.harvestAfter)).toBeInTheDocument();
+    expect(screen.queryByText(de.planner.harvestReady)).not.toBeInTheDocument();
+  });
+
+  it("a continuous cropper ends with the autumn frost", () => {
+    // Chard: 50 days min -> 9 Jul; first frost = last frost 18 May + 150 days = 15 Oct (not planting + 60 days).
+    render(<PlantInfoPanel plant={byId("chard")} plantedDate="2026-05-20" />);
+    expect(screen.getByText(range(new Date(2026, 6, 9), new Date(2026, 9, 15)))).toBeInTheDocument();
+  });
+
+  it("a perennial keeps the days", () => {
+    render(<PlantInfoPanel plant={byId("asparagus")} plantedDate="2026-05-20" />);
+    expect(screen.getByText(de.planner.harvestAfter)).toBeInTheDocument();
+    expect(screen.queryByText(de.planner.harvestReady)).not.toBeInTheDocument();
+  });
+
+  it("a planting date from last year shows that range", () => {
+    render(<PlantInfoPanel plant={beet} plantedDate="2025-05-20" />);
+    const text = range(new Date(2025, 7, 8), new Date(2025, 9, 17));
+    expect(text).toContain("2025");
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+});
