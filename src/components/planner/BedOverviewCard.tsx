@@ -6,6 +6,7 @@ import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
 import { miniMaxWidth } from "@/lib/overviewWide";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
 import { Menu } from "@/components/ui/Menu";
@@ -33,6 +34,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
+  const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
 
   const { conflicts, conflictMap, species } = useMemo(() => {
     const { conflicts } = analyzeNeighbours(bed, plantMap);
@@ -79,8 +81,14 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
         </div>
       </div>
 
-      <div className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={bed} plantMap={plantMap} conflicts={conflictMap} maxWidth={miniMaxWidth(wide)} />
+      <div ref={areaRef} className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
+        <MiniBedGrid
+          bed={bed}
+          plantMap={plantMap}
+          conflicts={conflictMap}
+          maxWidth={areaWidth || miniMaxWidth(wide)}
+          maxHeight={areaWidth ? Math.max(220, areaWidth) : undefined}
+        />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">
