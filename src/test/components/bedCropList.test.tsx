@@ -54,6 +54,32 @@ describe("BedCropList", () => {
     expect(li.querySelector("[data-runs-on]")).not.toBeNull();
   });
 
+  it("divides every bar into months: 11 lines at the real month starts", () => {
+    show(bed([block(0, { plantedDate: "2026-05-20" }), block(10, { variety: "Ochsenherz" })]), 2026);
+    for (const li of rows()) {
+      const lines = li.querySelectorAll<HTMLElement>("[data-month-line]");
+      expect(lines).toHaveLength(11);
+      // 1 Feb = 31 of 365 days
+      expect(parseFloat(lines[0].style.left)).toBeCloseTo((31 / 365) * 100, 3);
+    }
+  });
+
+  it("a tooltip on each part names its span", () => {
+    show(bed([block(0, { plantedDate: "2026-05-21", clearedDate: "2026-07-25" })]), 2026);
+    const [li] = rows();
+    const stand = li.querySelector<HTMLElement>("[data-stand]")!;
+    expect(stand.title).toMatch(/^planner\.cropListTip\.stand /);
+    expect(stand.title).toMatch(/21\.[^"]*25\./);
+    expect(li.querySelector<HTMLElement>("[data-harvest]")!.title).toMatch(/^planner\.cropListTip\.harvest /);
+    expect(li.querySelector<HTMLElement>("[data-raising]")!.title).toMatch(/^planner\.cropListTip\.raising /);
+    expect(li.querySelector<HTMLElement>("[data-today]")!.title).toMatch(/^planner\.cropListTip\.today /);
+  });
+
+  it("a perennial without an end says from when it stands", () => {
+    show(bed([block(0, { plantId: "asparagus", plantedDate: "2026-04-20" })]), 2026);
+    expect(rows()[0].querySelector<HTMLElement>("[data-stand]")!.title).toMatch(/^planner\.cropListTip\.standOpen /);
+  });
+
   it("has a month header and a legend", () => {
     show(bed([block(0, {})]));
     expect(document.querySelectorAll("[data-month]")).toHaveLength(12);
@@ -70,6 +96,14 @@ describe("BedCropList", () => {
 
 describe("BedCropList with a crop sequence", () => {
   const section = { from: 4, to: 6 } as unknown as Section;
+
+  it("the chosen section is blue, not green, and its months are marked", () => {
+    show(bed([block(0, { plantedDate: "2026-05-20" })]), 2026, () => {}, { section, onSelectMonth: () => {} });
+    const frame = document.querySelector<HTMLElement>("[data-section]")!;
+    expect(frame.className).toMatch(/border-sky-/);
+    expect(frame.className).not.toMatch(/garden/);
+    expect(document.querySelectorAll("[data-month][data-in-section]")).toHaveLength(3);
+  });
 
   it("frames the chosen section over every bar", () => {
     show(bed([block(0, { plantedDate: "2026-05-20" }), block(10, { variety: "Ochsenherz" })]), 2026, () => {}, { section, onSelectMonth: () => {} });

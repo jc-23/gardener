@@ -596,7 +596,19 @@
     "cropListHarvest": "harvest {{range}}",
     "cropListHarvestOver": "harvest over ({{range}})",
     "cropListHarvestLate": "harvest {{range}} · pick now",
-    "cropListLegend": { "raising": "Raising", "stand": "In the bed", "harvest": "Harvest", "today": "Today" },
+    "cropListLegend": {
+      "raising": "Raising",
+      "stand": "In the bed",
+      "harvest": "Harvest",
+      "today": "Today"
+    },
+    "cropListTip": {
+      "raising": "Raising {{range}}",
+      "stand": "In the bed {{range}}",
+      "standOpen": "In the bed from {{date}}",
+      "harvest": "Harvest {{range}}",
+      "today": "Today {{date}}"
+    },
     "sequence": {
       "sections": "Sections of the year",
       "empty": "empty",
