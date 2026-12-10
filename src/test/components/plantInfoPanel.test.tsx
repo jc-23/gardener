@@ -52,9 +52,10 @@ describe("PlantInfoPanel planting date", () => {
   });
 
   it("a clearing date before the end ends the harvest range (crop sequence)", () => {
-    // Chard as a continuous cropper would run to 15 Oct; cleared on 25 Jul it ends there.
-    render(<PlantInfoPanel plant={byId("chard")} plantedDate="2026-05-20" planting={{ clearedDate: "2026-07-25" }} />);
-    expect(screen.getByText(range(new Date(2026, 6, 9), new Date(2026, 6, 25)))).toBeInTheDocument();
+    // Tomato would run to the autumn frost (15 Oct); cleared on 25 Jul it ends there. (Not chard: in deploy it is
+    // hardy at harvest and ends with its own days.)
+    render(<PlantInfoPanel plant={byId("tomato")} plantedDate="2026-05-20" planting={{ clearedDate: "2026-07-25" }} />);
+    expect(screen.getByText(range(new Date(2026, 6, 19), new Date(2026, 6, 25)))).toBeInTheDocument();
   });
 
   it("a clearing date after the end changes nothing", () => {
