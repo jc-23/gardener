@@ -801,6 +801,7 @@
       "spacingCm": "Espacement (cm)",
       "rowSpacingCm": "Espacement entre rangs (cm)",
       "rowSpacingDefault": "Par défaut (+10 cm)",
+      "rowSpacingDefaultAria": "Par défaut (+10 cm) : régler l’espacement des rangs sur l’espacement des plants + 10 cm",
       "harvestMin": "Récolte dès (jours)",
       "harvestMax": "Récolte jusqu’à (jours)",
       "harvestError": "Ne peut pas être inférieur à la valeur la plus précoce.",

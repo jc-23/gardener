@@ -780,6 +780,7 @@
       "spacingCm": "Pflanzabstand (cm)",
       "rowSpacingCm": "Reihenabstand (cm)",
       "rowSpacingDefault": "Standard (+10 cm)",
+      "rowSpacingDefaultAria": "Standard (+10 cm): Reihenabstand auf Pflanzabstand + 10 cm setzen",
       "harvestMin": "Ernte ab (Tage)",
       "harvestMax": "Ernte bis (Tage)",
       "harvestError": "Darf nicht kleiner sein als der früheste Wert.",

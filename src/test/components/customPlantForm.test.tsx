@@ -61,7 +61,7 @@ describe("CustomPlantForm row spacing", () => {
     await user.clear(spacing());
     await user.type(spacing(), "35");
     expect(rowSpacing()).toHaveValue("60");
-    await user.click(screen.getByRole("button", { name: "plants.form.rowSpacingDefault" }));
+    await user.click(screen.getByRole("button", { name: "plants.form.rowSpacingDefaultAria" }));
     expect(rowSpacing()).toHaveValue("45");
   });
 

@@ -801,6 +801,7 @@
       "spacingCm": "Distancia de plantación (cm)",
       "rowSpacingCm": "Distancia entre filas (cm)",
       "rowSpacingDefault": "Predeterminado (+10 cm)",
+      "rowSpacingDefaultAria": "Predeterminado (+10 cm): fijar la distancia entre filas en distancia entre plantas + 10 cm",
       "harvestMin": "Cosecha desde (días)",
       "harvestMax": "Cosecha hasta (días)",
       "harvestError": "No puede ser menor que el valor más temprano.",

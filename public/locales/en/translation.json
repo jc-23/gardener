@@ -780,6 +780,7 @@
       "spacingCm": "Plant spacing (cm)",
       "rowSpacingCm": "Row spacing (cm)",
       "rowSpacingDefault": "Default (+10 cm)",
+      "rowSpacingDefaultAria": "Default (+10 cm): set row spacing to plant spacing + 10 cm",
       "harvestMin": "Harvest from (days)",
       "harvestMax": "Harvest until (days)",
       "harvestError": "Must not be less than the earliest value.",
