@@ -692,7 +692,8 @@ export function GardenPlanner() {
         }
       }
       // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
-      const copyKey = !typing && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
+      // Not with Shift (Ctrl+Shift+C is the browser's) and not on key repeat.
+      const copyKey = !typing && !e.repeat && !e.shiftKey && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
       if (copyKey && e.key.toLowerCase() === "c" && selectedCell && !window.getSelection()?.toString()) {
         e.preventDefault();
         copySelected();

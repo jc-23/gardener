@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import type { ComponentProps } from "react";
@@ -186,6 +186,34 @@ describe("planner: copy and paste", () => {
     expect(screen.queryByText("planner.plantCopied")).not.toBeInTheDocument();
     await userEvent.keyboard(pasteKeys);
     expect(screen.queryByText("planner.pasting")).not.toBeInTheDocument();
+  });
+
+  it("Ctrl+Shift+C is left to the browser", async () => {
+    const { blocks } = renderPlanner();
+    await userEvent.click(blocks()[0]);
+    await userEvent.keyboard("{Control>}{Shift>}c{/Shift}{/Control}");
+    expect(screen.queryByText("planner.plantCopied")).not.toBeInTheDocument();
+  });
+
+  it("a repeated Ctrl+C keydown does not copy again", async () => {
+    const { blocks } = renderPlanner();
+    await userEvent.click(blocks()[0]);
+    fireEvent.keyDown(window, { key: "c", ctrlKey: true, repeat: true });
+    expect(screen.queryByText("planner.plantCopied")).not.toBeInTheDocument();
+  });
+
+  it("the Copy button announces Cmd+C on a Mac and Ctrl+C elsewhere", async () => {
+    const platform = vi.spyOn(navigator, "platform", "get");
+    platform.mockReturnValue("MacIntel");
+    const { blocks, unmount } = renderPlanner();
+    await userEvent.click(blocks()[0]);
+    expect(screen.getAllByRole("button", { name: "planner.copyCell" })[0]).toHaveAttribute("aria-keyshortcuts", "Meta+C");
+    unmount();
+    platform.mockReturnValue("Linux x86_64");
+    const second = renderPlanner();
+    await userEvent.click(second.blocks()[0]);
+    expect(screen.getAllByRole("button", { name: "planner.copyCell" })[0]).toHaveAttribute("aria-keyshortcuts", "Control+C");
+    platform.mockRestore();
   });
 
   it("Ctrl+C in a text field is ignored", async () => {

@@ -508,6 +508,7 @@
     "moveCellShortcut": "Verschieben (M)",
     "copyCell": "Kopieren",
     "copyCellShortcut": "Kopieren (Strg+C)",
+    "copyCellShortcutMac": "Kopieren (⌘C)",
     "plantCopied": "{{name}} kopiert",
     "pasting": "Kopie von {{plant}} einfügen",
     "pasteWrongBed": "Die Kopie passt nur in ein Beet derselben Art (frei oder Raster).",

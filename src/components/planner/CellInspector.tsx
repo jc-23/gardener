@@ -6,6 +6,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
 import { usePlantName } from "@/hooks/usePlantName";
+import { isMac } from "@/lib/platform";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
@@ -68,9 +69,10 @@ export const CellInspector = memo(function CellInspector({
   const name = getPlantName(plant.id);
   // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
   const pointerFine = usePointerFine();
+  const mac = isMac();
   const moveTitle = pointerFine ? t("planner.moveCellShortcut") : undefined;
   const copyButton = onCopy ? (
-    <Button variant="ghost" size="sm" onClick={onCopy} aria-keyshortcuts="Control+C" title={pointerFine ? t("planner.copyCellShortcut") : undefined}>
+    <Button variant="ghost" size="sm" onClick={onCopy} aria-keyshortcuts={mac ? "Meta+C" : "Control+C"} title={pointerFine ? t(mac ? "planner.copyCellShortcutMac" : "planner.copyCellShortcut") : undefined}>
       <Copy size={16} aria-hidden="true" />
       {t("planner.copyCell")}
     </Button>

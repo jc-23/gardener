@@ -508,6 +508,7 @@
     "moveCellShortcut": "Move (M)",
     "copyCell": "Copy",
     "copyCellShortcut": "Copy (Ctrl+C)",
+    "copyCellShortcutMac": "Copy (⌘C)",
     "plantCopied": "{{name}} copied",
     "pasting": "Paste copy of {{plant}}",
     "pasteWrongBed": "The copy only fits a bed of the same kind (free or grid).",
