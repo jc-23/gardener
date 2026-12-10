@@ -56,6 +56,43 @@ describe("MiniBedGrid", () => {
     expect(container.querySelectorAll("[data-block]")).toHaveLength(0);
     expect(container.querySelector("[aria-hidden]")!.children).toHaveLength(12);
   });
+
+  const lettuce = (x: number, y: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "lambs_lettuce", kind: "row", spanX: 10, spanY: 2, rowDir: "width" });
+
+  it("draws a badge at the top-left of its own ground in a free bed", () => {
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} badges={[lettuce(0, 8)]} />);
+    const badges = container.querySelectorAll<HTMLElement>("[data-season-badge]");
+    expect(badges).toHaveLength(1);
+    expect(badges[0].style.gridColumn).toBe("1");
+    expect(badges[0].style.gridRow).toBe("9");
+    expect(container.querySelector("[data-season-more]")).toBeNull();
+  });
+
+  it("two badges with the same top-left cell show one icon and +1", () => {
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} badges={[lettuce(0, 8), { ...lettuce(0, 8), plantId: "spinach" }]} />);
+    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+    expect(container.querySelector("[data-season-more]")!.textContent).toBe("+1");
+  });
+
+  it("a grid bed shows the badge in its cell", () => {
+    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} badges={[{ cellX: 1, cellY: 0, plantId: "lettuce" }]} />);
+    const cells = container.querySelector("[aria-hidden]")!.children;
+    expect(cells).toHaveLength(12);
+    expect(cells[1].querySelector("[data-season-badge]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+  });
+
+  it.each([300, 60])("a grid bed's badge takes at most half a cell (maxWidth %i)", (maxWidth) => {
+    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} maxWidth={maxWidth} badges={[{ cellX: 1, cellY: 1, plantId: "lettuce" }]} />);
+    const cell = parseFloat((container.querySelector("[aria-hidden]")!.children[0] as HTMLElement).style.width);
+    const badge = container.querySelector<HTMLElement>("[data-season-badge]")!;
+    expect(parseFloat(badge.style.width)).toBeLessThanOrEqual(cell / 2);
+  });
+
+  it("without badges nothing is marked", () => {
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} />);
+    expect(container.querySelector("[data-season-badge]")).toBeNull();
+  });
 });
 
 describe("GardenMap", () => {
@@ -71,6 +108,26 @@ describe("GardenMap", () => {
 });
 
 describe("PrintBedLayout", () => {
+  const beet2: Bed = {
+    id: "b2", name: "Beet 2", x: 0, y: 0, width: 10, height: 10, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed",
+    cells: [
+      { cellX: 0, cellY: 0, plantId: "zucchini", kind: "single", spanX: 10, spanY: 10, rowDir: "length", plantedDate: "2026-05-21", clearedDate: "2026-10-15" },
+      { cellX: 0, cellY: 8, plantId: "lambs_lettuce", kind: "row", spanX: 10, spanY: 2, rowDir: "width", plantedDate: "2026-10-15", clearedDate: "2027-01-31" },
+    ],
+  };
+
+  it("prints the main crop and the others as badges", () => {
+    const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
+    expect(container.querySelectorAll("[data-block]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+  });
+
+  it("the legend lists every crop of the year", () => {
+    render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
+    expect(screen.getByText("zucchini")).toBeTruthy();
+    expect(screen.getByText("lambs_lettuce")).toBeTruthy();
+  });
+
   it("draws blocks as rectangles, a row with its plant count", () => {
     const { container } = render(<PrintBedLayout garden={garden} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
     const blocks = container.querySelectorAll<HTMLElement>("[data-block]");

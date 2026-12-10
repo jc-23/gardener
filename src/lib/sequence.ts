@@ -167,12 +167,20 @@ export interface Layer {
  * (a tie: the later one), the other is a badge. Hatching and date tags only in a change step (`change`)
  * and only for plantings that hand over; one tag per crop and variety at its top-left planting.
  */
-export function layersIn(bed: Pick<Bed, "cells">, window: Window, spanOf: (c: CellPlanting) => Span, change = false): Layer[] {
+export function layersIn(
+  bed: Pick<Bed, "cells">,
+  window: Window,
+  spanOf: (c: CellPlanting) => Span,
+  change = false,
+  /** On a tie in days the earlier planting fills (the season view); otherwise the later one. */
+  earlierWins = false,
+): Layer[] {
   const w0 = window.start.getTime(), w1 = window.end.getTime();
   const visible = bed.cells.map((c) => ({ c, s: spanOf(c) })).filter(({ s }) => touches(s, window));
-  const days = (s: Span) => Math.max(0, Math.min(endMs(s), w1) - Math.max(startMs(s), w0));
+  // Whole days, so a change to summer time (a 23-hour day) does not break a tie.
+  const days = (s: Span) => Math.max(0, Math.round((Math.min(endMs(s), w1) - Math.max(startMs(s), w0)) / 86_400_000));
   const beats = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
-    days(a.s) > days(b.s) || (days(a.s) === days(b.s) && startMs(a.s) > startMs(b.s));
+    days(a.s) > days(b.s) || (days(a.s) === days(b.s) && (earlierWins ? startMs(a.s) < startMs(b.s) : startMs(a.s) > startMs(b.s)));
   const pairs = change ? handovers(bed) : [];
   const followed = new Set(pairs.map((p) => p.before));
   const following = new Set(pairs.map((p) => p.after));
@@ -233,11 +241,32 @@ export function seasonSpanOf(bed: Bed, plantMap: Map<string, Plant>, lastFrostDa
  * season's year (old data, a later year), which stay in every section as before.
  */
 export function sectionLayers(bed: Pick<Bed, "cells">, section: Section, year: number, spanOf: (c: CellPlanting) => Span): Layer[] {
+  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, sectionWindow(section, year), spanOf, section.kind === "change"));
+}
+
+/** Runs `layers` on the plantings of the season's year; plantings standing at no time of it are added as fill. */
+function withOutsideYear(bed: Pick<Bed, "cells">, year: number, spanOf: (c: CellPlanting) => Span, layers: (inYear: Pick<Bed, "cells">) => Layer[]): Layer[] {
   const yearWindow = { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
   const outside = new Set(bed.cells.filter((c) => !touches(spanOf(c), yearWindow)));
   const inYear = outside.size > 0 ? { cells: bed.cells.filter((c) => !outside.has(c)) } : bed;
   const always: Layer[] = [...outside].map((c) => ({ planting: c, span: spanOf(c), role: "fill", leaving: false, tag: null, more: 0 }));
-  return [...layersIn(inYear, sectionWindow(section, year), spanOf, section.kind === "change"), ...always];
+  return [...layers(inYear), ...always];
+}
+
+/**
+ * The whole season's year: on shared ground the crop standing longest in the year fills (the main crop; a tie:
+ * the earlier), the others are badges. No date tags or hatching.
+ */
+export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number): Layer[] {
+  const window = sectionWindow({ from: 0, to: 11 }, year);
+  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true));
+}
+
+/** The bed as the overview and the print show it: the season's fills, and the badges. A bed without a sequence: unchanged. */
+export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number): { bed: B; badges: CellPlanting[] } {
+  if (!hasSuccession(bed)) return { bed, badges: [] };
+  const badge = new Set(seasonLayers(bed, spanOf, year).filter((l) => l.role === "badge").map((l) => l.planting));
+  return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)) };
 }
 
 /** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
@@ -255,13 +284,4 @@ export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) =>
 /** Free cells of the bed on `at` (paths and plantings standing then do not count). */
 export function freeCellsAt(bed: Pick<Bed, "cells" | "width" | "height" | "paths">, spanOf: (c: CellPlanting) => Span, at: Date): number {
   return bed.width * bed.height - new Set(bed.paths ?? []).size - occupiedCellCount({ cells: bedCellsAt(bed, spanOf, at) });
-}
-
-/** The bed as the overview and the print show it: the plantings of the section of today. A bed without a sequence: unchanged. */
-export function bedAtToday<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, today: Date): B {
-  if (!hasSuccession(bed)) return bed;
-  const sections = bedSections(bed, spanOf, year);
-  const section = sections[defaultSection(sections, today, year)];
-  if (!section) return bed;
-  return { ...bed, cells: sectionLayers(bed, section, year, spanOf).filter((l) => l.role === "fill").map((l) => l.planting) };
 }
