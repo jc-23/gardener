@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { gridStation } from "@/lib/multisow";
 import { useStore } from "@/store";
-import { useShallow } from "zustand/react/shallow";
 import { GUILDS, type PlantGuild } from "@/data/guilds";
 import { usePlantMap } from "@/hooks/usePlants";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useToast } from "@/components/ui/Toast";
+import { cellsUndo } from "@/lib/cellsUndo";
 
 interface Props {
   gardenId: string;
@@ -21,7 +21,7 @@ export const GuildPicker = memo(function GuildPicker({ gardenId, bedId, bedWidth
   const { t } = useTranslation();
   const { toast } = useToast();
   const plantMap = usePlantMap();
-  const { setCell, updateBed } = useStore(useShallow((s) => ({ setCell: s.setCell, updateBed: s.updateBed })));
+  const setCell = useStore((s) => s.setCell);
 
   const applyGuild = (guild: PlantGuild) => {
     const before = useStore.getState().gardens.find((g) => g.id === gardenId)?.beds.find((b) => b.id === bedId)?.cells ?? [];
@@ -33,7 +33,7 @@ export const GuildPicker = memo(function GuildPicker({ gardenId, bedId, bedWidth
       }
     }
     toast(t("planner.autoFillDone", { count: placed }), "success", {
-      action: { label: t("common.undo"), onClick: () => updateBed(gardenId, bedId, { cells: before }) },
+      action: { label: t("common.undo"), onClick: cellsUndo(gardenId, bedId, before, () => toast(t("planner.bedResizeUndoStale"), "warning")) },
     });
   };
 
