@@ -16,7 +16,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useAddBed } from "@/hooks/useAddBed";
 import { useFormat } from "@/hooks/useFormat";
 import { intlLocale } from "@/lib/format";
-import { endsAtFrost, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { endsAtFrost, isContinuousCropper, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
 import { plantYieldKg } from "@/lib/metrics";
 import { PHASE_META, PhaseSwatch, phaseFill } from "@/components/ui/phase";
 import type { Plant } from "@/types/plant";
@@ -404,7 +404,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
             ? formatNumber(plant.harvestDaysMin)
             : `${formatNumber(plant.harvestDaysMin)}–${formatNumber(plant.harvestDaysMax)}`}
           unit={t("plants.detail.harvestDaysUnit")}
-          hint={endsAtFrost(plant) ? t("plants.detail.endsAtFrost") : undefined}
+          hint={!endsAtFrost(plant) ? undefined : isContinuousCropper(plant) ? t("plants.detail.continuousToFrost") : t("plants.detail.endsAtFrost")}
         />
         <StatCard
           icon={Scale}

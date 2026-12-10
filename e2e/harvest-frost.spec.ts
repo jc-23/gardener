@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 /**
- * Frost hardiness at harvest is master data: the tomato's harvest ends with the
- * first frost, the leek's does not — until it is switched on in the plant form.
+ * The harvest end is master data: the tomato bears until the first frost, the
+ * leek's harvest ignores the frost — until the plant form says otherwise.
  */
 
 const demoState = JSON.parse(readFileSync(new URL("./fixtures/demo-state.json", import.meta.url), "utf8")) as Record<string, unknown>;
@@ -23,18 +23,19 @@ const harvestTile = (page: Page) => page.locator("main div.rounded-xl", { hasTex
 test.describe("harvest ends at the first frost", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("tomato says so, leek only once switched on in the form", async ({ page }) => {
+  test("tomato says so, leek only once chosen in the form", async ({ page }) => {
     await seed(page);
     await page.goto("/#/plants?plant=tomato");
-    await expect(harvestTile(page)).toContainText("Endet mit dem ersten Frost", { timeout: 10_000 });
+    await expect(harvestTile(page)).toContainText("Trägt bis zum ersten Frost", { timeout: 10_000 });
 
     await page.goto("/#/plants?plant=leek");
     await expect(harvestTile(page)).toBeVisible();
     await expect(harvestTile(page)).not.toContainText("Endet mit dem ersten Frost");
+    await expect(harvestTile(page)).not.toContainText("Trägt bis zum ersten Frost");
 
     await page.locator("main").getByRole("button", { name: "Bearbeiten" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("checkbox", { name: "Ernte endet mit dem ersten Frost" }).check();
+    await dialog.getByRole("combobox", { name: "Ernteende" }).selectOption("frost");
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(harvestTile(page)).toContainText("Endet mit dem ersten Frost");
   });

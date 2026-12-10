@@ -422,3 +422,30 @@ describe("harvest ends at the first frost: yes or no from the plant", () => {
     expect(getHarvestReady([g], plantMap, new Date(2026, 8, 28), "2026-04-30").map((r) => r.plantId)).toEqual(["leek"]);
   });
 });
+
+describe("continuous harvest until the frost as a plant field", () => {
+  const season = { lastFrostDate: "2026-05-18", now: new Date(2026, 11, 10), protectionWeeks: 0 };
+  const zapallito: Plant = { ...P("zucchini"), id: "custom-zapallito", harvestDaysMin: 45, harvestDaysMax: 65 };
+  const endOf = (plant: Plant) => plantedHarvestWindow(plant, ["2026-05-21"], season)!.end;
+
+  it("a custom plant without the field ends after its own days", () => {
+    expect(endOf(zapallito)).toEqual(new Date(2026, 6, 25));
+  });
+
+  it("a custom plant marked continuous bears until the frost (18 May + 150 days)", () => {
+    expect(endOf({ ...zapallito, harvestContinuous: true })).toEqual(new Date(2026, 9, 15));
+  });
+
+  it("a catalogue tomato without the field still bears until the frost", () => {
+    expect(endOf(P("tomato"))).toEqual(new Date(2026, 9, 15));
+  });
+
+  it("a catalogue tomato switched off ends after its own days", () => {
+    const tomato = P("tomato");
+    expect(endOf({ ...tomato, harvestContinuous: false })).toEqual(addDays(new Date(2026, 4, 21), tomato.harvestDaysMax));
+  });
+
+  it("winter-hardy wins over continuous", () => {
+    expect(endOf({ ...zapallito, harvestEndsAtFrost: false, harvestContinuous: true })).toEqual(new Date(2026, 6, 25));
+  });
+});

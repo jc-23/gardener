@@ -19,7 +19,7 @@ import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, 
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { endsAtFrost } from "@/lib/season";
+import { endsAtFrost, isContinuousCropper } from "@/lib/season";
 import { useFormat } from "@/hooks/useFormat";
 import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 
@@ -70,19 +70,33 @@ interface Draft {
   multisowPerStation: number;
   multisowInRowCm: number;
   multisowBetweenRowsCm: number;
-  /** Frost hardiness at harvest: true = the harvest ends with the first frost. */
-  harvestEndsAtFrost: boolean;
   /** Depths and viability as typed (decimal comma allowed); "" = no value. */
   sowDepth: string;
   plantDepth: string;
   viability: string;
   /** Viability that counts while the field is empty (catalogue/template value, else 3): its placeholder. */
   viabilityDefault: number;
+  /** Harvest end: own days (winter-hardy), own days but the first frost at the latest, or bears until the frost. */
+  harvestEnd: HarvestEnd;
+  /** The plant's own continuous value: winter-hardy keeps it, so an unchanged form stores nothing. */
+  continuousBase: boolean;
+}
+
+type HarvestEnd = "hardy" | "frost" | "continuous";
+const HARVEST_END_KEYS: Record<HarvestEnd, string> = { hardy: "harvestEndHardy", frost: "harvestEndFrost", continuous: "harvestEndContinuous" };
+
+function harvestEndOf(p: Plant): HarvestEnd {
+  if (!endsAtFrost(p)) return "hardy";
+  return isContinuousCropper(p) ? "continuous" : "frost";
+}
+
+function harvestEndFields(end: HarvestEnd, continuousBase: boolean): Pick<Plant, "harvestEndsAtFrost" | "harvestContinuous"> {
+  return { harvestEndsAtFrost: end !== "hardy", harvestContinuous: end === "hardy" ? continuousBase : end === "continuous" };
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
-  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEndsAtFrost: true,
+  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false,
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
   sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS,
 };
@@ -100,7 +114,7 @@ function toDraft(p: Plant | undefined, num: (n: number) => string): Draft {
     name: p.displayName ?? "", category: p.category, family: p.family ?? "", sowing: sowingDraftOf(p),
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
-    harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax, harvestEndsAtFrost: endsAtFrost(p),
+    harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax, harvestEnd: harvestEndOf(p), continuousBase: isContinuousCropper(p),
     ...multisowDraft(p),
     sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
     viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
@@ -135,7 +149,7 @@ function valuesOf(d: Draft): PlantFormValues {
     name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
     spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
-    harvestEndsAtFrost: d.harvestEndsAtFrost,
+    ...harvestEndFields(d.harvestEnd, d.continuousBase),
     family: d.family || undefined, ...sowingFields(d.sowing), ...multisowFields(d),
     sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
     seedViabilityYears: parsed(parseViabilityInput(d.viability)),
@@ -234,7 +248,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       rowSpacingCm: draft.rowSpacingCm,
       harvestDaysMin: draft.harvestMin,
       harvestDaysMax: draft.harvestMax,
-      harvestEndsAtFrost: draft.harvestEndsAtFrost,
+      ...harvestEndFields(draft.harvestEnd, draft.continuousBase),
       family: draft.family,
       ...sowingFields(draft.sowing),
       // Hidden section: the plant's multisowing fields stay as they are (none added).
@@ -488,12 +502,13 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
               />
             </div>
             {!harvestError && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t(draft.sowing.mode === "indoors" ? "plants.form.daysAfterTransplant" : "plants.form.daysAfterSowing")}</p>}
-            {/* Frost hardiness at harvest: on, the harvest ends with the first frost at the latest. */}
-            <Checkbox
-              className="mt-2"
-              label={t("plants.form.harvestEndsAtFrost")}
-              checked={draft.harvestEndsAtFrost}
-              onChange={(e) => patch({ harvestEndsAtFrost: e.target.checked })}
+            {/* Harvest end: frost hardiness at harvest, and whether it bears until the first frost. */}
+            <Select
+              wrapperClassName="mt-3"
+              label={t("plants.form.harvestEnd")}
+              value={draft.harvestEnd}
+              onChange={(e) => patch({ harvestEnd: e.target.value as HarvestEnd })}
+              options={(Object.keys(HARVEST_END_KEYS) as HarvestEnd[]).map((end) => ({ value: end, label: t(`plants.form.${HARVEST_END_KEYS[end]}`) }))}
             />
           </div>
           {/* Row spacing follows spacing + 10 cm until set by hand; the link couples it again. */}
