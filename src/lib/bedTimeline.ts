@@ -8,8 +8,11 @@ import { getPhaseWindows, plantedHarvestWindow, type PhaseWindow } from "@/lib/s
 import { autumnPhaseWindows } from "@/lib/advisor";
 import { raisingStart, standing } from "@/lib/sequence";
 
-/** Part of the year as shares 0–1 (1 Jan … 1 Jan of the next year), `from < to`. */
-export interface Seg { from: number; to: number }
+/**
+ * Part of the year as shares 0–1 (1 Jan … 1 Jan of the next year), `from < to`, with its real dates (not cut at the
+ * year's edges; `end` exclusive as everywhere). `open`: in the bed without an end.
+ */
+export interface Seg { from: number; to: number; start: Date; end: Date; open?: true }
 
 export interface TimelineRow {
   key: string;
@@ -31,7 +34,7 @@ export interface TimelineRow {
 }
 
 interface Opts { gridCellSizeCm: number; lastFrostDate: string; today: Date; year: number }
-type Span = { start: Date; end: Date };
+type Span = { start: Date; end: Date; open?: true };
 
 /**
  * What stands in the bed over the year, one row per plant and variety: raising (indoors, before planting), standing
@@ -63,7 +66,9 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
     if (!s) return null;
     const a = Math.max(s.start.getTime(), y0), b = Math.min(s.end.getTime(), y1);
     if (b <= a) return null;
-    return { seg: { from: (a - y0) / (y1 - y0), to: (b - y0) / (y1 - y0) }, runsOn: s.end.getTime() > y1 };
+    const seg: Seg = { from: (a - y0) / (y1 - y0), to: (b - y0) / (y1 - y0), start: s.start, end: s.end };
+    if (s.open) seg.open = true;
+    return { seg, runsOn: s.end.getTime() > y1 };
   };
 
   /** Raising, standing and harvest of one planting as dates. */
@@ -79,7 +84,7 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
       const hs = h && { start: new Date(Math.max(h.start.getTime(), st.start.getTime())), end: new Date(Math.min(h.end.getTime(), end.getTime())) };
       return {
         raising: r ? { start: r, end: st.start } : null,
-        stand: { start: st.start, end },
+        stand: st.end ? { start: st.start, end } : { start: st.start, end, open: true },
         harvest: hs && hs.end > hs.start ? hs : null,
       };
     }
@@ -101,14 +106,17 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
   // Adds a part, joining it with every part it overlaps or touches.
   const add = (list: Seg[], s: Seg | undefined): Seg[] => {
     if (!s) return list;
-    let { from, to } = s;
+    const joined: Seg = { ...s };
     const rest = list.filter((o) => {
-      if (o.to < from || o.from > to) return true;
-      from = Math.min(from, o.from);
-      to = Math.max(to, o.to);
+      if (o.to < joined.from || o.from > joined.to) return true;
+      joined.from = Math.min(joined.from, o.from);
+      joined.to = Math.max(joined.to, o.to);
+      if (o.start < joined.start) joined.start = o.start;
+      if (o.end > joined.end) joined.end = o.end;
+      if (o.open) joined.open = true;
       return false;
     });
-    return [...rest, { from, to }].sort((a, b) => a.from - b.from);
+    return [...rest, joined].sort((a, b) => a.from - b.from);
   };
 
   for (const c of expandGroups(bed, plantMap, gridCellSizeCm).cells) {

@@ -115,3 +115,37 @@ describe("bedTimeline review findings", () => {
     expect(r.harvest).toHaveLength(1);
   });
 });
+
+describe("bedTimeline: real dates on every part (tooltips)", () => {
+  const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
+
+  it("a cleared planting: stand from planting to clearing", () => {
+    const [r] = bedTimeline(free([block(0, { plantedDate: "2026-05-21", clearedDate: "2026-07-25" })]), plantMap, opts);
+    expect(r.stand[0].start).toEqual(d(2026, 5, 21));
+    expect(r.stand[0].end).toEqual(d(2026, 7, 25));
+    expect(r.stand[0].open).toBeUndefined();
+    expect(r.harvest[0].end.getTime()).toBeLessThanOrEqual(d(2026, 7, 25).getTime());
+  });
+
+  it("a planting that runs into next year keeps its real end", () => {
+    const [r] = bedTimeline(free([block(0, { plantId: "kale", plantedDate: "2026-07-20", clearedDate: "2027-02-15" })]), plantMap, opts);
+    expect(r.stand[0].end).toEqual(d(2027, 2, 15));
+    expect(r.stand[0].to).toBe(1);
+  });
+
+  it("two overlapping sowings join to one part from the first start to the last end", () => {
+    const [r] = bedTimeline(free([
+      block(0, { plantedDate: "2026-05-01", clearedDate: "2026-07-01" }),
+      block(10, { plantedDate: "2026-06-01", clearedDate: "2026-08-01" }),
+    ]), plantMap, opts);
+    expect(r.stand).toHaveLength(1);
+    expect(r.stand[0].start).toEqual(d(2026, 5, 1));
+    expect(r.stand[0].end).toEqual(d(2026, 8, 1));
+  });
+
+  it("a perennial without a clearing date is open", () => {
+    const [r] = bedTimeline(free([block(0, { plantId: "asparagus", plantedDate: "2026-04-20" })]), plantMap, opts);
+    expect(r.stand[0].start).toEqual(d(2026, 4, 20));
+    expect(r.stand[0].open).toBe(true);
+  });
+});
