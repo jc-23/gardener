@@ -60,6 +60,30 @@ describe("clearing date", () => {
   });
 });
 
+describe("order and help of the date fields", () => {
+  it("raising follows the planting date, before the clearing date", async () => {
+    seed([bed([potato(0, "2026-07-20"), kale(0)])]);
+    const { cell } = renderPlanner("b");
+    await userEvent.click(cell(0, 0));
+    const box = inspector();
+    const planted = within(box).getByLabelText("planner.plantedDate");
+    const raising = box.querySelector("[data-raising]")!;
+    const cleared = within(box).getByLabelText(/planner\.sequence\.cleared/);
+    expect(planted.compareDocumentPosition(raising) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(raising.compareDocumentPosition(cleared) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the clearing date explains itself, with the computed end while empty", async () => {
+    seed([bed([potato(0)])]);
+    const { cell } = renderPlanner("b");
+    await userEvent.click(cell(0, 0));
+    const field = within(inspector()).getByLabelText(/planner\.sequence\.cleared/);
+    expect(field).toHaveAccessibleDescription(/planner\.sequence\.clearedHelpComputed/);
+    fireEvent.change(field, { target: { value: "2026-07-20" } });
+    expect(within(inspector()).getByLabelText(/planner\.sequence\.cleared/)).toHaveAccessibleDescription("planner.sequence.clearedHelp");
+  });
+});
+
 describe("raising and overlap", () => {
   it("kale planted 20 July is raised from 22 June", async () => {
     seed([bed([potato(0, "2026-07-20"), kale(0)])]);

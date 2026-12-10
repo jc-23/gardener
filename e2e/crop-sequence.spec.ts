@@ -45,7 +45,7 @@ test("potatoes until 20 July, kale after them", async ({ page }) => {
   await page.locator("[data-bed-grid] [data-block]").first().click();
 
   const inspector = page.getByRole("region", { name: /Pflanzung: Kartoffel/ });
-  await inspector.getByLabel(/Räumen/).fill("2026-07-20");
+  await inspector.getByLabel(/Räumdatum/).fill("2026-07-20");
   await inspector.getByRole("button", { name: "Nachkultur …" }).click();
   await expect(page.getByText("Nachkultur zu Kartoffel")).toBeVisible();
   const palette = page.locator("aside");

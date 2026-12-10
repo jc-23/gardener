@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Apple, ArrowLeft, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, RotateCcw, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
@@ -90,6 +90,7 @@ export const CellInspector = memo(function CellInspector({
   // Shown only while the same planting is inspected (the inspector is not remounted per planting: a resize that
   // moves the corner keeps it, and its size hint, in place).
   const [refused, setRefused] = useState<{ text: string; of: CellPlanting } | null>(null);
+  const clearedHelpId = useId();
   const refusal = refused && refused.of === cell ? refused.text : null;
   const setRefusal = (text: string | null) => setRefused(text ? { text, of: cell } : null);
   const free = isFreeBed(bed);
@@ -235,7 +236,14 @@ export const CellInspector = memo(function CellInspector({
             onUpdate({ plantedDate: value || undefined });
           }}
         />
+        {/* Raising is counted back from the planting date: right under it (the clearing date is optional). */}
+        {sequence?.editable && sequence.raisingStart && (
+          <p data-raising data-date={sequence.raisingStart} className="-mt-1 text-sm text-gray-700 dark:text-gray-300">
+            {t("planner.sequence.raisingFrom", { date: formatDate(sequence.raisingStart) })}
+          </p>
+        )}
         {sequence && (sequence.editable || cell.clearedDate) && (
+          <div>
           <div className="flex items-end gap-1">
             <DatePicker
               wrapperClassName="min-w-0 flex-1"
@@ -243,9 +251,8 @@ export const CellInspector = memo(function CellInspector({
               optional
               value={cell.clearedDate ?? ""}
               disabled={!sequence.editable}
-              hint={!cell.clearedDate && sequence.computedEnd
-                ? <span data-computed-end data-date={sequence.computedEnd}>{t("planner.sequence.computedEnd", { date: formatDate(sequence.computedEnd) })}</span>
-                : undefined}
+              // The help sits under the whole row (field and ↺), so the button lines up with the field.
+              aria-describedby={clearedHelpId}
               onChange={(e) => {
                 const value = e.target.value;
                 if (!value && sequence.followers > 0) return setRefusal(t("planner.sequence.removeFollowerFirst"));
@@ -258,7 +265,6 @@ export const CellInspector = memo(function CellInspector({
               <IconButton
                 icon={RotateCcw}
                 label={t("planner.sequence.resetCleared")}
-                className={sequence.computedEnd ? "mb-6" : undefined}
                 onClick={() => {
                   if (sequence.followers > 0) return setRefusal(t("planner.sequence.removeFollowerFirst"));
                   setRefusal(null);
@@ -267,16 +273,17 @@ export const CellInspector = memo(function CellInspector({
               />
             )}
           </div>
+          <p id={clearedHelpId} className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {!cell.clearedDate && sequence.computedEnd
+              ? <span data-computed-end data-date={sequence.computedEnd}>{t("planner.sequence.clearedHelpComputed", { date: formatDate(sequence.computedEnd) })}</span>
+              : t("planner.sequence.clearedHelp")}
+          </p>
+          </div>
         )}
         {refusal && (
           <p role="status" className="flex items-center gap-1.5 text-sm text-warning">
             <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
             {refusal}
-          </p>
-        )}
-        {sequence?.editable && sequence.raisingStart && (
-          <p data-raising data-date={sequence.raisingStart} className="text-sm text-gray-700 dark:text-gray-300">
-            {t("planner.sequence.raisingFrom", { date: formatDate(sequence.raisingStart) })}
           </p>
         )}
         {sequence?.editable && sequence.overlaps.map((o) => (
