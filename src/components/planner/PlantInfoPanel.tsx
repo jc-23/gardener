@@ -23,7 +23,7 @@ interface Props {
   /** Planting date of the selected cell (yyyy-mm-dd): shows the harvest range instead of the days. */
   plantedDate?: string;
   /** The planting being inspected: a clump shows its clump values instead of the single-plant spacing. */
-  planting?: Pick<CellPlanting, "perStation" | "stationSpacingCm" | "stationRowSpacingCm">;
+  planting?: Pick<CellPlanting, "perStation" | "stationSpacingCm" | "stationRowSpacingCm" | "clearedDate">;
   /** Free bed (clump size in cm) as opposed to a grid bed. */
   free?: boolean;
 }
@@ -51,9 +51,14 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
   add(t("plants.details.sowOutdoors"), plant.sowOutdoorsWeeks);
   add(t("plants.details.transplant"), plant.transplantWeeks);
 
-  const harvestWindow = plantedDate
+  // Crop sequences: a clearing date before the end ends the harvest; cleared before it starts, no range.
+  const fullWindow = plantedDate
     ? plantedHarvestWindow(plant, [plantedDate], { lastFrostDate, now, protectionWeeks: frostProtectionWeeks })
     : null;
+  const cleared = toDate(planting?.clearedDate ?? "");
+  const harvestWindow = fullWindow && cleared
+    ? (cleared <= fullWindow.start ? null : { start: fullWindow.start, end: cleared < fullWindow.end ? cleared : fullWindow.end })
+    : fullWindow;
 
   const clumpText = planting && isClump(planting)
     ? free
