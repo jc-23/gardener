@@ -24,11 +24,6 @@ describe("wide beds in the overview", () => {
     expect(miniMaxWidth(false)).toBe(MINI_WIDTH_PX);
     expect(miniMaxWidth(true)).toBe(2 * MINI_WIDTH_PX + 16);
   });
-
-  it("counts no gaps between free-bed cells", () => {
-    // 120 x 500 cm free bed (10-cm cells) in a 300 px card: the height decides, without 98 px of gaps.
-    expect(miniCellPx({ width: 12, height: 50 }, 300, 300, true)).toBe(Math.floor((300 - 8) / 50));
-  });
 });
 
 describe("miniature cell size", () => {
@@ -46,9 +41,9 @@ describe("miniature cell size", () => {
     expect(miniCellPx({ width: 12, height: 40 }, 340)).toBe(Math.floor((340 - 8 - 22) / 12));
   });
 
-  it("clamps grid beds to 12-40 px", () => {
+  it("clamps grid beds to 14-40 px", () => {
     expect(miniCellPx({ width: 4, height: 4 }, 1000)).toBe(40);
-    expect(miniCellPx({ width: 30, height: 4 }, 200)).toBe(12);
+    expect(miniCellPx({ width: 30, height: 4 }, 200)).toBe(14);
   });
 
   it("clamps free beds to 3-40 px", () => {

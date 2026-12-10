@@ -99,8 +99,9 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
       </div>
 
       {/* A picture only: clicks pass through to the card's open button (its cells are positioned and would
-          otherwise sit above the button's full-card hit area). */}
-      <div ref={areaRef} className={`pointer-events-none mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
+          otherwise sit above the button's full-card hit area). contain-inline-size: the miniature is sized from
+          this box's width, so it must not widen the box (and the card, and the grid column) itself. */}
+      <div ref={areaRef} className={`pointer-events-none mt-3 flex [contain:inline-size] flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
         <MiniBedGrid
           bed={view.bed}
           badges={view.badges}
