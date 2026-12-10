@@ -82,6 +82,13 @@ describe("MiniBedGrid", () => {
     expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
   });
 
+  it.each([300, 60])("a grid bed's badge takes at most half a cell (maxWidth %i)", (maxWidth) => {
+    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} maxWidth={maxWidth} badges={[{ cellX: 1, cellY: 1, plantId: "lettuce" }]} />);
+    const cell = parseFloat((container.querySelector("[aria-hidden]")!.children[0] as HTMLElement).style.width);
+    const badge = container.querySelector<HTMLElement>("[data-season-badge]")!;
+    expect(parseFloat(badge.style.width)).toBeLessThanOrEqual(cell / 2);
+  });
+
   it("without badges nothing is marked", () => {
     const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} />);
     expect(container.querySelector("[data-season-badge]")).toBeNull();

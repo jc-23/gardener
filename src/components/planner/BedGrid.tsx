@@ -1241,11 +1241,11 @@ interface MiniGridProps {
 const NO_BADGES: CellPlanting[] = [];
 
 /** One badge icon of the mini view, "+N" for further badges with the same top-left cell. */
-function MiniBadge({ group, plantMap, size }: { group: CellPlanting[]; plantMap: Map<string, Plant>; size: number }) {
+function MiniBadge({ group, plantMap, size, pad = 4 }: { group: CellPlanting[]; plantMap: Map<string, Plant>; size: number; pad?: number }) {
   const plant = plantMap.get(group[0].plantId);
   return (
     <span className="absolute top-0 left-0 flex items-center">
-      <span className="flex items-center justify-center rounded-full bg-white ring-1 ring-white dark:bg-gray-800 dark:ring-gray-900" style={{ width: size + 4, height: size + 4 }}>
+      <span className="flex items-center justify-center rounded-full bg-white ring-1 ring-white dark:bg-gray-800 dark:ring-gray-900" style={{ width: size + pad, height: size + pad }}>
         {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} />}
       </span>
       {group.length > 1 && (
@@ -1275,6 +1275,8 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
     return groups;
   }, [badges]);
   const badgeIcon = Math.max(8, Math.min(14, icon));
+  // Grid beds: at most half a cell, so the main crop's icon stays visible.
+  const gridBadgeIcon = Math.max(5, Math.floor(cell / 2) - 2);
 
   if (free) {
     return (
@@ -1345,8 +1347,8 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
           {isPath && cell >= 20 && <Footprints size={10} aria-hidden="true" className="text-gray-500 dark:text-earth-300" />}
           {badgeGroups.has(key) && (
             // Bottom left: the top right holds the ⚠.
-            <span data-season-badge className="absolute -bottom-1 -left-1 z-10" style={{ width: badgeIcon + 4, height: badgeIcon + 4 }}>
-              <MiniBadge group={badgeGroups.get(key)!} plantMap={plantMap} size={badgeIcon} />
+            <span data-season-badge className="absolute bottom-0 left-0 z-10" style={{ width: gridBadgeIcon + 2, height: gridBadgeIcon + 2 }}>
+              <MiniBadge group={badgeGroups.get(key)!} plantMap={plantMap} size={gridBadgeIcon} pad={2} />
             </span>
           )}
         </span>,
