@@ -614,7 +614,19 @@
     "cropListHarvest": "Ernte {{range}}",
     "cropListHarvestOver": "Ernte vorbei ({{range}})",
     "cropListHarvestLate": "Ernte {{range}} · Zügig ernten",
-    "cropListLegend": { "raising": "Anzucht", "stand": "Im Beet", "harvest": "Ernte", "today": "Heute" },
+    "cropListLegend": {
+      "raising": "Anzucht",
+      "stand": "Im Beet",
+      "harvest": "Ernte",
+      "today": "Heute"
+    },
+    "cropListTip": {
+      "raising": "Anzucht {{range}}",
+      "stand": "Im Beet {{range}}",
+      "standOpen": "Im Beet ab {{date}}",
+      "harvest": "Ernte {{range}}",
+      "today": "Heute {{date}}"
+    },
     "sequence": {
       "sections": "Abschnitte des Jahres",
       "empty": "leer",

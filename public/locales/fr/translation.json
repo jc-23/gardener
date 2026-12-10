@@ -640,7 +640,19 @@
     "cropListHarvest": "récolte {{range}}",
     "cropListHarvestOver": "récolte terminée ({{range}})",
     "cropListHarvestLate": "récolte {{range}} · à récolter vite",
-    "cropListLegend": { "raising": "Semis abrité", "stand": "En place", "harvest": "Récolte", "today": "Aujourd'hui" },
+    "cropListLegend": {
+      "raising": "Semis abrité",
+      "stand": "En place",
+      "harvest": "Récolte",
+      "today": "Aujourd'hui"
+    },
+    "cropListTip": {
+      "raising": "Semis en godets {{range}}",
+      "stand": "En planche {{range}}",
+      "standOpen": "En planche depuis le {{date}}",
+      "harvest": "Récolte {{range}}",
+      "today": "Aujourd’hui {{date}}"
+    },
     "sequence": {
       "sections": "Sections de l’année",
       "empty": "vide",
