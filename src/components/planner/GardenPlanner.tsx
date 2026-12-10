@@ -1886,7 +1886,8 @@ export function GardenPlanner() {
 
         {/* A planting dragged in the bed lands where it is dropped: no animation back to its old cell. */}
         <DragOverlay dropAnimation={draggingFromBed ? null : undefined} modifiers={freeBedOpen && !draggingFromBed ? [centreOnPointer] : [snapBlockDrag]}>
-          {activeDragPlant && dragBlockSize ? (
+          {/* Free beds: the grid preview is the result (dragTap); a second preview at the pointer only disagrees with it. */}
+          {draggingFromBed && freeBedOpen ? null : activeDragPlant && dragBlockSize ? (
             <div
               data-drag-preview
               className="flex items-center justify-center rounded-md border-2 border-dashed border-garden-600 bg-garden-100/50 dark:border-garden-300 dark:bg-garden-500/20"
