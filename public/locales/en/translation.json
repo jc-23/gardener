@@ -2331,7 +2331,9 @@
     "optionalWord": "optional",
     "stillMissing": "Still needed: {{fields}}",
     "stillMissingCount_one": "{{count}} field still needed",
-    "stillMissingCount_other": "{{count}} fields still needed"
+    "stillMissingCount_other": "{{count}} fields still needed",
+    "dateInvalid": "Date not recognised, e.g. 25.7. or 25.07.2026",
+    "datePick": "Open calendar"
   },
   "companions": {
     "title": "Companions",

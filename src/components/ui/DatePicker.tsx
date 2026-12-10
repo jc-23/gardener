@@ -1,8 +1,9 @@
-import { useId, type InputHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarDays } from "lucide-react";
 import { useFormat } from "@/hooks/useFormat";
 import { cn } from "@/lib/cn";
+import { editText, isCompleteDateInput, parseDateInput } from "@/lib/dateInput";
 import { CONTROL_CLASS, Field, describedBy } from "./Field";
 
 interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value"> {
@@ -21,19 +22,25 @@ interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "t
 /** Opens the native calendar; showPicker() throws outside a user gesture or in some iframes. */
 function openPicker(el: HTMLInputElement) {
   try {
-    el.showPicker?.();
+    if (el.showPicker) el.showPicker();
+    else el.click();
   } catch {
-    // The native input stays usable (keyboard entry, platform picker on tap).
+    el.click();
   }
 }
 
+/** The callers read `e.target.value` (ISO, "" for none), as with the native date input before. */
+function changeEvent(value: string): ChangeEvent<HTMLInputElement> {
+  const target = { value } as HTMLInputElement;
+  return { target, currentTarget: target } as ChangeEvent<HTMLInputElement>;
+}
+
 /**
- * Date field whose visible text is always formatted in the app language
- * ("5. Oktober 2026"). Native date inputs follow the browser locale
- * ("10/05/2026"), so the real `<input type="date">` lies transparently on top
- * of a formatted display: a click or Enter/Space opens the native calendar via
- * showPicker(), typing still edits the date, and screen readers get the native
- * control with its label. Drop-in for `<Input type="date">`.
+ * Date field: type the date or pick it. Without focus it shows the date in the app language ("5. Oktober 2026");
+ * with focus the numbers ("05.10.2026"), all selected, to type over: "5.10.", "5.10.26", "05.10.2026" or ISO. Enter
+ * or leaving the field takes it (a complete date already while typing), Esc brings the value back, an unknown date
+ * stays red and changes nothing. The calendar button opens the browser's calendar. Drop-in for
+ * `<Input type="date">`: `onChange` gets `e.target.value` as ISO.
  */
 export function DatePicker({
   label,
@@ -47,55 +54,129 @@ export function DatePicker({
   placeholder,
   display = "date",
   disabled,
-  onClick,
+  min,
+  max,
+  onChange,
+  onFocus,
+  onBlur,
   onKeyDown,
   "aria-describedby": ariaDescribedBy,
   ...props
 }: DatePickerProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatDate } = useFormat();
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState(false);
 
-  const handleClick = (e: MouseEvent<HTMLInputElement>) => {
-    openPicker(e.currentTarget);
-    onClick?.(e);
+  // Gaining focus selects the numbers, so typing replaces them.
+  useEffect(() => {
+    if (focused) fieldRef.current?.select();
+  }, [focused]);
+
+  const emit = (iso: string) => {
+    if (iso !== value) onChange?.(changeEvent(iso));
+  };
+
+  /** Takes a typed text; false (and red) when it is no date or outside min/max. */
+  const commit = (typed: string): boolean => {
+    const year = value ? Number(value.slice(0, 4)) : new Date().getFullYear();
+    const iso = parseDateInput(typed, year);
+    if (iso === null || (iso && ((min && iso < String(min)) || (max && iso > String(max))))) {
+      setInvalid(true);
+      return false;
+    }
+    setInvalid(false);
+    setText(editText(iso, display));
+    emit(iso);
+    return true;
+  };
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const typed = e.target.value;
+    setText(typed);
+    setInvalid(false);
+    if (isCompleteDateInput(typed)) commit(typed);
+  };
+  const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
+    if (!invalid) setText(editText(value, display));
+    setFocused(true);
+    onFocus?.(e);
+  };
+  const handleBlur = (e: FocusEvent<HTMLInputElement>) => {
+    if (text !== editText(value, display)) commit(text);
+    setFocused(false);
+    onBlur?.(e);
   };
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === "Enter") {
       e.preventDefault();
-      openPicker(e.currentTarget);
+      commit(text);
+    } else if (e.key === "Escape" && (invalid || text !== editText(value, display))) {
+      // Only the typing is undone; an Esc with nothing typed still closes a dialog.
+      e.preventDefault();
+      e.stopPropagation();
+      setText(editText(value, display));
+      setInvalid(false);
     }
     onKeyDown?.(e);
   };
 
+  const shown = focused || invalid ? text : value ? formatDate(value, display) : "";
+  const shownError = error ?? (invalid ? t("common.dateInvalid") : undefined);
+
   return (
-    <Field id={inputId} label={label} optional={optional} hint={hint} error={error} className={wrapperClassName}>
+    <Field id={inputId} label={label} optional={optional} hint={hint} error={shownError} className={wrapperClassName}>
       <div className="relative">
         <input
+          ref={fieldRef}
           id={inputId}
-          type="date"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
           lang={i18n.resolvedLanguage ?? i18n.language}
-          value={value}
+          value={shown}
+          placeholder={focused ? undefined : (placeholder ?? "–")}
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(inputId, hint, error, ariaDescribedBy)}
-          onClick={handleClick}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={describedBy(inputId, hint, shownError, ariaDescribedBy)}
+          onChange={handleChange}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 outline-none disabled:cursor-not-allowed [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+          className={cn(CONTROL_CLASS, "pr-11", className)}
           {...props}
         />
-        <div
+        {/* The browser's calendar, opened by the button; its choice is taken like a typed date. */}
+        <input
+          ref={pickerRef}
+          type="date"
+          tabIndex={-1}
           aria-hidden="true"
-          className={cn(
-            CONTROL_CLASS,
-            "flex items-center justify-between gap-2 peer-focus:border-garden-500 peer-focus:ring-2 peer-focus:ring-garden-500/30 peer-disabled:opacity-60 peer-aria-[invalid=true]:border-danger dark:peer-focus:border-garden-400",
-            className,
-          )}
+          value={value}
+          min={min}
+          max={max}
+          disabled={disabled}
+          onChange={(e) => {
+            setInvalid(false);
+            emit(e.target.value);
+          }}
+          className="pointer-events-none absolute right-0 bottom-0 h-px w-px opacity-0"
+        />
+        <button
+          type="button"
+          aria-label={t("common.datePick")}
+          title={t("common.datePick")}
+          disabled={disabled}
+          onClick={() => pickerRef.current && openPicker(pickerRef.current)}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-gray-500 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-gray-400 dark:hover:text-gray-100"
         >
-          <span className={cn("truncate", !value && "text-gray-500 dark:text-gray-400")}>{value ? formatDate(value, display) : (placeholder ?? "–")}</span>
-          <CalendarDays size={16} className="shrink-0 text-gray-500 dark:text-gray-400" />
-        </div>
+          <CalendarDays size={16} aria-hidden="true" />
+        </button>
       </div>
     </Field>
   );
