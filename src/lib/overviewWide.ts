@@ -24,7 +24,7 @@ export function miniMaxWidth(wide: boolean): number {
 const MINI_PAD_PX = 8;
 const MINI_GAP_PX = 2;
 
-/** Cell size of a miniature that fits the given width (and height, if measured); grid beds 12-40 px, free beds 3-40 px. */
+/** Cell size of a miniature that fits the given width (and height, if measured); grid beds 14-40 px, free beds 3-40 px. */
 export function miniCellPx(
   bed: { width: number; height: number },
   maxWidth: number,
@@ -35,5 +35,6 @@ export function miniCellPx(
   const fit = (avail: number, n: number) => Math.floor((avail - MINI_PAD_PX - gap * (n - 1)) / n);
   let cell = fit(maxWidth, bed.width);
   if (maxHeight !== undefined) cell = Math.min(cell, fit(maxHeight, bed.height));
-  return Math.max(free ? 3 : 12, Math.min(40, cell));
+  // Grid beds keep 14 px: season badges take half a cell and need that much.
+  return Math.max(free ? 3 : 14, Math.min(40, cell));
 }

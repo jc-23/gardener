@@ -81,7 +81,9 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
         </div>
       </div>
 
-      <div ref={areaRef} className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
+      {/* contain-inline-size: the miniature is sized from this box's width, so it must not widen the box (and the
+          card, and the grid column) itself – that loop overflowed phones. */}
+      <div ref={areaRef} className={`mt-3 flex [contain:inline-size] flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
         <MiniBedGrid
           bed={bed}
           plantMap={plantMap}
