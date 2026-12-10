@@ -536,6 +536,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
                   variant="ghost"
                   size="sm"
                   className="mt-1 -ml-3"
+                  aria-label={t("plants.form.rowSpacingDefaultAria")}
                   onClick={() => patch({ rowSpacingCm: defaultRowSpacing(draft.spacingCm), rowSpacingCustom: false })}
                 >
                   {t("plants.form.rowSpacingDefault")}

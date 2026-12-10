@@ -931,6 +931,7 @@
       "multisowPerStation": "Plants per clump",
       "multisowInRowCm": "Spacing in the row (cm)",
       "multisowBetweenRowsCm": "Spacing between rows (cm)",
+      "rowSpacingDefaultAria": "Default (+10 cm): set row spacing to plant spacing + 10 cm",
       "harvestMin": "Harvest from (days)",
       "harvestMax": "Harvest until (days)",
       "harvestEnd": "Harvest end",

@@ -959,6 +959,7 @@
       "multisowPerStation": "Plantas por golpe",
       "multisowInRowCm": "Distancia en la fila (cm)",
       "multisowBetweenRowsCm": "Distancia entre filas (cm)",
+      "rowSpacingDefaultAria": "Predeterminado (+10 cm): fijar la distancia entre filas en distancia entre plantas + 10 cm",
       "harvestMin": "Cosecha desde (días)",
       "harvestMax": "Cosecha hasta (días)",
       "harvestEnd": "Fin de la cosecha",

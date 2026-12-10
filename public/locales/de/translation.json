@@ -931,6 +931,7 @@
       "multisowPerStation": "Pflanzen je Horst",
       "multisowInRowCm": "Abstand in der Reihe (cm)",
       "multisowBetweenRowsCm": "Abstand zwischen den Reihen (cm)",
+      "rowSpacingDefaultAria": "Standard (+10 cm): Reihenabstand auf Pflanzabstand + 10 cm setzen",
       "harvestMin": "Ernte ab (Tage)",
       "harvestMax": "Ernte bis (Tage)",
       "harvestEnd": "Ernteende",

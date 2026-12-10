@@ -959,6 +959,7 @@
       "multisowPerStation": "Plantes par poquet",
       "multisowInRowCm": "Écart sur le rang (cm)",
       "multisowBetweenRowsCm": "Écart entre les rangs (cm)",
+      "rowSpacingDefaultAria": "Par défaut (+10 cm) : régler l’espacement des rangs sur l’espacement des plants + 10 cm",
       "harvestMin": "Récolte dès (jours)",
       "harvestMax": "Récolte jusqu’à (jours)",
       "harvestEnd": "Fin de récolte",
