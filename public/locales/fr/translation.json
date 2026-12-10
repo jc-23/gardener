@@ -2669,7 +2669,9 @@
     "stillMissing": "Reste à remplir : {{fields}}",
     "stillMissingCount_one": "Encore {{count}} champ à remplir",
     "stillMissingCount_many": "Encore {{count}} champs à remplir",
-    "stillMissingCount_other": "Encore {{count}} champs à remplir"
+    "stillMissingCount_other": "Encore {{count}} champs à remplir",
+    "dateInvalid": "Date non reconnue, p. ex. 25.7. ou 25.07.2026",
+    "datePick": "Ouvrir le calendrier"
   },
   "companions": {
     "title": "Associations",

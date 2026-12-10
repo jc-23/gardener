@@ -2669,7 +2669,9 @@
     "stillMissing": "Falta: {{fields}}",
     "stillMissingCount_one": "Falta {{count}} dato",
     "stillMissingCount_many": "Faltan {{count}} datos",
-    "stillMissingCount_other": "Faltan {{count}} datos"
+    "stillMissingCount_other": "Faltan {{count}} datos",
+    "dateInvalid": "Fecha no reconocida, p. ej. 25.7. o 25.07.2026",
+    "datePick": "Abrir calendario"
   },
   "companions": {
     "title": "Asociaciones",
