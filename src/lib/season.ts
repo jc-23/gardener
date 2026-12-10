@@ -38,7 +38,7 @@ export function estimateFirstFrost(lastFrost: Date): Date {
   return addDays(lastFrost, FROST_FREE_DAYS);
 }
 
-/** Crops that keep bearing until the autumn frost once they have started. */
+/** Catalogue crops that keep bearing until the autumn frost once they have started (default of `harvestContinuous`). */
 const CONTINUOUS = new Set([
   "tomato", "pepper", "eggplant", "cucumber", "zucchini", "chard", "kale", "leek",
   "basil", "parsley", "chives", "mint", "thyme", "rosemary", "pumpkin", "squash", "celery", "endive",
@@ -48,8 +48,9 @@ const CONTINUOUS = new Set([
 const PERENNIAL = new Set(["raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "chives", "mint", "strawberry"]);
 const WOODY = new Set(["raspberry", "blueberry", "currant", "gooseberry", "rosemary"]);
 
-export function isContinuousCropper(plant: Plant): boolean {
-  return CONTINUOUS.has(plant.id);
+/** Does the plant bear until the first frost? Its own field, else the catalogue list (custom IDs are never in it). */
+export function isContinuousCropper(plant: Pick<Plant, "id" | "harvestContinuous">): boolean {
+  return plant.harvestContinuous ?? CONTINUOUS.has(plant.id);
 }
 
 /** Does the harvest end with the first frost (frost-tender at harvest)? Missing counts as yes. */

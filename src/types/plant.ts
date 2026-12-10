@@ -26,6 +26,11 @@ export interface Plant {
    * Missing counts as true (read through `endsAtFrost`).
    */
   harvestEndsAtFrost?: boolean;
+  /**
+   * Continuous cropper: once ripe it bears until the first frost (only for frost-tender
+   * plants). Missing: the catalogue default (`isContinuousCropper`), for custom plants no.
+   */
+  harvestContinuous?: boolean;
   spacingCm: number;
   rowSpacingCm: number;
   sunRequirement: SunRequirement;
