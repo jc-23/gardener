@@ -25,6 +25,8 @@ interface MenuProps {
   /** Which edge the panel aligns to. */
   align?: "start" | "end";
   className?: string;
+  /** Own look for a custom trigger (e.g. a small "+2" chip); its accessible name is then `label`. */
+  triggerClassName?: string;
 }
 
 export const SUPPORTS_POPOVER = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
@@ -222,7 +224,7 @@ export function MenuPanel({ id, host, label, items, place, onClose, initialFocus
  * the first item, ↑ the last; the panel (see MenuPanel) does the rest. A click
  * outside closes. It flips above the trigger when there is no room below.
  */
-export function Menu({ items, label, trigger, align = "end", className = "" }: MenuProps) {
+export function Menu({ items, label, trigger, align = "end", className = "", triggerClassName }: MenuProps) {
   // The portal target while open (the surrounding <dialog> or <body>), else null.
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [initialFocus, setInitialFocus] = useState<"first" | "last" | null>(null);
@@ -281,14 +283,14 @@ export function Menu({ items, label, trigger, align = "end", className = "" }: M
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={trigger ? undefined : label}
-        title={trigger ? undefined : label}
+        aria-label={trigger && !triggerClassName ? undefined : label}
+        title={trigger && !triggerClassName ? undefined : label}
         onClick={() => (open ? close(false) : show(null))}
         onKeyDown={onTriggerKeyDown}
         className={
-          trigger
+          triggerClassName ?? (trigger
             ? "inline-flex min-h-11 items-center sm:min-h-10 gap-1.5 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-800 shadow-xs hover:bg-gray-50 dark:border-white/15 dark:bg-white/5 dark:text-gray-100 dark:hover:bg-white/10"
-            : "inline-flex size-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 sm:size-9 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100"
+            : "inline-flex size-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 sm:size-9 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100")
         }
       >
         {trigger ?? <MoreHorizontal size={18} aria-hidden="true" />}

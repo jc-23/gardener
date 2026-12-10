@@ -639,7 +639,9 @@
       "afterNeedsDate": "Needs a planting date and an end",
       "afterOf": "Following crop for {{plant}}",
       "afterPick": "Choose a plant",
-      "dateOrder": "The date does not fit the order of the crops"
+      "dateOrder": "The date does not fit the order of the crops",
+      "moreCrops_one": "{{count}} more crop",
+      "moreCrops_other": "{{count}} more crops"
     },
     "group": {
       "milpa": "Three Sisters",

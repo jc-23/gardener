@@ -234,11 +234,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
-  // Crop sequences: occupancy counts the plantings that fill their ground in the chosen section.
+  // Crop sequences: occupancy counts every planting standing in the chosen section (fill or badge), each cell once.
   const sectionVisible = useMemo(() => {
     if (!layers) return undefined;
-    const fill = new Set(layers.filter((l) => l.role === "fill").map((l) => l.planting));
-    return (c: CellPlanting) => fill.has(c);
+    const standing = new Set(layers.map((l) => l.planting));
+    return (c: CellPlanting) => standing.has(c);
   }, [layers]);
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".

@@ -639,7 +639,9 @@
       "afterNeedsDate": "Braucht ein Pflanzdatum und ein Ende",
       "afterOf": "Nachkultur zu {{plant}}",
       "afterPick": "Pflanze wählen",
-      "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen"
+      "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen",
+      "moreCrops_one": "{{count}} weitere Kultur",
+      "moreCrops_other": "{{count}} weitere Kulturen"
     },
     "group": {
       "milpa": "Milpa-Beet",

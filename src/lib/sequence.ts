@@ -142,6 +142,11 @@ export function bedSections(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) =
   return sections;
 }
 
+/** Index of the section holding `month` (0–11), -1 when none does. */
+export function sectionAtMonth(sections: Pick<Section, "from" | "to">[], month: number): number {
+  return sections.findIndex((s) => s.from <= month && month <= s.to);
+}
+
 /** Index of the section with today; outside the year the first section with plantings. */
 export function defaultSection(sections: Section[], today: Date, year: number): number {
   if (today.getFullYear() === year) {

@@ -20,7 +20,7 @@ import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
 import { useSpanOf } from "@/hooks/useSpanOf";
-import { bedSections, cropIdsAt, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
+import { bedSections, cropIdsAt, defaultSection, sectionAtMonth, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, gridPlacement, predecessorPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
 import { gridStation } from "@/lib/multisow";
 import { useOpenAddOnNavigate } from "@/hooks/useOpenAddOnNavigate";
@@ -38,6 +38,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { List, ListRow } from "@/components/ui/List";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useToast, useConfirmDelete } from "@/components/ui/Toast";
+import { cellsUndo } from "@/lib/cellsUndo";
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -126,6 +127,8 @@ export function GardenPlanner() {
   const { toast, confirm } = useToast();
   const confirmDelete = useConfirmDelete();
   const { pushUndo, undo, canUndo } = useUndo();
+  // Undo found the bed changed since (sync or another tab): nothing is overwritten.
+  const staleUndo = useCallback(() => toast(t("planner.bedResizeUndoStale"), "warning"), [toast, t]);
 
   // Fall back to the first garden: a stale selection must not hide the beds.
   const activeGarden = gardens.find((g) => g.id === storedActiveGardenId) ?? gardens[0];
@@ -148,10 +151,10 @@ export function GardenPlanner() {
     () => (openBed && showSequence(openBed) ? bedSections(openBed, spanOf, seqYear) : null),
     [openBed, spanOf, seqYear],
   );
-  const [sectionPick, setSectionPick] = useState<{ bedId: string; index: number } | null>(null);
-  const sectionIdx = sections && openBed
-    ? (sectionPick?.bedId === openBed.id && sectionPick.index < sections.length ? sectionPick.index : defaultSection(sections, today, seqYear))
-    : -1;
+  // The choice keeps its first month: after a date change moves the sections, the section with that month stays chosen.
+  const [sectionPick, setSectionPick] = useState<{ bedId: string; month: number } | null>(null);
+  const pickedIdx = sections && openBed && sectionPick?.bedId === openBed.id ? sectionAtMonth(sections, sectionPick.month) : -1;
+  const sectionIdx = sections && openBed ? (pickedIdx >= 0 ? pickedIdx : defaultSection(sections, today, seqYear)) : -1;
   const section = sections && sectionIdx >= 0 ? sections[sectionIdx] : null;
   const layers = useMemo(
     () => {
@@ -471,7 +474,7 @@ export function GardenPlanner() {
       }
       const before = bed.cells;
       useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
-      revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+      revert = cellsUndo(gid, bed.id, before, staleUndo);
     } else if (isFreeBed(bed)) {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
       const plant = plantMap.get(plantId);
@@ -522,7 +525,7 @@ export function GardenPlanner() {
         // Dates of other crops were written too: undo puts the whole bed back (like a following crop, Task 6).
         const before = bed.cells;
         useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
-        revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+        revert = cellsUndo(gid, bed.id, before, staleUndo);
       }
     }
     pushUndo({ label: "place", undo: revert });
@@ -535,7 +538,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today]);
+  }, [staleUndo, activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
@@ -673,11 +676,12 @@ export function GardenPlanner() {
     const before = bed.cells;
     if (!useStore.getState().resizeBlock(gid, bed.id, at, rect, plant)) return;
     // Undo also brings the selection back to the old corner (a north/west change moved the key).
-    pushUndo({ label: "resize", undo: () => { useStore.getState().updateBed(gid, bed.id, { cells: before }); setInspectKey(`${at.x}-${at.y}`); } });
+    const revert = cellsUndo(gid, bed.id, before, staleUndo);
+    pushUndo({ label: "resize", undo: () => { revert(); setInspectKey(`${at.x}-${at.y}`); } });
     // A north or west handle moves the top-left, which is the block's key: keep it selected.
     setInspectKey(keyNow(gid, bed.id, rect.x, rect.y, block?.plantedDate));
     setFeedback(null);
-  }, [openBed, activeGardenId, plantMap, pushUndo, setInspectKey, setFeedback]);
+  }, [staleUndo, openBed, activeGardenId, plantMap, pushUndo, setInspectKey, setFeedback]);
 
   /**
    * Free beds: one change of the planting at `at` (with its plant). Refused (`false`): a hint
@@ -695,8 +699,8 @@ export function GardenPlanner() {
       if (noFitKey) toast(t(noFitKey), "warning");
       return;
     }
-    pushUndo({ label, undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
-  }, [openBed, activeGardenId, plantMap, pushUndo, toast, t]);
+    pushUndo({ label, undo: cellsUndo(gid, bed.id, before, staleUndo) });
+  }, [staleUndo, openBed, activeGardenId, plantMap, pushUndo, toast, t]);
 
   /** Free beds: turns the planting at `at` (inspector, or the button at the planting); its top-left stays. */
   const handleRotate = useCallback((at: CellPos) => {
@@ -912,7 +916,7 @@ export function GardenPlanner() {
     const placed = cells[cells.length - 1];
     const before = bed.cells;
     useStore.getState().updateBed(gid, bed.id, { cells });
-    pushUndo({ label: "place", undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
+    pushUndo({ label: "place", undo: cellsUndo(gid, bed.id, before, staleUndo) });
     setFeedback(null);
     // Show the new planting: the first quiet section with it, else the one it starts in.
     const secs = bedSections({ cells }, spanOf, seqYear);
@@ -923,10 +927,10 @@ export function GardenPlanner() {
     };
     let index = secs.findIndex((sec, i) => inside(i) && sec.kind === "quiet" && sec.plantIds.includes(plant.id));
     if (index < 0) index = secs.findIndex((_, i) => inside(i));
-    if (index >= 0) setSectionPick({ bedId: bed.id, index });
+    if (index >= 0) setSectionPick({ bedId: bed.id, month: secs[index].from });
     setInspectKey(plantingKey({ cells }, placed));
     setSheetOpen(true);
-  }, [activeGardenId, openBed, seqPick, spanOf, seqYear, pushUndo, t, setFeedback, setInspectKey, setSheetOpen]);
+  }, [staleUndo, activeGardenId, openBed, seqPick, spanOf, seqYear, pushUndo, t, setFeedback, setInspectKey, setSheetOpen]);
 
   const selectPaletteItem = useCallback((plant: Plant) => {
     if (seqPick) {
@@ -1215,7 +1219,7 @@ export function GardenPlanner() {
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [] });
     setInspectKey(null);
-    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    const revert = cellsUndo(gid, bed.id, before, staleUndo);
     pushUndo({ label: "clear", undo: revert });
     toast(t("planner.bedCleared"), "success", { action: { label: t("common.undo"), onClick: revert } });
   };
@@ -1312,7 +1316,7 @@ export function GardenPlanner() {
       .map((c) => ({ ...c, ...gridStation(plantMap.get(c.plantId)) }));
     const before = bed.cells;
     updateBed(gid, bed.id, { cells: [...bed.cells, ...cells] });
-    const revert = () => useStore.getState().updateBed(gid, bed.id, { cells: before });
+    const revert = cellsUndo(gid, bed.id, before, staleUndo);
     pushUndo({ label: "autoFill", undo: revert });
     toast(t("planner.autoFillDone", { count: cells.length }), "success", {
       action: { label: t("common.undo"), onClick: revert },
@@ -1701,7 +1705,7 @@ export function GardenPlanner() {
                 onSelectKey={selectKey}
                 sequence={sections ? {
                   sections, selected: sectionIdx, year: seqYear, spanOf,
-                  onSelect: (index) => setSectionPick({ bedId: openBed.id, index }),
+                  onSelect: (index) => setSectionPick({ bedId: openBed.id, month: sections[index].from }),
                 } : undefined}
                 zoom={zoom}
                 feedback={feedback}
