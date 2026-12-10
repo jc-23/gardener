@@ -222,7 +222,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           </>
         ) : (
           <>
-            <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />
+            {/* A message brings its own warning sign; the click icon belongs to the hint only. */}
+            {!feedback && <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />}
             {feedback ? <FeedbackText text={feedback} /> : (
               <>
                 {/* Phones: "how to place" is the sheet's job ("Antippen, dann Felder im Beet tippen"), so only the inspect half here. */}

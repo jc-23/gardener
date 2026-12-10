@@ -61,6 +61,14 @@ describe("BedEditor mode bar", () => {
     expect(bar(container).querySelector("[data-mode-text]")).toHaveAttribute("title", "Kein Platz");
   });
 
+  it("feedback in inspect mode: only the warning sign, not the click icon of the hint", () => {
+    const { container, rerenderWith } = renderEditor({ mode: "inspect", feedback: "Erst eine Pflanze wählen" });
+    expect(bar(container).querySelector(".lucide-mouse-pointer-click")).toBeNull();
+    expect(bar(container).querySelector("[data-feedback] .lucide-triangle-alert")).not.toBeNull();
+    rerenderWith({ feedback: null });
+    expect(bar(container).querySelector(".lucide-mouse-pointer-click")).not.toBeNull();
+  });
+
   it("no feedback → hint is back", () => {
     const { container, rerenderWith } = renderEditor({ mode: "place", placingPlant: basil, feedback: "Kein Platz" });
     rerenderWith({ feedback: null });
