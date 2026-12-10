@@ -82,6 +82,27 @@ function FeedbackText({ text }: { text: string }) {
   );
 }
 
+/**
+ * Name and hint of a mode in the bar. Phones: the name on one line, the hint (with its neighbour marks) on up to two
+ * below; from sm one flowing text of two lines. The full text is the title. Feedback takes the hint's place, the name
+ * stays, so it is still clear which mode is on.
+ */
+function ModeText({ title, name, hint, feedback }: { title: string; name: ReactNode; hint: ReactNode; feedback: string | null }) {
+  return (
+    <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2" title={feedback ?? title}>
+      <span className="font-semibold max-sm:truncate">{name}</span>{" "}
+      {feedback ? (
+        <span data-feedback role="status" className="text-xs font-medium text-warning max-sm:line-clamp-2 sm:pl-1">
+          <TriangleAlert size={14} aria-hidden="true" className="mr-1 inline-block align-[-2px]" />
+          {feedback}
+        </span>
+      ) : (
+        <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200">{hint}</span>
+      )}
+    </span>
+  );
+}
+
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, hints, conflicts, conflictMap, companionPairs,
@@ -173,17 +194,15 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white dark:bg-white/10">
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
-            {feedback ? <FeedbackText text={feedback} /> : (
-              // Phones: the name on one line, the hint (with its neighbour marks) on up to two below; from sm one flowing text.
-              <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2"
-                title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}>
-                <span className="font-semibold max-sm:truncate">{t("planner.placing", { plant: getPlantName(placingPlant.id) })}</span>{" "}
-                <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200"><Trans
-                    i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
-                    components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
-                  /></span>
-              </span>
-            )}
+            <ModeText
+              title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
+              name={t("planner.placing", { plant: getPlantName(placingPlant.id) })}
+              hint={<Trans
+                i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
+                components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
+              />}
+              feedback={feedback}
+            />
             {/* Phones: only ✓, so the hint keeps two lines beside it. */}
             <Button size="sm" onClick={onStopMode} className="shrink-0 max-sm:min-w-11 max-sm:px-0" title={t("planner.done")}>
               <Check size={16} aria-hidden="true" />

@@ -56,7 +56,9 @@ describe("BedEditor mode bar", () => {
     expect(msg).toHaveAttribute("role", "status");
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(within(bar(container)).getByRole("button", { name: "planner.done" })).toBeInTheDocument();
-    expect(bar(container).querySelector("[data-mode-text]:not([data-feedback])")).toBeNull();
+    // The name stays ("Placing Basil"), only the hint gives way to the message.
+    expect(bar(container)).toHaveTextContent("planner.placing");
+    expect(bar(container).querySelector("[data-mode-text]")).toHaveAttribute("title", "Kein Platz");
   });
 
   it("no feedback → hint is back", () => {
