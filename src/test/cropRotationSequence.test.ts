@@ -4,7 +4,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { classifyBed } from "@/lib/cropRotation";
 import { occupiedCellCount } from "@/lib/blocks";
-import { bedAtToday, bedCellsAt, bedInSeason, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
+import { bedCellsAt, bedInSeason, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
 
 const catalog = (plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[]);
 const plantMap = new Map(catalog.map((p) => [p.id, p]));
@@ -56,25 +56,6 @@ describe("occupancy follows the visible plantings", () => {
     expect(freeCellsAt(bed, spanOf, d("2026-08-01"))).toBe(0); // no sequence: as before
     const withKale = grid([...cells, at(0, 0, "kale", "2026-07-20")]);
     expect(freeCellsAt(withKale, spanOf, d("2026-08-01"))).toBe(3);
-  });
-});
-
-describe("overview and print show the section of today", () => {
-  it("bedAtToday keeps what stands in the section of today", () => {
-    const view = bedAtToday(beet4(), spanOf, 2026, d("2026-12-09"));
-    expect(view.cells.map((c) => c.plantId)).toEqual(["kale", "kale"]);
-    const may = bedAtToday(beet4(), spanOf, 2026, d("2026-05-10"));
-    expect(may.cells.map((c) => c.plantId)).toEqual(["potato", "potato"]);
-  });
-
-  it("a bed without a sequence stays as it is", () => {
-    const plain = grid([at(0, 0, "potato", "2026-04-10")]);
-    expect(bedAtToday(plain, spanOf, 2026, d("2026-12-09"))).toBe(plain);
-  });
-
-  it("seasonSpanOf builds spans from the clearing date or the computed end", () => {
-    const s = seasonSpanOf(beet4(), plantMap, "2026-05-18", d("2026-12-09"));
-    expect(s(beet4().cells[0]).end).toEqual(d("2026-07-20"));
   });
 });
 

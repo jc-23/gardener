@@ -255,12 +255,3 @@ export function bedCellsAt(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) =>
 export function freeCellsAt(bed: Pick<Bed, "cells" | "width" | "height" | "paths">, spanOf: (c: CellPlanting) => Span, at: Date): number {
   return bed.width * bed.height - new Set(bed.paths ?? []).size - occupiedCellCount({ cells: bedCellsAt(bed, spanOf, at) });
 }
-
-/** The bed as the overview and the print show it: the plantings of the section of today. A bed without a sequence: unchanged. */
-export function bedAtToday<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, today: Date): B {
-  if (!hasSuccession(bed)) return bed;
-  const sections = bedSections(bed, spanOf, year);
-  const section = sections[defaultSection(sections, today, year)];
-  if (!section) return bed;
-  return { ...bed, cells: sectionLayers(bed, section, year, spanOf).filter((l) => l.role === "fill").map((l) => l.planting) };
-}

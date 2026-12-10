@@ -101,6 +101,26 @@ describe("GardenMap", () => {
 });
 
 describe("PrintBedLayout", () => {
+  const beet2: Bed = {
+    id: "b2", name: "Beet 2", x: 0, y: 0, width: 10, height: 10, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed",
+    cells: [
+      { cellX: 0, cellY: 0, plantId: "zucchini", kind: "single", spanX: 10, spanY: 10, rowDir: "length", plantedDate: "2026-05-21", clearedDate: "2026-10-15" },
+      { cellX: 0, cellY: 8, plantId: "lambs_lettuce", kind: "row", spanX: 10, spanY: 2, rowDir: "width", plantedDate: "2026-10-15", clearedDate: "2027-01-31" },
+    ],
+  };
+
+  it("prints the main crop and the others as badges", () => {
+    const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
+    expect(container.querySelectorAll("[data-block]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+  });
+
+  it("the legend lists every crop of the year", () => {
+    render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
+    expect(screen.getByText("zucchini")).toBeTruthy();
+    expect(screen.getByText("lambs_lettuce")).toBeTruthy();
+  });
+
   it("draws blocks as rectangles, a row with its plant count", () => {
     const { container } = render(<PrintBedLayout garden={garden} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
     const blocks = container.querySelectorAll<HTMLElement>("[data-block]");

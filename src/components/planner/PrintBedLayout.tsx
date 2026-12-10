@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/Button";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useFormat } from "@/hooks/useFormat";
 import { cellSizeOf, isFreeBed, kindOf, plantCount, rectOf } from "@/lib/blocks";
-import type { Garden } from "@/types/garden";
+import type { CellPlanting, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { useToday } from "@/hooks/useToday";
 import { useStore } from "@/store";
-import { bedAtToday, seasonSpanOf } from "@/lib/sequence";
+import { bedInSeason, seasonSpanOf } from "@/lib/sequence";
 
 interface PrintBedLayoutProps {
   garden: Garden;
@@ -83,8 +83,14 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
         {/* Beds */}
         <div className="space-y-8">
           {garden.beds.map((fullBed) => {
-            // A bed with a crop sequence prints what stands there today.
-            const bed = bedAtToday(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear(), now);
+            // The whole season: a bed with a crop sequence prints its main crops, the others as badges.
+            const view = bedInSeason(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear());
+            const bed = view.bed;
+            const badgeGroups = new Map<string, CellPlanting[]>();
+            for (const c of view.badges) {
+              const key = `${c.cellX}-${c.cellY}`;
+              badgeGroups.set(key, [...(badgeGroups.get(key) ?? []), c]);
+            }
             const bedCellCm = cellSizeOf(bed, gridCellSizeCm);
             const widthCm = bed.width * bedCellCm;
             const heightCm = bed.height * bedCellCm;
@@ -95,7 +101,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
 
             // Collect unique plants in this bed
             const bedPlantIds = new Set<string>();
-            for (const cell of bed.cells) bedPlantIds.add(cell.plantId);
+            for (const cell of fullBed.cells) bedPlantIds.add(cell.plantId);
 
             // Build cell lookup
             const cellMap = new Map<string, string>();
@@ -146,6 +152,11 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
                           </div>
                         );
                       })}
+                      {[...badgeGroups].map(([key, group]) => (
+                        <div key={`badge-${key}`} data-season-badge className="absolute" style={{ left: group[0].cellX * cellPx, top: group[0].cellY * cellPx }}>
+                          <PrintBadge group={group} plantMap={plantMap} />
+                        </div>
+                      ))}
                     </div>
                   ) : Array.from({ length: bed.height }, (_, y) => (
                     <div key={y} className="flex" style={{ lineHeight: "normal" }}>
@@ -158,7 +169,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
                         return (
                           <div
                             key={key}
-                            className={`flex flex-col items-center justify-center border border-gray-200 text-center print:border-gray-400 ${
+                            className={`relative flex flex-col items-center justify-center border border-gray-200 text-center print:border-gray-400 ${
                               isPath
                                 ? "bg-gray-300 print:bg-gray-300"
                                 : plant
@@ -172,6 +183,11 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
                             ) : plant ? (
                               <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={28} />
                             ) : null}
+                            {badgeGroups.has(key) && (
+                              <div data-season-badge className="absolute bottom-0 left-0">
+                                <PrintBadge group={badgeGroups.get(key)!} plantMap={plantMap} />
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -208,5 +224,18 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
         </div>
       </div>
     </>
+  );
+}
+
+/** A crop before or after the main crop: a small icon with a black edge, "+N" for more on the same corner. */
+function PrintBadge({ group, plantMap }: { group: CellPlanting[]; plantMap: Map<string, Plant> }) {
+  const plant = plantMap.get(group[0].plantId);
+  return (
+    <span className="flex items-center gap-px">
+      <span className="flex size-[18px] items-center justify-center rounded-full border border-gray-500 bg-white print:border-black">
+        {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={14} />}
+      </span>
+      {group.length > 1 && <span className="rounded-full border border-gray-500 bg-white px-0.5 text-overline leading-none text-gray-700 print:border-black print:text-black">+{group.length - 1}</span>}
+    </span>
   );
 }
