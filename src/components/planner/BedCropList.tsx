@@ -81,7 +81,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
           // As wide as the month really is, so the letters sit between the month lines of the bars.
           const grow = { flexGrow: monthStarts[m + 1] - monthStarts[m], flexBasis: 0 };
           const marked = inSection(m);
-          const tone = marked ? "font-semibold text-sky-700 dark:text-sky-300" : "";
+          const tone = marked ? "font-semibold text-sky-700 dark:text-sky-500" : "";
           return onSelectMonth ? (
             <button key={m} type="button" tabIndex={-1} data-month data-in-section={marked || undefined} aria-label={monthName.format(new Date(year, m, 1))}
               onClick={() => onSelectMonth(m)} style={grow}
@@ -118,16 +118,16 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                 {/* The dates are in the text above: the bar is a picture of them. */}
                 <span aria-hidden="true" className="relative mt-1.5 mb-0.5 block h-2.5 rounded-sm bg-gray-100 dark:bg-white/5">
                   {/* Month lines on the grey ground, under the coloured parts. */}
-                  {monthStarts.slice(1, 12).map((share) => <span key={share} data-month-line className="absolute inset-y-0 w-px bg-white dark:bg-gray-900" style={{ left: pct(share) }} />)}
+                  {monthStarts.slice(1, 12).map((share) => <span key={share} data-month-line className="absolute inset-y-0 w-px bg-white dark:bg-white/25" style={{ left: pct(share) }} />)}
                   {raising.map((s) => <span key={s.from} data-raising title={tip("raising", s)} className="absolute inset-y-0 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" style={at(s)} />)}
                   {stand.map((s) => <span key={s.from} data-stand title={tip("stand", s)} className="absolute inset-y-0 rounded-sm bg-garden-200 dark:bg-garden-700/60" style={at(s)} />)}
                   {harvest.map((s) => <span key={s.from} data-harvest title={tip("harvest", s)} className="absolute inset-y-0 rounded-sm bg-amber-600 dark:bg-amber-500" style={at(s)} />)}
                   {todayShare !== null && <span data-today title={t("planner.cropListTip.today", { date: formatDate(today, "short") })} className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-red-600" style={{ left: pct(todayShare) }} />}
                   {section && (
-                    <span data-section className="pointer-events-none absolute -inset-y-1 rounded-sm border-2 border-sky-600 bg-sky-500/10 dark:border-sky-400"
+                    <span data-section className="pointer-events-none absolute -inset-y-1 rounded-sm border-2 border-sky-600 bg-sky-500/10 dark:border-sky-700 dark:bg-sky-400/5"
                       style={{ left: pct(section.from / 12), width: pct((section.to - section.from + 1) / 12) }} />
                   )}
-                  {runsOn && <span data-runs-on className="absolute -top-1 -right-3 text-[11px] leading-none text-garden-700 dark:text-garden-300">→</span>}
+                  {runsOn && <span data-runs-on className="absolute top-1/2 -right-3 -translate-y-1/2 text-[11px] leading-none text-garden-700 dark:text-garden-300">→</span>}
                 </span>
               </span>
             </button>
