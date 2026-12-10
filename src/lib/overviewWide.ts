@@ -20,7 +20,7 @@ export function miniMaxWidth(wide: boolean): number {
   return wide ? 2 * MINI_WIDTH_PX + CARD_GAP_PX : MINI_WIDTH_PX;
 }
 
-/** Frame of a miniature: `p-1` on both sides, `gap-0.5` between cells. */
+/** Frame of a miniature: `p-1` on both sides, `gap-0.5` between grid cells (free beds have none). */
 const MINI_PAD_PX = 8;
 const MINI_GAP_PX = 2;
 
@@ -31,7 +31,8 @@ export function miniCellPx(
   maxHeight?: number,
   free = false,
 ): number {
-  const fit = (avail: number, n: number) => Math.floor((avail - MINI_PAD_PX - MINI_GAP_PX * (n - 1)) / n);
+  const gap = free ? 0 : MINI_GAP_PX;
+  const fit = (avail: number, n: number) => Math.floor((avail - MINI_PAD_PX - gap * (n - 1)) / n);
   let cell = fit(maxWidth, bed.width);
   if (maxHeight !== undefined) cell = Math.min(cell, fit(maxHeight, bed.height));
   return Math.max(free ? 3 : 12, Math.min(40, cell));
