@@ -4,8 +4,9 @@
  */
 
 const ISO = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
-// Day and month, optionally a year of 2 or 4 digits; ".", "-", "/" or spaces between; a trailing separator is fine.
-const DMY = /^(\d{1,2})[.\-/\s]+(\d{1,2})(?:[.\-/\s]+(\d{2}|\d{4})?)?[.\s]*$/;
+// Day and month, optionally a year of 2 or 4 digits; ".", ",", "-", "/" or spaces between (a German phone keypad has
+// a comma, no full stop); a trailing separator is fine.
+const DMY = /^(\d{1,2})[.,\-/\s]+(\d{1,2})(?:[.,\-/\s]+(\d{2}|\d{4})?)?[.,\s]*$/;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -31,7 +32,7 @@ export function parseDateInput(text: string, fallbackYear: number): string | nul
 /** A typed date that cannot grow any more: taken over while typing (a 2-digit year might still become 4). */
 export function isCompleteDateInput(text: string): boolean {
   const s = text.trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}[.\-/\s]+\d{1,2}[.\-/\s]+\d{4}$/.test(s);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}[.,\-/\s]+\d{1,2}[.,\-/\s]+\d{4}$/.test(s);
 }
 
 /** What the field shows for editing: "05.07.2026", or "18.05." for a date that recurs every year. */

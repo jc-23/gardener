@@ -15,6 +15,9 @@ describe("parseDateInput", () => {
     ["2026-07-25", "2026-07-25"],
     ["  25.7.  ", "2026-07-25"],
     ["29.2.2028", "2028-02-29"],
+    // A German phone keypad has a comma, no full stop.
+    ["25,7,", "2026-07-25"],
+    ["25,07,2026", "2026-07-25"],
   ])("%s → %s", (text, iso) => {
     expect(parseDateInput(text, 2026)).toBe(iso);
   });
@@ -38,6 +41,7 @@ describe("isCompleteDateInput", () => {
     ["2026-07-25", true],
     ["25.07.2026", true],
     ["25.7.2026", true],
+    ["25,7,2026", true],
     ["25.07.20", false],
     ["25.07.202", false],
     ["25.7.", false],
