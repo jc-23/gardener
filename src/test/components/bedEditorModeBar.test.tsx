@@ -41,7 +41,8 @@ describe("BedEditor mode bar", () => {
       const { container, unmount } = renderEditor(over);
       const el = bar(container);
       expect(el).not.toBeNull();
-      expect(el).toHaveClass("h-16");
+      // Phones 72 px (name + two hint lines), from sm 64 px.
+      expect(el).toHaveClass("h-[4.5rem]", "sm:h-16");
       expect(el).not.toHaveClass("min-h-12");
       expect(el).not.toHaveClass("flex-wrap");
       unmount();
@@ -75,8 +76,8 @@ describe("BedEditor mode bar", () => {
     const long = { ...basil, id: "custom-long", name: "x".repeat(80), displayName: "x".repeat(80) } as Plant;
     const { container } = renderEditor({ mode: "place", placingPlant: long });
     const text = bar(container).querySelector("[data-mode-text]");
-    expect(text).toHaveClass("line-clamp-2");
+    expect(text).toHaveClass("sm:line-clamp-2");
     expect(text).toHaveAttribute("title");
-    expect(within(bar(container)).getByRole("button", { name: "planner.done" })).toBeInTheDocument();
+    expect(within(bar(container)).getByRole("button", { name: "planner.done" })).toHaveClass("shrink-0");
   });
 });

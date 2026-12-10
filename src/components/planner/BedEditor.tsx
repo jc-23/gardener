@@ -160,7 +160,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       <div
         data-mode-bar
         aria-live="polite"
-        className={`sticky top-0 z-20 flex h-16 items-center gap-x-3 overflow-hidden border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:invisible " : ""}${
+        className={`sticky top-0 z-20 flex h-[4.5rem] items-center sm:h-16 gap-x-3 overflow-hidden border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:invisible " : ""}${
           mode === "place"
             ? "border-garden-200 bg-garden-50/95 text-garden-900 backdrop-blur dark:border-garden-500/30 dark:bg-garden-950/90 dark:text-garden-100"
             : mode === "path"
@@ -174,18 +174,20 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
             {feedback ? <FeedbackText text={feedback} /> : (
-              <span data-mode-text className="line-clamp-2 min-w-0 flex-1"
+              // Phones: the name on one line, the hint (with its neighbour marks) on up to two below; from sm one flowing text.
+              <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2"
                 title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}>
-                <span className="font-semibold">{t("planner.placing", { plant: getPlantName(placingPlant.id) })}</span>{" "}
-                <span className="text-xs text-garden-800 sm:pl-1 dark:text-garden-200"><Trans
+                <span className="font-semibold max-sm:truncate">{t("planner.placing", { plant: getPlantName(placingPlant.id) })}</span>{" "}
+                <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200"><Trans
                     i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                     components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
                   /></span>
               </span>
             )}
-            <Button size="sm" onClick={onStopMode} className="shrink-0">
+            {/* Phones: only ✓, so the hint keeps two lines beside it. */}
+            <Button size="sm" onClick={onStopMode} className="shrink-0 max-sm:min-w-11 max-sm:px-0" title={t("planner.done")}>
               <Check size={16} aria-hidden="true" />
-              {t("planner.done")}
+              <span className="max-sm:sr-only">{t("planner.done")}</span>
             </Button>
           </>
         ) : mode === "path" ? (
