@@ -226,6 +226,20 @@ describe("CustomPlantForm copy", () => {
     expect(onCreated).toHaveBeenCalledWith(saved[0].id);
   });
 
+  it("selects the copy's name on the first focus only", async () => {
+    renderForm({ template: zucchini });
+    const name = screen.getByLabelText("plants.customName") as HTMLInputElement;
+    name.blur();
+    name.focus();
+    expect(name.selectionStart).toBe(0);
+    expect(name.selectionEnd).toBe(name.value.length);
+    name.setSelectionRange(2, 2);
+    name.blur();
+    name.focus();
+    expect(name.selectionStart).toBe(2);
+    expect(name.selectionEnd).toBe(2);
+  });
+
   it("keeps every sowing value of the template while the sowing is untouched", async () => {
     const user = userEvent.setup();
     renderForm({ template: zucchini });
