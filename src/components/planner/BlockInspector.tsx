@@ -190,11 +190,13 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
     setSizeHint(null);
     if (rectKey(next) !== rectKey(rect)) onResize(next);
   };
-  const resetButton = advanced && !atNeedSize(cell, plant, cellCm) && (
-    <Button variant="ghost" size="sm" onClick={resetSize}>
-      <RotateCcw size={16} aria-hidden="true" />
+  // A link at the end of the minimum-size line: the line already speaks of the size (saves a row of its own).
+  const resetLink = advanced && !atNeedSize(cell, plant, cellCm) && (
+    <button type="button" onClick={resetSize}
+      className="inline-flex items-center gap-0.5 rounded-sm font-medium text-garden-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-garden-600 dark:text-garden-300">
+      <RotateCcw size={13} aria-hidden="true" />
       {t("planner.sizeReset")}
-    </Button>
+    </button>
   );
   // The least the planting may take and what that would save ("einsparbar").
   const minSpans = minimumSpans(cell, plant, cellCm);
@@ -208,6 +210,7 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
           m2: formatNumber(savable, { maximumFractionDigits: 2 }),
         })
         : t("planner.atMinSize")}
+      {resetLink && <> · {resetLink}</>}
     </p>
   );
   const hintLine = sizeHint && (
@@ -243,7 +246,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
           )}
           {advanced && hintLine}
           {minLine}
-          {resetButton}
           <div className="flex items-center justify-between gap-2">
             {!advanced && <span className="text-sm text-gray-700 tabular-nums dark:text-gray-300">{sizeText}</span>}
             {/* Turning a square single changes nothing. */}
@@ -259,7 +261,6 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
         <>
           {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
           {minLine}
-          {resetButton}
           <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
           {hintLine}
           <SegmentedControl
