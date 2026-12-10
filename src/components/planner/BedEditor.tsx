@@ -157,13 +157,21 @@ function FeedbackText({ text }: { text: string }) {
 
 /**
  * Name and hint of a mode in the bar. Phones: the name on one line, the hint (with its neighbour marks) on up to two
- * below; from sm one flowing text of two lines. The full text is the title.
+ * below; from sm one flowing text of two lines. The full text is the title. Feedback takes the hint's place, the name
+ * stays, so it is still clear which mode is on.
  */
-function ModeText({ title, name, hint }: { title: string; name: ReactNode; hint: ReactNode }) {
+function ModeText({ title, name, hint, feedback }: { title: string; name: ReactNode; hint: ReactNode; feedback: string | null }) {
   return (
-    <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2" title={title}>
+    <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2" title={feedback ?? title}>
       <span className="font-semibold max-sm:truncate">{name}</span>{" "}
-      <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200">{hint}</span>
+      {feedback ? (
+        <span data-feedback role="status" className="text-xs font-medium text-warning max-sm:line-clamp-2 sm:pl-1">
+          <TriangleAlert size={14} aria-hidden="true" className="mr-1 inline-block align-[-2px]" />
+          {feedback}
+        </span>
+      ) : (
+        <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200">{hint}</span>
+      )}
     </span>
   );
 }
@@ -311,13 +319,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         {sequencePick?.plant ? (
           <>
             {sequencePick.dir === "after" ? <ArrowRight size={18} aria-hidden="true" className="shrink-0" /> : <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />}
-            {feedback ? <FeedbackText text={feedback} /> : (
-              <ModeText
-                title={`${t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })} ${t(`planner.sequence.${sequencePick.dir}Pick`)}`}
-                name={t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}
-                hint={t(`planner.sequence.${sequencePick.dir}Pick`)}
-              />
-            )}
+            <ModeText
+              title={`${t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })} ${t(`planner.sequence.${sequencePick.dir}Pick`)}`}
+              name={t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}
+              hint={t(`planner.sequence.${sequencePick.dir}Pick`)}
+              feedback={feedback}
+            />
             <Button size="sm" variant="secondary" onClick={onStopMode} className="shrink-0">{t("common.cancel")}</Button>
           </>
         ) : mode === "place" && placingPlant ? (
@@ -325,16 +332,15 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white dark:bg-white/10">
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
-            {feedback ? <FeedbackText text={feedback} /> : (
-              <ModeText
-                title={`${t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
-                name={t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}
-                hint={previewHint ? hintText : <Trans
-                  i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
-                  components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
-                />}
-              />
-            )}
+            <ModeText
+              title={`${t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
+              name={t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}
+              hint={previewHint ? hintText : <Trans
+                i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
+                components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
+              />}
+              feedback={feedback}
+            />
             {turnButton}
             {/* Phones: only ✓, so the hint keeps two lines beside it. */}
             <Button size="sm" onClick={onStopMode} className="shrink-0 max-sm:min-w-11 max-sm:px-0" title={t("planner.done")}>
@@ -345,16 +351,15 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         ) : mode === "move" && movingPlant ? (
           <>
             <Move size={18} aria-hidden="true" className="shrink-0" />
-            {feedback ? <FeedbackText text={feedback} /> : (
-              <ModeText
-                title={`${t("planner.moving", { plant: getPlantName(movingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.moveHintClick" : "planner.moveHint"))}`}
-                name={t("planner.moving", { plant: getPlantName(movingPlant.id) })}
-                hint={previewHint ? hintText : <Trans
-                  i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
-                  components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
-                />}
-              />
-            )}
+            <ModeText
+              title={`${t("planner.moving", { plant: getPlantName(movingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.moveHintClick" : "planner.moveHint"))}`}
+              name={t("planner.moving", { plant: getPlantName(movingPlant.id) })}
+              hint={previewHint ? hintText : <Trans
+                i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
+                components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
+              />}
+              feedback={feedback}
+            />
             {turnButton}
             <Button size="sm" variant="secondary" onClick={onStopMode} className="shrink-0">
               {t("common.cancel")}
