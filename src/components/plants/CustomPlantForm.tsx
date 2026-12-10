@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
@@ -117,6 +117,8 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
     return builtin && plant ? { ...toDraft(plant), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant);
   });
   const [draft, setDraft] = useState<Draft>(initial);
+  // The copy's name is selected on the first focus only (the form is remounted per open).
+  const nameSelected = useRef(false);
   // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more".
   const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', draft.icon);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
@@ -248,7 +250,12 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
     >
       <div className="space-y-4">
         <Input label={t("plants.customName")} value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("plants.form.namePlaceholder")} autoFocus
-          onFocus={template ? (e) => e.currentTarget.select() : undefined} />
+          onFocus={template ? (e) => {
+            // Select the copied name once; later focuses keep the caret where the user put it.
+            if (nameSelected.current) return;
+            nameSelected.current = true;
+            e.currentTarget.select();
+          } : undefined} />
         {/* Symbol right after the name: it is identity, not a detail. Catalogue
             plants always show their own picture (PlantIconDisplay), so they get no choice. */}
         {!builtin && <div>
