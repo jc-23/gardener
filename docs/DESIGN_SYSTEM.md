@@ -37,7 +37,10 @@ covered here, copy the pattern from the reference page
      "(optional)" — or " · optional" when the label already ends in a bracket
      ("Kosten (€) · optional"), so there are never two pairs of brackets. Never
      write "(optional)" or "optional" into a label or hint; required fields
-     stay unmarked.
+     stay unmarked. A known unit at the end of an `Input` label ("Beethöhe (cm)")
+     is shown grey inside the field instead (the translation keeps the unit in
+     brackets, the accessible name too); there "(optional)" stays normal.
+     `unit="…"` sets a unit, `unit={null}` turns the detection off.
    - **Units** sit in the label in parentheses: "Kosten (€)", "Menge (l)",
      "Dauer (Min.)", "Ernte ab (Tage)". Placeholders are plain example numbers
      ("z. B. 4,00"), never a currency string. Every numeric field shows such an
