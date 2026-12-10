@@ -23,11 +23,10 @@ function occupancy(visible?: (c: Bed["cells"][number]) => boolean) {
 }
 
 describe("BedStats in a section", () => {
-  it("counts all plantings without a filter and only the visible ones with it", () => {
-    const all = occupancy();
-    const spring = occupancy((c) => c.plantId === "potato");
-    expect(all).not.toBe(spring);
-    expect(spring).toMatch(/50/);
+  it("counts all plantings without a filter and only the visible ones with it, each cell once", () => {
+    // kale follows the potato on (0,0): 2 of 4 cells, not 3
+    expect(occupancy()).toMatch(/50/);
+    expect(occupancy((c) => c.plantId === "kale")).toMatch(/25/);
     screen.getAllByText("bedStats.occupancy");
   });
 });

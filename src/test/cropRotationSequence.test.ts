@@ -34,9 +34,10 @@ describe("classifyBed with standing time", () => {
 });
 
 describe("occupancy follows the visible plantings", () => {
-  it("occupiedCellCount counts only what `visible` lets through", () => {
+  it("occupiedCellCount counts only what `visible` lets through, each cell once", () => {
     const bed = beet4();
-    expect(occupiedCellCount(bed)).toBe(4);
+    // potatoes and kale share the same 2 cells
+    expect(occupiedCellCount(bed)).toBe(2);
     expect(occupiedCellCount(bed, (c) => c.plantId === "potato")).toBe(2);
   });
 
@@ -145,5 +146,12 @@ describe("the chosen section follows its month", () => {
     const after = bedSections(moved, spanOf, 2026);
     const i = sectionAtMonth(after, month);
     expect(after[i].from <= 9 && 9 <= after[i].to).toBe(true);
+  });
+});
+
+describe("occupancy counts each cell once", () => {
+  it("two partly overlapping rects: their union", () => {
+    const b = grid([{ ...at(0, 0, "potato"), spanX: 2, spanY: 1 }, { ...at(1, 0, "kale"), spanX: 1, spanY: 2 }]);
+    expect(occupiedCellCount(b)).toBe(3);
   });
 });

@@ -156,11 +156,14 @@ export function bedPlantTotal(bed: Bed, plantMap: Map<string, Plant> | null, gri
 
 /** Grid cells covered by plantings (sum of the span areas; one per cell in a grid bed). */
 export function occupiedCellCount(bed: Pick<Bed, "cells">, visible?: (c: CellPlanting) => boolean): number {
-  return bed.cells.reduce((s, c) => {
-    if (visible && !visible(c)) return s;
-    const { w, h } = rectOf(c);
-    return s + w * h;
-  }, 0);
+  // Each cell once: plantings that follow each other (or overlap) on the same ground do not add up.
+  const taken = new Set<string>();
+  for (const c of bed.cells) {
+    if (visible && !visible(c)) continue;
+    const { x, y, w, h } = rectOf(c);
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) taken.add(`${x + dx},${y + dy}`);
+  }
+  return taken.size;
 }
 
 /** The rect lies wholly in the bed (its area ends at the edge at the latest). */
