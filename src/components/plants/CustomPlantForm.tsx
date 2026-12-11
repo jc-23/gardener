@@ -14,12 +14,13 @@ import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants } from "@/hooks/usePlants";
-import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
+import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { endsAtFrost, isContinuousCropper } from "@/lib/season";
+import { propagationKind } from "@/lib/seedViability";
 import { useFormat } from "@/hooks/useFormat";
 import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 
@@ -80,6 +81,7 @@ interface Draft {
   harvestEnd: HarvestEnd;
   /** The plant's own continuous value: winter-hardy keeps it, so an unchanged form stores nothing. */
   continuousBase: boolean;
+  propagation: PropagationKind;
 }
 
 type HarvestEnd = "hardy" | "frost" | "continuous";
@@ -98,8 +100,10 @@ const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false,
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
-  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS,
+  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed",
 };
+
+const PROPAGATION_KINDS: readonly PropagationKind[] = ["seed", "tubers", "cloves", "other"];
 
 /** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
 const FAMILIES: PlantFamily[] = [...(Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other"), "other"];
@@ -119,6 +123,7 @@ function toDraft(p: Plant | undefined, num: (n: number) => string): Draft {
     sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
     viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
     viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
+    propagation: propagationKind(p),
   };
 }
 
@@ -143,8 +148,16 @@ function multisowFields(d: Draft): Pick<Plant, "multisow" | "multisowPerStation"
   };
 }
 
+/**
+ * Viability as stored: what was typed for seed; for planting stock the field is hidden,
+ * so the value the plant had (`initial`) stays and counts again when switched back to seed.
+ */
+function viabilityOf(d: Draft, initial: Draft): number | null {
+  return parsed(parseViabilityInput(d.propagation === "seed" ? d.viability : initial.viability));
+}
+
 /** The draft as the stored fields it edits, for comparing what changed. */
-function valuesOf(d: Draft): PlantFormValues {
+function valuesOf(d: Draft, initial: Draft): PlantFormValues {
   return {
     name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
@@ -152,7 +165,7 @@ function valuesOf(d: Draft): PlantFormValues {
     ...harvestEndFields(d.harvestEnd, d.continuousBase),
     family: d.family || undefined, ...sowingFields(d.sowing), ...multisowFields(d),
     sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
-    seedViabilityYears: parsed(parseViabilityInput(d.viability)),
+    seedViabilityYears: viabilityOf(d, initial), propagation: d.propagation,
   };
 }
 
@@ -220,7 +233,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
   const sowDepthError = parseDepthInput(draft.sowDepth) === "invalid" ? t("plants.form.depthError") : undefined;
   const plantDepthError = parseDepthInput(draft.plantDepth) === "invalid" ? t("plants.form.depthError") : undefined;
-  const viabilityError = parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
+  const viabilityError = draft.propagation === "seed" && parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
   const valid = name.length > 0 && !harvestError && !sowDepthError && !plantDepthError && !viabilityError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
     && draft.category !== "" && draft.family !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
@@ -257,11 +270,12 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       ...(showMultisow ? multisowFields(draft) : {}),
       sowDepthCm: parsed(parseDepthInput(draft.sowDepth)),
       plantDepthCm: parsed(parseDepthInput(draft.plantDepth)),
-      seedViabilityYears: parsed(parseViabilityInput(draft.viability)),
+      seedViabilityYears: viabilityOf(draft, initial),
+      propagation: draft.propagation,
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
-      const edited = applyEdits(base, valuesOf(initial), valuesOf(draft));
+      const edited = applyEdits(base, valuesOf(initial, initial), valuesOf(draft, initial));
       if (override) updateCustomPlant(builtin.id, edited);
       else addCustomPlant(edited);
       toast(t("plants.saved", { name }), "success");
@@ -274,7 +288,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       // seed saving) and, like a catalogue edit, every sowing value while the sowing is
       // untouched (the form shows one mode; many plants have both, berries neither).
       addCustomPlant(template
-        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial), valuesOf(draft)), displayName: name }
+        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
         : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
       onCreated?.(id);
@@ -453,7 +467,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
             </div>
           )}
         </div>
-        {/* Depths and seed viability: optional; an empty viability falls back to the catalogue (or 3 years). */}
+        {/* Depths, propagation and seed viability: an empty viability falls back to the catalogue (or 3 years); planting stock has none. */}
         <div className="grid gap-4">
           <div className="grid grid-cols-2 items-start gap-4">
             <Input
@@ -476,7 +490,13 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
               onChange={(e) => patch({ plantDepth: e.target.value })}
             />
           </div>
-          <Input
+          <Select
+            label={t("plants.form.propagation")}
+            value={draft.propagation}
+            onChange={(e) => patch({ propagation: e.target.value as PropagationKind })}
+            options={PROPAGATION_KINDS.map((k) => ({ value: k, label: t(`plants.form.propagationKinds.${k}`) }))}
+          />
+          {draft.propagation === "seed" && <Input
             label={t("plants.form.viabilityYears")}
             optional
             inputMode="numeric"
@@ -485,7 +505,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
             error={viabilityError}
             hint={viabilityError ? undefined : t("plants.form.viabilityHint")}
             onChange={(e) => patch({ viability: e.target.value.replace(/\s/g, "") })}
-          />
+          />}
         </div>
         {/* The two harvest days form a pair with their shared hint; spacing and row
             spacing are the second pair. */}

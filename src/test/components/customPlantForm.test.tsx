@@ -399,3 +399,68 @@ describe("CustomPlantForm depths and seed viability", () => {
   });
 
 });
+
+describe("CustomPlantForm propagation", () => {
+  const catalogue = (id: string) => (plantsData as Plant[]).find((p) => p.id === id)!;
+  const kind = () => screen.getByLabelText("plants.form.propagation");
+  const viability = () => screen.queryByLabelText(/plants.form.viabilityYears/);
+  const save = () => screen.getByRole("button", { name: "common.save" });
+
+  it("a new custom plant starts as seed", () => {
+    renderForm();
+    expect(kind()).toHaveValue("seed");
+  });
+
+  it("stores the chosen kind of a custom plant and hides the viability field for planting stock", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [rhubarb] });
+    renderForm({ plant: rhubarb });
+    expect(viability()).not.toBeNull();
+    await user.selectOptions(kind(), "tubers");
+    expect(viability()).toBeNull();
+    await user.click(save());
+    expect(useStore.getState().customPlants[0].propagation).toBe("tubers");
+  });
+
+  it("an invalid viability does not block saving once planting stock is chosen", async () => {
+    const user = userEvent.setup();
+    const own = { ...rhubarb, seedViabilityYears: 4 };
+    useStore.setState({ customPlants: [own] });
+    renderForm({ plant: own });
+    await user.clear(viability()!);
+    await user.type(viability()!, "20");
+    await user.selectOptions(kind(), "other");
+    expect(save()).toBeEnabled();
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ propagation: "other", seedViabilityYears: 4 });
+  });
+
+  it("a catalogue plant shows its built-in kind and stores nothing when unchanged", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: catalogue("potato") });
+    expect(kind()).toHaveValue("tubers");
+    await user.clear(spacing());
+    await user.type(spacing(), "35");
+    await user.click(save());
+    const saved = useStore.getState().customPlants[0];
+    expect(saved.spacingCm).toBe(35);
+    expect(saved.propagation).toBeUndefined();
+  });
+
+  it("a catalogue plant switched to seed stores it", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: catalogue("garlic") });
+    expect(kind()).toHaveValue("cloves");
+    await user.selectOptions(kind(), "seed");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0].propagation).toBe("seed");
+  });
+
+  it("an unknown stored kind starts as the built-in value", () => {
+    const odd = { ...rhubarb, propagation: "bulbs" as never };
+    useStore.setState({ customPlants: [odd] });
+    renderForm({ plant: odd });
+    expect(kind()).toHaveValue("seed");
+    expect(save()).toBeEnabled();
+  });
+});

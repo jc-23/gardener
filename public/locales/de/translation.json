@@ -981,7 +981,14 @@
       "depthError": "0–50 cm",
       "viabilityYears": "Keimfähigkeit (Jahre)",
       "viabilityHint": "Wie lange das Saatgut gut keimt. Leer = Standardwert.",
-      "viabilityError": "Ganze Jahre von 1 bis 15"
+      "viabilityError": "Ganze Jahre von 1 bis 15",
+      "propagation": "Vermehrung",
+      "propagationKinds": {
+        "seed": "Samen",
+        "tubers": "Knollen",
+        "cloves": "Zehen",
+        "other": "Anderes Pflanzgut"
+      }
     },
     "detail": {
       "today": "Heute",

@@ -56,8 +56,13 @@ export interface Plant {
   multisowBetweenRowsCm?: number;
   /** Own seed viability in years (1–15); overrides `seedSaving.seedViabilityYears`. Read through `viabilityYearsOf`. */
   seedViabilityYears?: number | null;
+  /** How the plant is propagated; missing = built-in list. Read through `propagationKind` (lib/seedViability). */
+  propagation?: PropagationKind;
   /** Sowing depth in cm, steps of 0.5; 0 = light germinator (do not cover). null = cleared on purpose. */
   sowDepthCm?: number | null;
   /** Planting depth in cm for sets, cloves, tubers, crowns and deep-set seedlings. null = cleared on purpose. */
   plantDepthCm?: number | null;
 }
+
+/** Seed, or planting stock: tubers, cloves, or other stock (runners, division, cuttings, crowns). */
+export type PropagationKind = "seed" | "tubers" | "cloves" | "other";
