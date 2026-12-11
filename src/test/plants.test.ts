@@ -3,6 +3,7 @@ import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import { readFileSync } from "node:fs";
 import { plantFamilyMap } from "@/data/plantFamilies";
+import { hasPlantSvg } from "@/components/ui/PlantIcon";
 
 const plants = plantsData as Plant[];
 
@@ -97,5 +98,11 @@ describe("new catalogue plants", () => {
     expect(mint.seedSaving).toBeUndefined();
     expect(locales.de.plants.catalog.mint.name).toBe("Pfefferminze");
     expect(locales.en.plants.catalog.mint.name).toBe("Peppermint");
+  });
+});
+
+describe("catalogue icons", () => {
+  it("every catalogue plant has an SVG icon", () => {
+    expect(plants.filter((p) => !hasPlantSvg(p.id)).map((p) => p.id)).toEqual([]);
   });
 });
