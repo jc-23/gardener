@@ -10,7 +10,8 @@ export function archiveOf(archives: SeasonArchive[], gardenId: string, year: num
   let best: SeasonArchive | undefined;
   for (const a of archives) {
     if (a.gardenId !== gardenId || a.season !== String(year)) continue;
-    if (!best || a.archivedAt > best.archivedAt) best = a;
+    // Compared as times: backups may carry other formats (milliseconds, UTC offsets).
+    if (!best || Date.parse(a.archivedAt) > Date.parse(best.archivedAt)) best = a;
   }
   return best;
 }
