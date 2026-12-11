@@ -943,7 +943,7 @@
     "spacingCaption": "Abstand {{value}}",
     "edit": {
       "catalogValues": "↺ Katalogwerte",
-      "editSection": "{{section}} bearbeiten",
+      "editSection": "{{section}} ändern",
       "description": "Beschreibung",
       "addDescription": "Beschreibung hinzufügen",
       "descriptionTooLong": "Höchstens 2000 Zeichen",

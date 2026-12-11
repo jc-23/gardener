@@ -976,7 +976,7 @@
     "spacingCaption": "Espacement {{value}}",
     "edit": {
       "catalogValues": "↺ Valeurs du catalogue",
-      "editSection": "Modifier : {{section}}",
+      "editSection": "Changer : {{section}}",
       "description": "Description",
       "addDescription": "Ajouter une description",
       "descriptionTooLong": "2000 caractères au maximum",

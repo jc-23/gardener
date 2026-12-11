@@ -976,7 +976,7 @@
     "spacingCaption": "Marco {{value}}",
     "edit": {
       "catalogValues": "↺ Valores del catálogo",
-      "editSection": "Editar: {{section}}",
+      "editSection": "Cambiar: {{section}}",
       "description": "Descripción",
       "addDescription": "Añadir descripción",
       "descriptionTooLong": "Como máximo 2000 caracteres",

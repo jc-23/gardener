@@ -943,7 +943,7 @@
     "spacingCaption": "Spacing {{value}}",
     "edit": {
       "catalogValues": "↺ Catalogue values",
-      "editSection": "Edit {{section}}",
+      "editSection": "Change {{section}}",
       "description": "Description",
       "addDescription": "Add description",
       "descriptionTooLong": "At most 2000 characters",

@@ -15,7 +15,7 @@ beforeEach(() => useStore.setState({ customPlants: [] }));
 
 describe("changedFields", () => {
   it("compares lists as sets and objects by value", () => {
-    expect(changedFields(garlic, { companions: [...garlic.companions].reverse() })).toEqual({});
+    expect(changedFields(garlic, { companions: garlic.companions.toReversed() })).toEqual({});
     expect(changedFields(garlic, { seedSaving: { ...garlic.seedSaving! } })).toEqual({});
     expect(changedFields(garlic, { companions: [...garlic.companions, "lettuce"] })).toEqual({ companions: [...garlic.companions, "lettuce"] });
   });
