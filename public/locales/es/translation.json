@@ -2052,7 +2052,8 @@
       "source": "Origen",
       "year": "Año de la semilla",
       "viability": "Viabilidad",
-      "cost": "Precio"
+      "cost": "Precio",
+      "total": "Total"
     }
   },
   "soil": {

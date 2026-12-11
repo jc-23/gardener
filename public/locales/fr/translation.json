@@ -2052,7 +2052,8 @@
       "source": "Provenance",
       "year": "Année des semences",
       "viability": "Faculté germinative",
-      "cost": "Prix"
+      "cost": "Prix",
+      "total": "Total"
     }
   },
   "soil": {

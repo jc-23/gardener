@@ -5,7 +5,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { usePlantMap } from "@/hooks/usePlants";
 import { useFormat } from "@/hooks/useFormat";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
-import { DataBody, DataRow, DataTable, NameCell, SortableHead, Td } from "@/components/ui/DataTable";
+import { DataBody, DataFoot, DataRow, DataTable, NameCell, SortableHead, Td } from "@/components/ui/DataTable";
 import { nextSort, type SortState } from "@/lib/tableSort";
 import { sortSeeds, type SeedRow, type SeedSortKey } from "@/lib/seedTableSort";
 import type { Viability } from "@/lib/seedViability";
@@ -44,6 +44,8 @@ export const SeedTable = memo(function SeedTable({ rows, onOpen, actionsFor, sta
     () => (s: SeedItem) => (s.source === "shop" && s.shopName ? s.shopName : t(`seeds.sources.${s.source}`)),
     [t],
   );
+  // The value of what is shown, after search and filter; no row without any price.
+  const total = rows.reduce((sum, r) => sum + (r.seed.cost ?? 0), 0);
   const sorted = useMemo(() => sortSeeds(rows, sort.key, sort.dir, getPlantName, sourceOf), [rows, sort, getPlantName, sourceOf]);
 
   return (
@@ -76,6 +78,13 @@ export const SeedTable = memo(function SeedTable({ rows, onOpen, actionsFor, sta
           );
         })}
       </DataBody>
+      {total > 0 && (
+        <DataFoot>
+          <td colSpan={COLUMNS.length - 1} className="px-3 py-2">{t("seeds.table.total")}</td>
+          {/* The menu column stays empty; the sum sits under "Preis". */}
+          <td colSpan={2} className="whitespace-nowrap py-2 pr-[60px] pl-3 text-right tabular-nums">{formatCurrency(total)}</td>
+        </DataFoot>
+      )}
     </DataTable>
   );
 });

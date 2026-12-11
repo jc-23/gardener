@@ -65,6 +65,15 @@ export function DataBody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-gray-100 dark:divide-white/5">{children}</tbody>;
 }
 
+/** A closing row (e.g. a sum) that stays at the bottom edge while the table scrolls, like the header at the top. */
+export function DataFoot({ children }: { children: ReactNode }) {
+  return (
+    <tfoot className="sticky bottom-0 z-10 bg-gray-50 font-medium text-gray-900 shadow-[inset_0_1px_0_theme(colors.gray.200)] dark:bg-gray-800 dark:text-gray-100 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]">
+      <tr>{children}</tr>
+    </tfoot>
+  );
+}
+
 /** The whole row opens its item; the name cell carries the button for keyboard and screen readers. */
 export function DataRow({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return <tr onClick={onClick} className="cursor-pointer hover:bg-gray-50/80 dark:hover:bg-white/5">{children}</tr>;
