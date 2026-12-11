@@ -1,6 +1,7 @@
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import { MAX_PER_STATION } from "@/lib/multisow";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { movedCatalogId } from "@/lib/catalogMigration";
 
 /** Block fields of a free bed's cell; only the keys that are set are written. */
 export interface SharedCellExtra {
@@ -153,7 +154,12 @@ export function importTemplateToStore(
     const newBed = currentGarden?.beds[currentGarden.beds.length - 1];
     if (newBed) {
       // Old links may carry plantings over the edge of a free bed: they come into the bed.
-      const cells = bed.cells.map((shared) => sharedToCell(shared, bed.w, bed.h, bed.layout === "free"));
+      const cells = bed.cells.map((shared) => {
+        const cell = sharedToCell(shared, bed.w, bed.h, bed.layout === "free");
+        // Old links may name own plants that are catalogue plants now.
+        const moved = movedCatalogId(cell.plantId);
+        return moved ? { ...cell, plantId: moved } : cell;
+      });
       const [inBed] = normalizeFreeBedEdges([{ beds: [{ ...newBed, cells }] } as Garden]);
       for (const cell of inBed.beds[0].cells) setCell(gardenId, newBed.id, cell);
     }

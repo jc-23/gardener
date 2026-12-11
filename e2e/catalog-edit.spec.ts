@@ -45,4 +45,28 @@ test.describe("catalogue plant editing", () => {
     await page.getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).last().click();
     await expect(rowSpacing).toHaveText(/^75\s*cm$/);
   });
+
+  test("edit the onion's sowing depth with a decimal comma", async ({ page }) => {
+    await seed(page);
+    await page.goto("/#/plants?plant=onion");
+    const main = page.locator("main");
+    await expect(main.getByText("Saattiefe 1 cm")).toBeVisible({ timeout: 10_000 });
+    await expect(main.getByText("Pflanztiefe 2 cm")).toBeVisible();
+
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Saattiefe/).fill("1,5");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(main.getByText("Saattiefe 1,5 cm")).toBeVisible();
+  });
+
+  test("opening the form does not jump into an empty optional field", async ({ page }) => {
+    await seed(page);
+    await page.goto("/#/plants?plant=corn");
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { name: "Mais" })).toBeVisible({ timeout: 10_000 });
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    // Corn has no planting depth: the empty optional field must not take the focus.
+    await expect(page.getByRole("dialog").getByLabel("Name")).toBeFocused();
+  });
 });

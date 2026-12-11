@@ -560,7 +560,14 @@
       "fixed": {
         "container": "Pot: renew the soil each year instead of rotating",
         "perennial": "Perennial crop – no rotation"
-      }
+      },
+      "examples": {
+        "heavy": "e.g. tomato, potato, cabbage, leek, squash, corn",
+        "medium": "e.g. carrot, beetroot, lettuce, onion, kohlrabi",
+        "light": "e.g. radish, lamb's lettuce, rocket, herbs",
+        "improver": "bean, pea"
+      },
+      "free": "free choice"
     },
     "families": {
       "solanaceae": "Nightshades",
@@ -576,8 +583,13 @@
       "rosaceae": "Rose family",
       "ericaceae": "Heath family",
       "grossulariaceae": "Gooseberry family",
-      "other": "Other",
-      "caprifoliaceae": "Valerian family"
+      "caprifoliaceae": "Valerian family",
+      "malvaceae": "Mallow family",
+      "boraginaceae": "Borage family",
+      "urticaceae": "Nettle family",
+      "papaveraceae": "Poppy family",
+      "polygonaceae": "Knotweed family",
+      "other": "Other"
     },
     "sheetMore": "Details, variety & notes",
     "sheetLess": "Show less",
@@ -801,8 +813,8 @@
         "description": "Quick-growing root vegetable. Both roots and greens are edible."
       },
       "mint": {
-        "name": "Mint",
-        "description": "Vigorous perennial herb. Best grown in containers to prevent spreading."
+        "name": "Peppermint",
+        "description": "Perennial herb that is propagated only by division, runners or cuttings. Spreads vigorously, best grown with a root barrier."
       },
       "rosemary": {
         "name": "Rosemary",
@@ -851,6 +863,82 @@
       "winter_purslane": {
         "name": "Winter purslane",
         "description": "Hardy salad green with succulent leaves. Sow in August and September, under glass until the end of October; harvest into spring."
+      },
+      "chamomile": {
+        "name": "German chamomile",
+        "description": "Annual tea herb with fragrant flowers. Light germinator; pick the flower heads several times and dry them."
+      },
+      "annual_mallow": {
+        "name": "Annual mallow",
+        "description": "Annual mallow with large funnel-shaped flowers from July to October. Best direct sown; dislikes transplanting."
+      },
+      "mauritanian_mallow": {
+        "name": "Mauritanian mallow",
+        "description": "Vigorous short-lived mallow with dark purple flowers from June to October. Flowers and leaves are edible and good for tea."
+      },
+      "land_cress": {
+        "name": "Land cress",
+        "description": "Hardy, peppery leaf salad sown in late summer. Gives fresh greens all through winter."
+      },
+      "herb_fennel": {
+        "name": "Herb fennel",
+        "description": "Tall herb with feathery leaves and aromatic seeds. Needs deep soil; keep away from coriander, marjoram and hyssop."
+      },
+      "garden_cress": {
+        "name": "Garden cress",
+        "description": "Very fast, peppery cress ready in one to two weeks. Re-sow every seven to ten days."
+      },
+      "sage": {
+        "name": "Sage",
+        "description": "Hardy evergreen sub-shrub for a sunny, fairly dry spot. Prune lightly after spring growth."
+      },
+      "clary_sage": {
+        "name": "Clary sage",
+        "description": "Aromatic biennial sage with tall flower spikes. Flowers in its second year and self-sows readily."
+      },
+      "asian_greens": {
+        "name": "Asian greens",
+        "description": "Collective entry for spicy Asian leaf greens such as mustards or mizuna. Fast growing, picked as baby leaf or cut-and-come-again."
+      },
+      "borage": {
+        "name": "Borage",
+        "description": "Annual bee magnet with edible blue flowers. Self-sows and likes moist, humus-rich soil."
+      },
+      "nettle": {
+        "name": "Stinging nettle",
+        "description": "Perennial wild green for leaves and liquid manure. Spreads by runners, so keep it contained."
+      },
+      "california_poppy": {
+        "name": "California poppy",
+        "description": "Undemanding flower with bright orange blooms. Light germinator, sow in place; tolerates drought and self-seeds."
+      },
+      "cornflower": {
+        "name": "Cornflower",
+        "description": "Native wildflower with bright blue flowers. Self-seeds and is good for bees; petals are edible as garnish."
+      },
+      "rhubarb": {
+        "name": "Rhubarb",
+        "description": "Vigorous perennial that stays in place for many years. Harvest only the stalks, and stop around midsummer."
+      },
+      "melon": {
+        "name": "Melon",
+        "description": "Heat-loving sweet melon. Start indoors and plant in a greenhouse or a warm, sheltered spot."
+      },
+      "marigold": {
+        "name": "Marigold",
+        "description": "Very frost-tender flower planted out after the last frost. Helps against root nematodes and attracts beneficial insects."
+      },
+      "calendula": {
+        "name": "Calendula",
+        "description": "Easy summer flower with orange blooms until autumn. Petals are edible; likes a sunny spot."
+      },
+      "palm_kale": {
+        "name": "Lacinato kale",
+        "description": "Aromatic black kale with dark, puckered leaves. Grows fast and can be picked leaf by leaf into winter."
+      },
+      "leaf_lettuce": {
+        "name": "Leaf lettuce",
+        "description": "Forms no head; outer leaves are picked again and again. Ready early and productive until it bolts."
       }
     },
     "customIcon": "Icon",
@@ -888,6 +976,10 @@
       "multisowBetweenRowsCm": "Spacing between rows (cm)",
       "harvestMin": "Harvest from (days)",
       "harvestMax": "Harvest until (days)",
+      "harvestEnd": "Harvest end",
+      "harvestEndHardy": "after its growing time (winter-hardy)",
+      "harvestEndFrost": "after its growing time, at the first frost at the latest",
+      "harvestEndContinuous": "bears until the first frost (continuous harvest)",
       "harvestError": "Must not be less than the earliest value.",
       "namePlaceholder": "e.g. Ginger",
       "daysAfterSowing": "Both counted from sowing.",
@@ -907,7 +999,30 @@
       "weeksAfter_other": "{{count}} weeks after the last frost",
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
-      "iconNeutral": "Neutral"
+      "iconNeutral": "Neutral",
+      "sowDepthCm": "Sowing depth (cm)",
+      "plantDepthCm": "Planting depth (cm)",
+      "sowDepthHint": "0 = needs light (do not cover)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Seed viability (years)",
+      "viabilityHint": "How long the seed germinates well. Empty = default.",
+      "viabilityError": "Whole years from 1 to 15",
+      "propagation": "Propagation",
+      "propagationKinds": {
+        "seed": "Seed",
+        "tubers": "Tubers",
+        "cloves": "Cloves",
+        "other": "Other planting stock"
+      },
+      "feeder": "Nutrient demand",
+      "feederFromFamily": "From the family ({{feeder}})",
+      "feeders": {
+        "heavy": "Heavy feeder",
+        "medium": "Medium feeder",
+        "light": "Light feeder",
+        "improver": "Soil improver",
+        "none": "Does not count (companion plant)"
+      }
     },
     "detail": {
       "today": "Today",
@@ -945,6 +1060,8 @@
       "viability_other": "Viable for {{count}} years",
       "isolation": "Isolation distance {{distance}} m",
       "harvestDaysUnit": "days",
+      "endsAtFrost": "Ends at the first frost",
+      "continuousToFrost": "Bears until the first frost",
       "yourStock": "Your stock",
       "openField": "Open field",
       "seasonFor": "Dates for",
@@ -957,11 +1074,48 @@
       "yieldPerPlant": "≈ {{value}} per plant",
       "frostHarvest": "Frost from {{date}} – harvest now",
       "stockEmpty": "{{plant}} isn't in a bed yet, and there are no harvests or seeds.",
-      "sameBedConflict": "Same bed · {{plants}}"
+      "sameBedConflict": "Same bed · {{plants}}",
+      "sowDepth": "Sowing depth {{value}} cm",
+      "plantDepth": "Planting depth {{value}} cm",
+      "lightGerminator": "Needs light – do not cover",
+      "feeder": "Nutrient demand: {{feeder}}",
+      "feederNone": "Does not count for crop rotation",
+      "pause_one": "Rotation break {{count}} year ({{family}})",
+      "pause_other": "Rotation break {{count}} years ({{family}})",
+      "noPause": "no rotation break",
+      "perennialNoRotation": "Perennial, no crop rotation"
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",
-    "spacingCaption": "Spacing {{value}}"
+    "spacingCaption": "Spacing {{value}}",
+    "edit": {
+      "catalogValues": "↺ Catalogue values",
+      "editSection": "Change {{section}}",
+      "description": "Description",
+      "addDescription": "Add description",
+      "descriptionTooLong": "At most 2000 characters",
+      "partners": "Companions",
+      "goodPartners": "Good neighbours",
+      "badPartners": "Unfavourable neighbours",
+      "addGood": "Find a good neighbour",
+      "addBad": "Find an unfavourable neighbour",
+      "fromOther": "from {{name}}",
+      "blocked": "already under {{side}}",
+      "removePartner": "Remove {{name}}",
+      "yield": "Yield and nutrition",
+      "yieldKg": "Yield (kg/m²)",
+      "kcal": "Energy per 100 g (kcal)",
+      "protein": "Protein per 100 g (g)",
+      "vitaminC": "Vitamin C per 100 g (mg)",
+      "fiber": "Fibre per 100 g (g)",
+      "rangeError": "Enter a number from {{min}} to {{max}}",
+      "storage": "Storage and seed saving",
+      "preservation": "Preservation",
+      "seedDifficulty": "Seed saving",
+      "noDifficulty": "Not specified",
+      "isolationM": "Isolation distance (m)",
+      "noStorageInfo": "No details"
+    }
   },
   "weather": {
     "title": "Weather",

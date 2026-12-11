@@ -21,6 +21,7 @@ import type { Plant } from "@/types/plant";
 import plantsData from "@/data/plants.json";
 import { standing } from "@/lib/sequence";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { migrateCatalogIds } from "@/lib/catalogMigration";
 
 export type AppStore = SettingsSlice & GardenSlice & TaskSlice & HarvestSlice & JournalSlice & WeatherSlice & CustomPlantsSlice & ExpenseSlice & SeedSlice & SoilSlice & PestSlice & WaterSlice & LivestockSlice & PantrySlice & {
   seasonArchives: SeasonArchive[];
@@ -103,7 +104,7 @@ export const useStore = create<AppStore>()(
     }),
     {
       name: "gardener-storage",
-      version: 5,
+      version: 6,
       // Synchronous in the browser; on native the first read may come from the file mirror.
       storage: createJSONStorage(() => withNativeRestore(safeLocalStorage)),
       // Only data is persisted — actions are functions and would be dropped by
@@ -138,7 +139,8 @@ export const useStore = create<AppStore>()(
         // half-finished migration still renders.
         // v5: plantings of free beds lie wholly in the bed; older ones over the edge come in.
         if (version < 5 && state.gardens) state.gardens = normalizeFreeBedEdges(state.gardens);
-        return state as AppStore;
+        // v6: Tobi's own plants that became catalogue plants move to the catalogue ids (idempotent).
+        return migrateCatalogIds(state as AppStore);
       },
     }
   )

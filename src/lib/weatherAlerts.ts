@@ -3,7 +3,7 @@ import type { Bed, GreenhouseConfig } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { addDays } from "date-fns";
 import { hasSuccession } from "@/lib/sequence";
-import { HARVEST_GRACE_DAYS, plantedHarvestWindow } from "@/lib/season";
+import { HARVEST_GRACE_DAYS, endsAtFrost, plantedHarvestWindow } from "@/lib/season";
 import type { Plant, WaterNeed } from "@/types/plant";
 import type { AlertConfig } from "@/store/settingsSlice";
 
@@ -125,7 +125,8 @@ export interface BedFrostRisk {
  * Single source of "which crops does this frost hurt": the frost pins on the
  * garden map, "Betroffen sind …" on the weather page and the frost hint on
  * "Heute" all read it. A bed is at risk when the frost reaches it **and** it
- * holds at least one frost-tender crop — winter-hardy beds get no pin.
+ * holds at least one crop whose harvest ends at the first frost (`endsAtFrost`) —
+ * winter-hardy beds get no pin.
  */
 export function frostRiskByBed(
   beds: Bed[],
@@ -145,7 +146,8 @@ export function frostRiskByBed(
     const sequence = hasSuccession(bed);
     for (const c of bed.cells) {
       const plant = plantMap.get(c.plantId);
-      if (!plant || ids.includes(plant.id) || !isFrostSensitive(plant)) continue;
+      // Frost hardiness at harvest from the plant: hardy crops (leek, kale …) stay calm.
+      if (!plant || ids.includes(plant.id) || !endsAtFrost(plant)) continue;
       // Judged by the frost nights: a planting cleared before the first, or (in a bed with a crop sequence)
       // planted only after the last, is not at risk.
       if (season && c.clearedDate && c.clearedDate <= firstNight) continue;

@@ -560,7 +560,14 @@
       "fixed": {
         "container": "Kübel: Erde jährlich erneuern statt Fruchtfolge",
         "perennial": "Dauerkultur – keine Fruchtfolge"
-      }
+      },
+      "examples": {
+        "heavy": "z. B. Tomate, Kartoffel, Kohl, Lauch, Kürbis, Mais",
+        "medium": "z. B. Möhre, Rote Bete, Salat, Zwiebel, Kohlrabi",
+        "light": "z. B. Radieschen, Feldsalat, Rucola, Kräuter",
+        "improver": "Bohne, Erbse"
+      },
+      "free": "freie Wahl"
     },
     "families": {
       "solanaceae": "Nachtschattengewächse",
@@ -576,8 +583,13 @@
       "rosaceae": "Rosengewächse",
       "ericaceae": "Heidekrautgewächse",
       "grossulariaceae": "Stachelbeergewächse",
-      "other": "Sonstige",
-      "caprifoliaceae": "Baldrian- und Geißblattgewächse"
+      "caprifoliaceae": "Baldrian- und Geißblattgewächse",
+      "malvaceae": "Malvengewächse",
+      "boraginaceae": "Raublattgewächse",
+      "urticaceae": "Brennnesselgewächse",
+      "papaveraceae": "Mohngewächse",
+      "polygonaceae": "Knöterichgewächse",
+      "other": "Sonstige"
     },
     "sheetMore": "Details, Sorte & Notizen",
     "sheetLess": "Weniger anzeigen",
@@ -801,8 +813,8 @@
         "description": "Schnell wachsendes Wurzelgemüse. Knolle und Blätter sind essbar."
       },
       "mint": {
-        "name": "Minze",
-        "description": "Wuchsfreudiges mehrjähriges Kraut. Am besten im Topf halten."
+        "name": "Pfefferminze",
+        "description": "Mehrjähriges Kraut, das nur über Teilung, Ausläufer oder Stecklinge vermehrt wird. Wuchert stark, am besten mit Wurzelsperre."
       },
       "rosemary": {
         "name": "Rosmarin",
@@ -851,6 +863,82 @@
       "winter_purslane": {
         "name": "Winterportulak",
         "description": "Winterharter Blattsalat mit fleischigen Blättern. Aussaat August bis September, unter Glas bis Ende Oktober; Ernte bis ins Frühjahr."
+      },
+      "chamomile": {
+        "name": "Kamille",
+        "description": "Einjährige Teepflanze mit duftenden Blüten. Lichtkeimer, die Blüten werden mehrfach gepflückt und getrocknet."
+      },
+      "annual_mallow": {
+        "name": "Sommermalve",
+        "description": "Einjährige Malve mit großen, trichterförmigen Blüten von Juli bis Oktober. Am besten direkt säen, verträgt Verpflanzen schlecht."
+      },
+      "mauritanian_mallow": {
+        "name": "Mauretanische Malve",
+        "description": "Kräftige, kurzlebige Malve mit dunkelvioletten Blüten, Juni bis Oktober. Blüten und Blätter sind essbar und für Tee nutzbar."
+      },
+      "land_cress": {
+        "name": "Barbarakraut",
+        "description": "Winterharter Blattsalat mit kresseartigem Geschmack. Im August gesät, liefert er den ganzen Winter frisches Grün."
+      },
+      "herb_fennel": {
+        "name": "Gewürzfenchel",
+        "description": "Hohes, mehrjähriges Kraut mit feinem Laub und aromatischen Samen. Bildet keine Knolle und braucht tiefgründigen Boden."
+      },
+      "garden_cress": {
+        "name": "Gartenkresse",
+        "description": "Sehr schnelle, scharfe Kresse, schon nach ein bis zwei Wochen erntereif. Alle sieben bis zehn Tage nachsäen."
+      },
+      "sage": {
+        "name": "Salbei",
+        "description": "Mehrjähriger Halbstrauch fürs sonnige, eher trockene Beet. Nach dem Austrieb leicht zurückschneiden."
+      },
+      "clary_sage": {
+        "name": "Muskatellersalbei",
+        "description": "Zweijähriger, würzig duftender Salbei mit großen Blütenständen. Blüht im zweiten Jahr und sät sich gern selbst aus."
+      },
+      "asian_greens": {
+        "name": "Asiasalat",
+        "description": "Sammelposten für würzige asiatische Blattsalate wie Senf oder Mizuna. Schnell wachsend, als Babyleaf oder zum Schnitt."
+      },
+      "borage": {
+        "name": "Borretsch",
+        "description": "Einjährige Bienenweide mit essbaren blauen Blüten. Sät sich selbst aus und mag humusreichen, feuchten Boden."
+      },
+      "nettle": {
+        "name": "Brennnessel",
+        "description": "Mehrjähriges Wildgemüse für Blätter und Jauche. Breitet sich über Ausläufer aus und steht am besten eingegrenzt."
+      },
+      "california_poppy": {
+        "name": "Kalifornischer Mohn",
+        "description": "Genügsame Blume mit leuchtend orangen Blüten. Lichtkeimer, direkt säen; verträgt Trockenheit und sät sich selbst aus."
+      },
+      "cornflower": {
+        "name": "Wilde Kornblume",
+        "description": "Heimische Wildblume mit leuchtend blauen Blüten. Sät sich selbst aus, nützlich für Bienen; Blüten essbar als Dekoration."
+      },
+      "rhubarb": {
+        "name": "Rhabarber",
+        "description": "Kräftige Staude, die viele Jahre am selben Platz steht. Nur die Stiele ernten, nie nach dem 24. Juni."
+      },
+      "melon": {
+        "name": "Melone",
+        "description": "Wärmeliebende Frucht, etwa Zuckermelone. Im Haus vorziehen und ins Gewächshaus oder an einen warmen, geschützten Platz pflanzen."
+      },
+      "marigold": {
+        "name": "Tagetes",
+        "description": "Sehr frostempfindliche Blume, die nach den Eisheiligen ausgepflanzt wird. Wirkt gegen Wurzelnematoden und zieht Nützlinge an."
+      },
+      "calendula": {
+        "name": "Ringelblume",
+        "description": "Pflegeleichte Sommerblume mit orangen Blüten, blüht bis in den Herbst. Blütenblätter sind essbar, der Standort sollte sonnig sein."
+      },
+      "palm_kale": {
+        "name": "Palmkohl",
+        "description": "Aromatischer Schwarzkohl mit dunklen, gekrausten Blättern. Wächst schnell und lässt sich bis in den Winter blattweise ernten."
+      },
+      "leaf_lettuce": {
+        "name": "Pflücksalat",
+        "description": "Bildet keinen Kopf, die Blätter werden laufend von außen gepflückt. Früh erntereif und lange beerntbar, bis er schießt."
       }
     },
     "customIcon": "Symbol",
@@ -888,6 +976,10 @@
       "multisowBetweenRowsCm": "Abstand zwischen den Reihen (cm)",
       "harvestMin": "Ernte ab (Tage)",
       "harvestMax": "Ernte bis (Tage)",
+      "harvestEnd": "Ernteende",
+      "harvestEndHardy": "nach der Kulturdauer (winterhart)",
+      "harvestEndFrost": "nach der Kulturdauer, spätestens beim ersten Frost",
+      "harvestEndContinuous": "trägt bis zum ersten Frost (Dauerernte)",
       "harvestError": "Darf nicht kleiner sein als der früheste Wert.",
       "namePlaceholder": "z. B. Ingwer",
       "daysAfterSowing": "Beide gezählt ab der Aussaat.",
@@ -907,7 +999,30 @@
       "weeksAfter_other": "{{count}} Wochen nach dem letzten Frost",
       "categoryChoose": "Kategorie wählen …",
       "timingChoose": "Zeitpunkt wählen …",
-      "iconNeutral": "Neutral"
+      "iconNeutral": "Neutral",
+      "sowDepthCm": "Saattiefe (cm)",
+      "plantDepthCm": "Pflanztiefe (cm)",
+      "sowDepthHint": "0 = Lichtkeimer (nicht bedecken)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Keimfähigkeit (Jahre)",
+      "viabilityHint": "Wie lange das Saatgut gut keimt. Leer = Standardwert.",
+      "viabilityError": "Ganze Jahre von 1 bis 15",
+      "propagation": "Vermehrung",
+      "propagationKinds": {
+        "seed": "Samen",
+        "tubers": "Knollen",
+        "cloves": "Zehen",
+        "other": "Anderes Pflanzgut"
+      },
+      "feeder": "Nährstoffbedarf",
+      "feederFromFamily": "Aus der Familie ({{feeder}})",
+      "feeders": {
+        "heavy": "Starkzehrer",
+        "medium": "Mittelzehrer",
+        "light": "Schwachzehrer",
+        "improver": "Bodenverbesserer",
+        "none": "Zählt nicht (Begleitpflanze)"
+      }
     },
     "detail": {
       "today": "Heute",
@@ -945,6 +1060,8 @@
       "viability_other": "{{count}} Jahre keimfähig",
       "isolation": "Isolationsabstand {{distance}} m",
       "harvestDaysUnit": "Tagen",
+      "endsAtFrost": "Endet mit dem ersten Frost",
+      "continuousToFrost": "Trägt bis zum ersten Frost",
       "yourStock": "Dein Bestand",
       "openField": "Freiland",
       "seasonFor": "Termine für",
@@ -957,11 +1074,48 @@
       "yieldPerPlant": "≈ {{value}} pro Pflanze",
       "frostHarvest": "Frost ab {{date}} – jetzt abernten",
       "stockEmpty": "Noch nicht im Beet, ohne erfasste Ernte und ohne Saatgut.",
-      "sameBedConflict": "Im selben Beet · {{plants}}"
+      "sameBedConflict": "Im selben Beet · {{plants}}",
+      "sowDepth": "Saattiefe {{value}} cm",
+      "plantDepth": "Pflanztiefe {{value}} cm",
+      "lightGerminator": "Lichtkeimer – nicht bedecken",
+      "feeder": "Nährstoffbedarf: {{feeder}}",
+      "feederNone": "Zählt nicht für die Fruchtfolge",
+      "pause_one": "Anbaupause {{count}} Jahr ({{family}})",
+      "pause_other": "Anbaupause {{count}} Jahre ({{family}})",
+      "noPause": "keine Anbaupause",
+      "perennialNoRotation": "Mehrjährig, keine Fruchtfolge"
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",
-    "spacingCaption": "Abstand {{value}}"
+    "spacingCaption": "Abstand {{value}}",
+    "edit": {
+      "catalogValues": "↺ Katalogwerte",
+      "editSection": "{{section}} ändern",
+      "description": "Beschreibung",
+      "addDescription": "Beschreibung hinzufügen",
+      "descriptionTooLong": "Höchstens 2000 Zeichen",
+      "partners": "Partner",
+      "goodPartners": "Gute Nachbarn",
+      "badPartners": "Ungünstige Nachbarn",
+      "addGood": "Guten Nachbarn suchen",
+      "addBad": "Ungünstigen Nachbarn suchen",
+      "fromOther": "von {{name}}",
+      "blocked": "steht schon bei {{side}}",
+      "removePartner": "{{name}} entfernen",
+      "yield": "Ertrag und Nährwerte",
+      "yieldKg": "Ertrag (kg/m²)",
+      "kcal": "Energie je 100 g (kcal)",
+      "protein": "Eiweiß je 100 g (g)",
+      "vitaminC": "Vitamin C je 100 g (mg)",
+      "fiber": "Ballaststoffe je 100 g (g)",
+      "rangeError": "Bitte eine Zahl von {{min}} bis {{max}}",
+      "storage": "Lagerung und Samengewinnung",
+      "preservation": "Haltbarmachung",
+      "seedDifficulty": "Samengewinnung",
+      "noDifficulty": "Keine Angabe",
+      "isolationM": "Isolationsabstand (m)",
+      "noStorageInfo": "Keine Angaben"
+    }
   },
   "weather": {
     "title": "Wetter",

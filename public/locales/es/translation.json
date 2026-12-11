@@ -585,7 +585,14 @@
       "fixed": {
         "container": "Maceta: renueva el sustrato cada año en lugar de rotar",
         "perennial": "Cultivo perenne: sin rotación"
-      }
+      },
+      "examples": {
+        "heavy": "p. ej. tomate, patata, col, puerro, calabaza, maíz",
+        "medium": "p. ej. zanahoria, remolacha, lechuga, cebolla, colinabo",
+        "light": "p. ej. rábano, canónigos, rúcula, hierbas",
+        "improver": "judía, guisante"
+      },
+      "free": "libre elección"
     },
     "families": {
       "solanaceae": "Solanáceas",
@@ -601,8 +608,13 @@
       "rosaceae": "Rosáceas",
       "ericaceae": "Ericáceas",
       "grossulariaceae": "Grosulariáceas",
-      "other": "Otras",
-      "caprifoliaceae": "Valerianáceas"
+      "caprifoliaceae": "Valerianáceas",
+      "malvaceae": "Malváceas",
+      "boraginaceae": "Boragináceas",
+      "urticaceae": "Urticáceas",
+      "papaveraceae": "Papaveráceas",
+      "polygonaceae": "Poligonáceas",
+      "other": "Otras"
     },
     "sheetMore": "Detalles, variedad y notas",
     "sheetLess": "Mostrar menos",
@@ -829,8 +841,8 @@
         "description": "Hortaliza de raíz de crecimiento rápido. Tanto las raíces como las hojas son comestibles."
       },
       "mint": {
-        "name": "Menta",
-        "description": "Hierba perenne vigorosa. Mejor cultivar en macetas para evitar que se expanda."
+        "name": "Menta piperita",
+        "description": "Hierba perenne que solo se multiplica por división, estolones o esquejes. Muy invasora, mejor con barrera antirraíces."
       },
       "rosemary": {
         "name": "Romero",
@@ -879,6 +891,82 @@
       "winter_purslane": {
         "name": "Verdolaga de invierno",
         "description": "Verdura de hoja resistente a las heladas, de hojas carnosas. Siembra en agosto y septiembre, bajo cristal hasta finales de octubre; cosecha hasta la primavera."
+      },
+      "chamomile": {
+        "name": "Manzanilla",
+        "description": "Planta anual para infusión de flores aromáticas. Germina con luz; se recolectan las flores en varias pasadas y se secan."
+      },
+      "annual_mallow": {
+        "name": "Malva de verano",
+        "description": "Malva anual de grandes flores en embudo de julio a octubre. Mejor sembrar en su sitio; no tolera bien el trasplante."
+      },
+      "mauritanian_mallow": {
+        "name": "Malva de Mauritania",
+        "description": "Malva vigorosa y de vida corta con flores púrpura oscuro de junio a octubre. Flores y hojas comestibles, útiles para infusión."
+      },
+      "land_cress": {
+        "name": "Berro de tierra",
+        "description": "Hoja de ensalada rústica de sabor a berro, sembrada en agosto. Da verdor fresco todo el invierno."
+      },
+      "herb_fennel": {
+        "name": "Hinojo aromático",
+        "description": "Hierba alta de hojas plumosas y semillas aromáticas. Necesita suelo profundo; aléjala del cilantro, la mejorana y el hisopo."
+      },
+      "garden_cress": {
+        "name": "Berro de huerta",
+        "description": "Berro picante muy rápido, listo en una o dos semanas. Resiembra cada siete a diez días."
+      },
+      "sage": {
+        "name": "Salvia",
+        "description": "Subarbusto perenne para un sitio soleado y bastante seco. Pódelo ligeramente tras la brotación."
+      },
+      "clary_sage": {
+        "name": "Salvia romana",
+        "description": "Salvia bienal muy aromática de grandes espigas. Florece en el segundo año y se resiembra sola."
+      },
+      "asian_greens": {
+        "name": "Verduras asiáticas",
+        "description": "Entrada colectiva de hojas asiáticas picantes como mostazas o mizuna. Crecimiento rápido, se cosecha como hoja tierna o a corte."
+      },
+      "borage": {
+        "name": "Borraja",
+        "description": "Anual melífera de flores azules comestibles. Se resiembra sola y prefiere suelo húmedo y rico en humus."
+      },
+      "nettle": {
+        "name": "Ortiga mayor",
+        "description": "Hortaliza silvestre perenne para hojas y purín. Se extiende por rizomas, conviene delimitarla."
+      },
+      "california_poppy": {
+        "name": "Amapola de California",
+        "description": "Flor poco exigente de flores naranja intenso. Germina con luz, sembrar en su sitio; tolera la sequía y se resiembra."
+      },
+      "cornflower": {
+        "name": "Aciano",
+        "description": "Flor silvestre nativa de flores azul intenso. Se resiembra sola y atrae abejas; los pétalos son comestibles como decoración."
+      },
+      "rhubarb": {
+        "name": "Ruibarbo",
+        "description": "Perenne vigorosa que permanece muchos años en el mismo sitio. Se cosechan solo los tallos, hasta San Juan."
+      },
+      "melon": {
+        "name": "Melón",
+        "description": "Melón dulce amante del calor. Siembra en interior y trasplanta a invernadero o a un lugar cálido y protegido."
+      },
+      "marigold": {
+        "name": "Tagete",
+        "description": "Flor muy sensible a las heladas, que se planta tras la última helada. Ayuda contra los nematodos de la raíz y atrae insectos útiles."
+      },
+      "calendula": {
+        "name": "Caléndula",
+        "description": "Flor de verano fácil con flores naranjas hasta el otoño. Los pétalos son comestibles; prefiere sol."
+      },
+      "palm_kale": {
+        "name": "Col palmera",
+        "description": "Col negra aromática de hojas oscuras y rugosas. Crece rápido y se cosecha hoja a hoja hasta el invierno."
+      },
+      "leaf_lettuce": {
+        "name": "Lechuga de hoja",
+        "description": "No forma cogollo; se recogen las hojas exteriores una y otra vez. Cosecha temprana y larga hasta que espiga."
       }
     },
     "customIcon": "Icono",
@@ -917,6 +1005,10 @@
       "multisowBetweenRowsCm": "Distancia entre filas (cm)",
       "harvestMin": "Cosecha desde (días)",
       "harvestMax": "Cosecha hasta (días)",
+      "harvestEnd": "Fin de la cosecha",
+      "harvestEndHardy": "tras su ciclo de cultivo (resistente al invierno)",
+      "harvestEndFrost": "tras su ciclo de cultivo, como muy tarde con la primera helada",
+      "harvestEndContinuous": "produce hasta la primera helada (cosecha continua)",
       "harvestError": "No puede ser menor que el valor más temprano.",
       "namePlaceholder": "p. ej., jengibre",
       "daysAfterSowing": "Ambos contados desde la siembra.",
@@ -938,7 +1030,30 @@
       "weeksAfter_many": "{{count}} semanas después de la última helada",
       "categoryChoose": "Elige una categoría…",
       "timingChoose": "Elige el momento…",
-      "iconNeutral": "Neutro"
+      "iconNeutral": "Neutro",
+      "sowDepthCm": "Profundidad de siembra (cm)",
+      "plantDepthCm": "Profundidad de plantación (cm)",
+      "sowDepthHint": "0 = necesita luz (no cubrir)",
+      "depthError": "0–50 cm",
+      "viabilityYears": "Viabilidad de la semilla (años)",
+      "viabilityHint": "Cuánto tiempo germina bien la semilla. Vacío = valor estándar.",
+      "viabilityError": "Años enteros de 1 a 15",
+      "propagation": "Propagación",
+      "propagationKinds": {
+        "seed": "Semillas",
+        "tubers": "Tubérculos",
+        "cloves": "Dientes",
+        "other": "Otro material de plantación"
+      },
+      "feeder": "Demanda de nutrientes",
+      "feederFromFamily": "Según la familia ({{feeder}})",
+      "feeders": {
+        "heavy": "Muy exigente",
+        "medium": "Exigencia media",
+        "light": "Poco exigente",
+        "improver": "Mejorador del suelo",
+        "none": "No cuenta (planta acompañante)"
+      }
     },
     "detail": {
       "today": "Hoy",
@@ -979,6 +1094,8 @@
       "viability_other": "Germinan {{count}} años",
       "isolation": "Distancia de aislamiento {{distance}} m",
       "harvestDaysUnit": "días",
+      "endsAtFrost": "Termina con la primera helada",
+      "continuousToFrost": "Produce hasta la primera helada",
       "yourStock": "Lo que tienes",
       "openField": "Al aire libre",
       "seasonFor": "Fechas para",
@@ -992,11 +1109,49 @@
       "yieldPerPlant": "≈ {{value}} por planta",
       "frostHarvest": "Helada desde el {{date}}: cosecha ya",
       "stockEmpty": "{{plant}} aún no está en ningún bancal y no hay cosechas ni semillas.",
-      "sameBedConflict": "Mismo bancal · {{plants}}"
+      "sameBedConflict": "Mismo bancal · {{plants}}",
+      "sowDepth": "Profundidad de siembra {{value}} cm",
+      "plantDepth": "Profundidad de plantación {{value}} cm",
+      "lightGerminator": "Necesita luz – no cubrir",
+      "feeder": "Demanda de nutrientes: {{feeder}}",
+      "feederNone": "No cuenta para la rotación",
+      "pause_one": "Pausa de cultivo {{count}} año ({{family}})",
+      "pause_other": "Pausa de cultivo {{count}} años ({{family}})",
+      "pause_many": "Pausa de cultivo {{count}} años ({{family}})",
+      "noPause": "sin pausa de cultivo",
+      "perennialNoRotation": "Perenne, sin rotación"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",
-    "spacingCaption": "Marco {{value}}"
+    "spacingCaption": "Marco {{value}}",
+    "edit": {
+      "catalogValues": "↺ Valores del catálogo",
+      "editSection": "Cambiar: {{section}}",
+      "description": "Descripción",
+      "addDescription": "Añadir descripción",
+      "descriptionTooLong": "Como máximo 2000 caracteres",
+      "partners": "Asociaciones",
+      "goodPartners": "Buenos vecinos",
+      "badPartners": "Vecinos desfavorables",
+      "addGood": "Buscar un buen vecino",
+      "addBad": "Buscar un vecino desfavorable",
+      "fromOther": "de {{name}}",
+      "blocked": "ya está en {{side}}",
+      "removePartner": "Quitar {{name}}",
+      "yield": "Rendimiento y nutrientes",
+      "yieldKg": "Rendimiento (kg/m²)",
+      "kcal": "Energía por 100 g (kcal)",
+      "protein": "Proteínas por 100 g (g)",
+      "vitaminC": "Vitamina C por 100 g (mg)",
+      "fiber": "Fibra por 100 g (g)",
+      "rangeError": "Introduce un número de {{min}} a {{max}}",
+      "storage": "Conservación y semillas",
+      "preservation": "Conservación",
+      "seedDifficulty": "Obtención de semillas",
+      "noDifficulty": "Sin indicar",
+      "isolationM": "Distancia de aislamiento (m)",
+      "noStorageInfo": "Sin datos"
+    }
   },
   "weather": {
     "title": "Tiempo",
