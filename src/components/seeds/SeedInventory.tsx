@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, FlaskConical, Package, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
@@ -7,6 +7,7 @@ import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useOpenAddParamsOnNavigate } from "@/hooks/useOpenAddOnNavigate";
+import { shopSuggestions } from "@/lib/seedShops";
 import { needsNewStock, propagation, seedViability, type Viability } from "@/lib/seedViability";
 import type { SeedItem, SeedSource, SeedUnit } from "@/types/seed";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
@@ -120,6 +121,9 @@ export function SeedInventory() {
       .sort((a, b) => getPlantName(a.seed.plantId).localeCompare(getPlantName(b.seed.plantId)) || (a.seed.variety ?? "").localeCompare(b.seed.variety ?? "")),
     [seeds, plantMap, getPlantName],
   );
+  // Earlier shops as suggestions; the field itself stays empty until one is chosen (rule 9).
+  const shops = useMemo(() => shopSuggestions(seeds), [seeds]);
+  const shopListId = useId();
   const testCount = rows.filter((r) => r.viability.status === "testRecommended").length;
   // "6 Posten · 6 Kulturen" repeats itself: name the crops only when they differ.
   const cropCount = new Set(seeds.map((x) => x.plantId)).size;
@@ -384,7 +388,12 @@ export function SeedInventory() {
           {/* Shop and price only matter for bought seed. */}
           {draft.source === "shop" && (
           <>
-            <Input label={t("seeds.shopName")} optional value={draft.shopName} onChange={(e) => patch({ shopName: e.target.value })} placeholder={t("seeds.shopPlaceholder")} />
+            <Input label={t("seeds.shopName")} optional value={draft.shopName} onChange={(e) => patch({ shopName: e.target.value })} placeholder={t("seeds.shopPlaceholder")} list={shops.length > 0 ? shopListId : undefined} autoComplete="off" />
+            {shops.length > 0 && (
+              <datalist id={shopListId}>
+                {shops.map((name) => <option key={name} value={name} aria-label={name} />)}
+              </datalist>
+            )}
             {/* Rule 9: an optional cost field gets its own full-width row with the shared hint. */}
             <Input
               label={t("seeds.cost")} optional
