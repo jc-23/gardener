@@ -180,3 +180,54 @@ describe("PlantDetail editing: yield and nutrition", () => {
     expect(save()).toBeEnabled();
   });
 });
+
+describe("PlantDetail editing: storage and seed saving", () => {
+  it("ticks a preservation method", async () => {
+    const user = userEvent.setup();
+    renderDetail("garlic");
+    await user.click(editButton("plants.edit.storage"));
+    await user.click(screen.getByLabelText("preservation.methods.fermenting"));
+    await user.click(save());
+    expect(stored("garlic")!.preservationMethods).toContain("fermenting");
+  });
+
+  it("no seed saving keeps the viability shown before", async () => {
+    const user = userEvent.setup();
+    renderDetail("onion");
+    await user.click(editButton("plants.edit.storage"));
+    await user.selectOptions(screen.getByLabelText("plants.edit.seedDifficulty"), "");
+    await user.click(save());
+    const saved = stored("onion")!;
+    expect(saved.seedSaving).toBeUndefined();
+    expect(saved.seedViabilityYears).toBe(catalogPlant("onion").seedSaving!.seedViabilityYears);
+  });
+
+  it("keeps an own viability when seed saving goes", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [{ ...catalogPlant("onion"), seedViabilityYears: 4 }] });
+    renderDetail("onion");
+    await user.click(editButton("plants.edit.storage"));
+    await user.selectOptions(screen.getByLabelText("plants.edit.seedDifficulty"), "");
+    await user.click(save());
+    expect(stored("onion")!.seedViabilityYears).toBe(4);
+  });
+
+  it("isolation distance only with a difficulty, and within range", async () => {
+    const user = userEvent.setup();
+    renderDetail("onion");
+    await user.click(editButton("plants.edit.storage"));
+    const field = screen.getByLabelText(/plants.edit.isolationM/);
+    await user.clear(field);
+    await user.type(field, "1500");
+    expect(save()).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("plants.edit.seedDifficulty"), "");
+    expect(screen.queryByLabelText(/plants.edit.isolationM/)).toBeNull();
+    expect(save()).toBeEnabled();
+  });
+
+  it("an own plant without storage info shows the card only in advanced mode", () => {
+    useStore.setState({ customPlants: [own] });
+    renderDetail("custom-t");
+    expect(screen.getByText("plants.edit.noStorageInfo")).toBeInTheDocument();
+  });
+});

@@ -961,7 +961,13 @@
       "protein": "Protein per 100 g (g)",
       "vitaminC": "Vitamin C per 100 g (mg)",
       "fiber": "Fibre per 100 g (g)",
-      "rangeError": "Enter a number from {{min}} to {{max}}"
+      "rangeError": "Enter a number from {{min}} to {{max}}",
+      "storage": "Storage and seed saving",
+      "preservation": "Preservation",
+      "seedDifficulty": "Seed saving",
+      "noDifficulty": "Not specified",
+      "isolationM": "Isolation distance (m)",
+      "noStorageInfo": "No details"
     }
   },
   "weather": {

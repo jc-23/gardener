@@ -44,6 +44,7 @@ import { EditButton } from "./edit/EditButton";
 import { DescriptionDialog } from "./edit/DescriptionDialog";
 import { PartnersDialog } from "./edit/PartnersDialog";
 import { YieldDialog } from "./edit/YieldDialog";
+import { StorageDialog } from "./edit/StorageDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -590,9 +591,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
           </Card>
           )}
 
-          {hasStorageInfo && (
+          {(hasStorageInfo || advanced) && (
             <Card>
-              <CardHeader title={t("plants.detail.storage")} />
+              <CardHeader
+                title={t("plants.detail.storage")}
+                actions={advanced ? <EditButton section={t("plants.edit.storage")} onClick={() => setEditing("storage")} /> : undefined}
+              />
+              {!hasStorageInfo && <p className="text-sm text-gray-500 dark:text-gray-400">{t("plants.edit.noStorageInfo")}</p>}
               {plant.preservationMethods && plant.preservationMethods.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {plant.preservationMethods.map((m) => (
@@ -625,6 +630,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
       {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
       {editing === "partners" && <PartnersDialog plant={plant} open onClose={closeEdit} />}
       {editing === "yield" && <YieldDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "storage" && <StorageDialog plant={plant} open onClose={closeEdit} />}
     </div>
   );
 }

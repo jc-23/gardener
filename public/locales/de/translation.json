@@ -961,7 +961,13 @@
       "protein": "Eiweiß je 100 g (g)",
       "vitaminC": "Vitamin C je 100 g (mg)",
       "fiber": "Ballaststoffe je 100 g (g)",
-      "rangeError": "Bitte eine Zahl von {{min}} bis {{max}}"
+      "rangeError": "Bitte eine Zahl von {{min}} bis {{max}}",
+      "storage": "Lagerung und Samengewinnung",
+      "preservation": "Haltbarmachung",
+      "seedDifficulty": "Samengewinnung",
+      "noDifficulty": "Keine Angabe",
+      "isolationM": "Isolationsabstand (m)",
+      "noStorageInfo": "Keine Angaben"
     }
   },
   "weather": {
