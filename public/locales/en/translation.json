@@ -575,7 +575,11 @@
       "planned": "{{year}} planned",
       "notInArchive": "Not in the {{year}} archive",
       "pauseLine": "{{plant}}: {{family}} grew here in {{year}} – not before {{until}}",
-      "descriptionThisYear": "What belongs on each bed this year, from the {{year}} season."
+      "descriptionThisYear": "What belongs on each bed this year, from the {{year}} season.",
+      "pauseHint": "{{family}} grew here in {{year}} – {{plant}} not before {{until}}",
+      "editorLine": "Crop rotation {{year}}: {{feeder}} (after {{previous}} {{previousYear}})",
+      "editorPauses_one": "{{count}} rotation break ignored",
+      "editorPauses_other": "{{count}} rotation breaks ignored"
     },
     "families": {
       "solanaceae": "Nightshades",

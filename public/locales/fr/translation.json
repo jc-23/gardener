@@ -600,7 +600,12 @@
       "planned": "{{year}} prévu",
       "notInArchive": "Absent de l’archive {{year}}",
       "pauseLine": "{{plant}} : {{family}} ici en {{year}} – pas avant {{until}}",
-      "descriptionThisYear": "Ce qui revient à chaque planche cette année, d’après la saison {{year}}."
+      "descriptionThisYear": "Ce qui revient à chaque planche cette année, d’après la saison {{year}}.",
+      "pauseHint": "{{family}} ici en {{year}} – {{plant}} pas avant {{until}}",
+      "editorLine": "Rotation {{year}} : {{feeder}} (après {{previous}} {{previousYear}})",
+      "editorPauses_one": "{{count}} pause de culture non respectée",
+      "editorPauses_many": "{{count}} pauses de culture non respectées",
+      "editorPauses_other": "{{count}} pauses de culture non respectées"
     },
     "families": {
       "solanaceae": "Solanacées",

@@ -600,7 +600,12 @@
       "planned": "{{year}} previsto",
       "notInArchive": "No está en el archivo {{year}}",
       "pauseLine": "{{plant}}: aquí hubo {{family}} en {{year}} – no antes de {{until}}",
-      "descriptionThisYear": "Qué corresponde a cada bancal este año, según la temporada {{year}}."
+      "descriptionThisYear": "Qué corresponde a cada bancal este año, según la temporada {{year}}.",
+      "pauseHint": "Aquí hubo {{family}} en {{year}} – {{plant}} no antes de {{until}}",
+      "editorLine": "Rotación {{year}}: {{feeder}} (tras {{previous}} {{previousYear}})",
+      "editorPauses_one": "{{count}} pausa de cultivo no respetada",
+      "editorPauses_many": "{{count}} pausas de cultivo no respetadas",
+      "editorPauses_other": "{{count}} pausas de cultivo no respetadas"
     },
     "families": {
       "solanaceae": "Solanáceas",
