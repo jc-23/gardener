@@ -154,7 +154,8 @@ describe("catalogue multisow presets (Dowding, pole bean)", () => {
 });
 
 describe("harvest ends at the first frost (frost hardiness at harvest)", () => {
-  const TENDER = ["tomato", "pepper", "eggplant", "cucumber", "zucchini", "pumpkin", "squash", "basil", "bean", "corn", "sunflower", "celery", "endive"];
+  const TENDER = ["tomato", "pepper", "eggplant", "cucumber", "zucchini", "pumpkin", "squash", "basil", "bean", "corn", "sunflower", "celery", "endive",
+    "annual_mallow", "california_poppy", "marigold", "borage", "melon"];
 
   it("every catalogue plant says whether its harvest ends at the first frost", () => {
     const catalogue = plantsData as Plant[];
@@ -183,5 +184,19 @@ describe("seed and season lists know the new catalogue plants", () => {
   it("melon is an annual fruit: new seed every year", () => {
     expect(needsNewStock(byId.get("melon"))).toBe(true);
     expect(needsNewStock(byId.get("strawberry"))).toBe(false);
+  });
+});
+
+describe("fork fields of the new catalogue plants", () => {
+  const byId = new Map(plants.map((p) => [p.id, p]));
+
+  it("sowing and planting depths follow the approved table", () => {
+    expect(byId.get("sage")?.sowDepthCm).toBe(0.5);
+    expect(byId.get("chamomile")?.sowDepthCm).toBe(0);
+    expect(byId.get("herb_fennel")?.sowDepthCm).toBe(1.5);
+    expect(byId.get("rhubarb")).toMatchObject({ plantDepthCm: 3 });
+    expect(byId.get("rhubarb")?.sowDepthCm).toBeUndefined();
+    expect(byId.get("nettle")?.sowDepthCm).toBeUndefined();
+    expect(byId.get("mint")?.sowDepthCm).toBeUndefined();
   });
 });

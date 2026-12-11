@@ -1863,7 +1863,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   },
   {
     "id": "annual_mallow",
@@ -1893,7 +1895,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.0
   },
   {
     "id": "mauritanian_mallow",
@@ -1923,7 +1927,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
   },
   {
     "id": "land_cress",
@@ -1951,7 +1957,9 @@
       "difficulty": "moderate",
       "isolationDistanceM": 100,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   },
   {
     "id": "herb_fennel",
@@ -1981,7 +1989,9 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.5
   },
   {
     "id": "garden_cress",
@@ -2015,7 +2025,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 5
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   },
   {
     "id": "sage",
@@ -2049,7 +2061,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.5
   },
   {
     "id": "clary_sage",
@@ -2079,7 +2093,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   },
   {
     "id": "asian_greens",
@@ -2109,7 +2125,9 @@
       "difficulty": "moderate",
       "isolationDistanceM": 300,
       "seedViabilityYears": 4
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
   },
   {
     "id": "borage",
@@ -2144,7 +2162,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 5
-    }
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.0
   },
   {
     "id": "nettle",
@@ -2169,7 +2189,8 @@
     "expectedYieldKgPerM2": 0,
     "preservationMethods": [
       "drying"
-    ]
+    ],
+    "harvestEndsAtFrost": false
   },
   {
     "id": "california_poppy",
@@ -2197,7 +2218,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 0.0
   },
   {
     "id": "cornflower",
@@ -2227,7 +2250,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 100,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.5
   },
   {
     "id": "rhubarb",
@@ -2259,7 +2284,9 @@
     "preservationMethods": [
       "canning",
       "freezing"
-    ]
+    ],
+    "harvestEndsAtFrost": false,
+    "plantDepthCm": 3.0
   },
   {
     "id": "melon",
@@ -2292,7 +2319,9 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.5
   },
   {
     "id": "marigold",
@@ -2325,7 +2354,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 0.0
   },
   {
     "id": "calendula",
@@ -2362,7 +2393,9 @@
       "difficulty": "easy",
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
   },
   {
     "id": "palm_kale",
@@ -2396,7 +2429,9 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 5
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
   },
   {
     "id": "leaf_lettuce",
@@ -2438,6 +2473,8 @@
       "difficulty": "easy",
       "isolationDistanceM": 5,
       "seedViabilityYears": 5
-    }
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   }
 ]
