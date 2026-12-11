@@ -858,8 +858,8 @@
         "description": "Schnell wachsendes Wurzelgemüse. Knolle und Blätter sind essbar."
       },
       "mint": {
-        "name": "Minze",
-        "description": "Wuchsfreudiges mehrjähriges Kraut. Am besten im Topf halten."
+        "name": "Pfefferminze",
+        "description": "Mehrjähriges Kraut, das nur über Teilung, Ausläufer oder Stecklinge vermehrt wird. Wuchert stark, am besten mit Wurzelsperre."
       },
       "rosemary": {
         "name": "Rosmarin",
@@ -908,6 +908,82 @@
       "winter_purslane": {
         "name": "Winterportulak",
         "description": "Winterharter Blattsalat mit fleischigen Blättern. Aussaat August bis September, unter Glas bis Ende Oktober; Ernte bis ins Frühjahr."
+      },
+      "chamomile": {
+        "name": "Kamille",
+        "description": "Einjährige Teepflanze mit duftenden Blüten. Lichtkeimer, die Blüten werden mehrfach gepflückt und getrocknet."
+      },
+      "annual_mallow": {
+        "name": "Sommermalve",
+        "description": "Einjährige Malve mit großen, trichterförmigen Blüten von Juli bis Oktober. Am besten direkt säen, verträgt Verpflanzen schlecht."
+      },
+      "mauritanian_mallow": {
+        "name": "Mauretanische Malve",
+        "description": "Kräftige, kurzlebige Malve mit dunkelvioletten Blüten, Juni bis Oktober. Blüten und Blätter sind essbar und für Tee nutzbar."
+      },
+      "land_cress": {
+        "name": "Barbarakraut",
+        "description": "Winterharter Blattsalat mit kresseartigem Geschmack. Im August gesät, liefert er den ganzen Winter frisches Grün."
+      },
+      "herb_fennel": {
+        "name": "Gewürzfenchel",
+        "description": "Hohes, mehrjähriges Kraut mit feinem Laub und aromatischen Samen. Bildet keine Knolle und braucht tiefgründigen Boden."
+      },
+      "garden_cress": {
+        "name": "Gartenkresse",
+        "description": "Sehr schnelle, scharfe Kresse, schon nach ein bis zwei Wochen erntereif. Alle sieben bis zehn Tage nachsäen."
+      },
+      "sage": {
+        "name": "Salbei",
+        "description": "Mehrjähriger Halbstrauch fürs sonnige, eher trockene Beet. Nach dem Austrieb leicht zurückschneiden."
+      },
+      "clary_sage": {
+        "name": "Muskatellersalbei",
+        "description": "Zweijähriger, würzig duftender Salbei mit großen Blütenständen. Blüht im zweiten Jahr und sät sich gern selbst aus."
+      },
+      "asian_greens": {
+        "name": "Asiasalat",
+        "description": "Sammelposten für würzige asiatische Blattsalate wie Senf oder Mizuna. Schnell wachsend, als Babyleaf oder zum Schnitt."
+      },
+      "borage": {
+        "name": "Borretsch",
+        "description": "Einjährige Bienenweide mit essbaren blauen Blüten. Sät sich selbst aus und mag humusreichen, feuchten Boden."
+      },
+      "nettle": {
+        "name": "Brennnessel",
+        "description": "Mehrjähriges Wildgemüse für Blätter und Jauche. Breitet sich über Ausläufer aus und steht am besten eingegrenzt."
+      },
+      "california_poppy": {
+        "name": "Kalifornischer Mohn",
+        "description": "Genügsame Blume mit leuchtend orangen Blüten. Lichtkeimer, direkt säen; verträgt Trockenheit und sät sich selbst aus."
+      },
+      "cornflower": {
+        "name": "Wilde Kornblume",
+        "description": "Heimische Wildblume mit leuchtend blauen Blüten. Sät sich selbst aus, nützlich für Bienen; Blüten essbar als Dekoration."
+      },
+      "rhubarb": {
+        "name": "Rhabarber",
+        "description": "Kräftige Staude, die viele Jahre am selben Platz steht. Nur die Stiele ernten, nie nach dem 24. Juni."
+      },
+      "melon": {
+        "name": "Melone",
+        "description": "Wärmeliebende Frucht, etwa Zuckermelone. Im Haus vorziehen und ins Gewächshaus oder an einen warmen, geschützten Platz pflanzen."
+      },
+      "marigold": {
+        "name": "Tagetes",
+        "description": "Sehr frostempfindliche Blume, die nach den Eisheiligen ausgepflanzt wird. Wirkt gegen Wurzelnematoden und zieht Nützlinge an."
+      },
+      "calendula": {
+        "name": "Ringelblume",
+        "description": "Pflegeleichte Sommerblume mit orangen Blüten, blüht bis in den Herbst. Blütenblätter sind essbar, der Standort sollte sonnig sein."
+      },
+      "palm_kale": {
+        "name": "Palmkohl",
+        "description": "Aromatischer Schwarzkohl mit dunklen, gekrausten Blättern. Wächst schnell und lässt sich bis in den Winter blattweise ernten."
+      },
+      "leaf_lettuce": {
+        "name": "Pflücksalat",
+        "description": "Bildet keinen Kopf, die Blätter werden laufend von außen gepflückt. Früh erntereif und lange beerntbar, bis er schießt."
       }
     },
     "customIcon": "Symbol",

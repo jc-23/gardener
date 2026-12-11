@@ -1361,8 +1361,8 @@
   {
     "id": "mint",
     "category": "herb",
-    "sowIndoorsWeeks": -6,
-    "sowOutdoorsWeeks": 0,
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": null,
     "transplantWeeks": 0,
     "harvestDaysMin": 30,
     "harvestDaysMax": 60,
@@ -1389,13 +1389,7 @@
     "preservationMethods": [
       "drying",
       "freezing"
-    ],
-    "seedSaving": {
-      "difficulty": "easy",
-      "isolationDistanceM": 50,
-      "seedViabilityYears": 3
-    },
-    "sowDepthCm": 0
+    ]
   },
   {
     "id": "rosemary",
@@ -1836,5 +1830,651 @@
       "seedViabilityYears": 3
     },
     "sowDepthCm": 0.5
+  },
+  {
+    "id": "chamomile",
+    "category": "flower",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": null,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 120,
+    "spacingCm": 20,
+    "rowSpacingCm": 30,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [
+      "potato",
+      "onion",
+      "strawberry"
+    ],
+    "antagonists": [],
+    "color": "#facc15",
+    "icon": "chamomile",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "annual_mallow",
+    "category": "flower",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -3,
+    "transplantWeeks": null,
+    "harvestDaysMin": 70,
+    "harvestDaysMax": 150,
+    "spacingCm": 30,
+    "rowSpacingCm": 40,
+    "sunRequirement": "full",
+    "waterNeed": "medium",
+    "companions": [],
+    "antagonists": [],
+    "color": "#f472b6",
+    "icon": "annual_mallow",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "mauritanian_mallow",
+    "category": "flower",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -2,
+    "transplantWeeks": null,
+    "harvestDaysMin": 80,
+    "harvestDaysMax": 150,
+    "spacingCm": 50,
+    "rowSpacingCm": 50,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [],
+    "antagonists": [],
+    "color": "#a21caf",
+    "icon": "mauritanian_mallow",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "land_cress",
+    "category": "vegetable",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -8,
+    "transplantWeeks": null,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 200,
+    "spacingCm": 15,
+    "rowSpacingCm": 25,
+    "sunRequirement": "partial",
+    "waterNeed": "medium",
+    "companions": [],
+    "antagonists": [],
+    "color": "#166534",
+    "icon": "land_cress",
+    "caloriesPer100g": 11,
+    "proteinPer100g": 2.3,
+    "vitaminCPer100g": 43,
+    "fiberPer100g": 0.5,
+    "expectedYieldKgPerM2": 1.5,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "moderate",
+      "isolationDistanceM": 100,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "herb_fennel",
+    "category": "herb",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -5,
+    "transplantWeeks": null,
+    "harvestDaysMin": 80,
+    "harvestDaysMax": 180,
+    "spacingCm": 40,
+    "rowSpacingCm": 50,
+    "sunRequirement": "full",
+    "waterNeed": "medium",
+    "companions": [
+      "thyme"
+    ],
+    "antagonists": [],
+    "color": "#a3e635",
+    "icon": "herb_fennel",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "moderate",
+      "isolationDistanceM": 500,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.5
+  },
+  {
+    "id": "garden_cress",
+    "category": "herb",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": null,
+    "harvestDaysMin": 14,
+    "harvestDaysMax": 28,
+    "spacingCm": 3,
+    "rowSpacingCm": 15,
+    "sunRequirement": "partial",
+    "waterNeed": "high",
+    "companions": [
+      "radish",
+      "lettuce",
+      "borage",
+      "dill",
+      "parsley"
+    ],
+    "antagonists": [],
+    "color": "#84cc16",
+    "icon": "garden_cress",
+    "caloriesPer100g": 32,
+    "proteinPer100g": 2.6,
+    "vitaminCPer100g": 69,
+    "fiberPer100g": 1.1,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 5
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "sage",
+    "category": "herb",
+    "sowIndoorsWeeks": -8,
+    "sowOutdoorsWeeks": -2,
+    "transplantWeeks": 0,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 150,
+    "spacingCm": 30,
+    "rowSpacingCm": 40,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [
+      "parsley",
+      "chives",
+      "thyme"
+    ],
+    "antagonists": [],
+    "color": "#94a98c",
+    "icon": "sage",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 1.3,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.5
+  },
+  {
+    "id": "clary_sage",
+    "category": "herb",
+    "sowIndoorsWeeks": -8,
+    "sowOutdoorsWeeks": -3,
+    "transplantWeeks": 0,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 300,
+    "spacingCm": 60,
+    "rowSpacingCm": 60,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [],
+    "antagonists": [],
+    "color": "#c084fc",
+    "icon": "clary_sage",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "asian_greens",
+    "category": "vegetable",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": null,
+    "harvestDaysMin": 25,
+    "harvestDaysMax": 60,
+    "spacingCm": 15,
+    "rowSpacingCm": 25,
+    "sunRequirement": "partial",
+    "waterNeed": "medium",
+    "companions": [],
+    "antagonists": [],
+    "color": "#9d174d",
+    "icon": "asian_greens",
+    "caloriesPer100g": 27,
+    "proteinPer100g": 2.9,
+    "vitaminCPer100g": 70,
+    "fiberPer100g": 3.2,
+    "expectedYieldKgPerM2": 2.0,
+    "preservationMethods": [
+      "freezing"
+    ],
+    "seedSaving": {
+      "difficulty": "moderate",
+      "isolationDistanceM": 300,
+      "seedViabilityYears": 4
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "borage",
+    "category": "herb",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -3,
+    "transplantWeeks": null,
+    "harvestDaysMin": 40,
+    "harvestDaysMax": 180,
+    "spacingCm": 30,
+    "rowSpacingCm": 30,
+    "sunRequirement": "full",
+    "waterNeed": "medium",
+    "companions": [
+      "thyme",
+      "dill",
+      "garden_cress",
+      "parsley"
+    ],
+    "antagonists": [],
+    "color": "#3b82f6",
+    "icon": "borage",
+    "caloriesPer100g": 21,
+    "proteinPer100g": 1.8,
+    "vitaminCPer100g": 35,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "freezing"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 5
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "nettle",
+    "category": "herb",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": null,
+    "transplantWeeks": -5,
+    "harvestDaysMin": 30,
+    "harvestDaysMax": 90,
+    "spacingCm": 40,
+    "rowSpacingCm": 40,
+    "sunRequirement": "partial",
+    "waterNeed": "medium",
+    "companions": [],
+    "antagonists": [],
+    "color": "#15803d",
+    "icon": "nettle",
+    "caloriesPer100g": 42,
+    "proteinPer100g": 2.7,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 6.9,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "harvestEndsAtFrost": false
+  },
+  {
+    "id": "california_poppy",
+    "category": "flower",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": null,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 150,
+    "spacingCm": 20,
+    "rowSpacingCm": 25,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [],
+    "antagonists": [],
+    "color": "#f97316",
+    "icon": "california_poppy",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "cornflower",
+    "category": "flower",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": null,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 130,
+    "spacingCm": 20,
+    "rowSpacingCm": 25,
+    "sunRequirement": "full",
+    "waterNeed": "low",
+    "companions": [],
+    "antagonists": [],
+    "color": "#2563eb",
+    "icon": "cornflower",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 100,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.5
+  },
+  {
+    "id": "rhubarb",
+    "category": "vegetable",
+    "sowIndoorsWeeks": null,
+    "sowOutdoorsWeeks": null,
+    "transplantWeeks": -4,
+    "harvestDaysMin": 365,
+    "harvestDaysMax": 430,
+    "spacingCm": 100,
+    "rowSpacingCm": 100,
+    "sunRequirement": "full",
+    "waterNeed": "high",
+    "companions": [
+      "bean",
+      "cabbage",
+      "kale",
+      "lettuce",
+      "spinach"
+    ],
+    "antagonists": [],
+    "color": "#b91c1c",
+    "icon": "rhubarb",
+    "caloriesPer100g": 21,
+    "proteinPer100g": 0.9,
+    "vitaminCPer100g": 8,
+    "fiberPer100g": 1.8,
+    "expectedYieldKgPerM2": 3.0,
+    "preservationMethods": [
+      "canning",
+      "freezing"
+    ],
+    "harvestEndsAtFrost": false,
+    "plantDepthCm": 3.0
+  },
+  {
+    "id": "melon",
+    "category": "fruit",
+    "sowIndoorsWeeks": -6,
+    "sowOutdoorsWeeks": null,
+    "transplantWeeks": 2,
+    "harvestDaysMin": 70,
+    "harvestDaysMax": 110,
+    "spacingCm": 100,
+    "rowSpacingCm": 150,
+    "sunRequirement": "full",
+    "waterNeed": "high",
+    "companions": [
+      "corn"
+    ],
+    "antagonists": [],
+    "color": "#d6c27a",
+    "icon": "melon",
+    "caloriesPer100g": 34,
+    "proteinPer100g": 0.8,
+    "vitaminCPer100g": 10.9,
+    "fiberPer100g": 0.8,
+    "expectedYieldKgPerM2": 2.0,
+    "preservationMethods": [
+      "freezing",
+      "canning"
+    ],
+    "seedSaving": {
+      "difficulty": "moderate",
+      "isolationDistanceM": 500,
+      "seedViabilityYears": 5
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 1.5
+  },
+  {
+    "id": "marigold",
+    "category": "flower",
+    "sowIndoorsWeeks": -8,
+    "sowOutdoorsWeeks": null,
+    "transplantWeeks": 0,
+    "harvestDaysMin": 30,
+    "harvestDaysMax": 100,
+    "spacingCm": 25,
+    "rowSpacingCm": 25,
+    "sunRequirement": "full",
+    "waterNeed": "medium",
+    "companions": [
+      "potato",
+      "tomato",
+      "carrot",
+      "pea"
+    ],
+    "antagonists": [],
+    "color": "#ea580c",
+    "icon": "marigold",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": true,
+    "sowDepthCm": 0.0
+  },
+  {
+    "id": "calendula",
+    "category": "flower",
+    "sowIndoorsWeeks": -6,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": 0,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 150,
+    "spacingCm": 25,
+    "rowSpacingCm": 30,
+    "sunRequirement": "full",
+    "waterNeed": "medium",
+    "companions": [
+      "cucumber",
+      "potato",
+      "cabbage",
+      "lettuce",
+      "strawberry",
+      "tomato"
+    ],
+    "antagonists": [],
+    "color": "#f59e0b",
+    "icon": "calendula",
+    "caloriesPer100g": 0,
+    "proteinPer100g": 0,
+    "vitaminCPer100g": 0,
+    "fiberPer100g": 0,
+    "expectedYieldKgPerM2": 0,
+    "preservationMethods": [
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 50,
+      "seedViabilityYears": 3
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "palm_kale",
+    "category": "vegetable",
+    "sowIndoorsWeeks": -4,
+    "sowOutdoorsWeeks": 0,
+    "transplantWeeks": 4,
+    "harvestDaysMin": 60,
+    "harvestDaysMax": 200,
+    "spacingCm": 40,
+    "rowSpacingCm": 50,
+    "sunRequirement": "full",
+    "waterNeed": "high",
+    "companions": [
+      "lettuce",
+      "celery"
+    ],
+    "antagonists": [],
+    "color": "#1f3d33",
+    "icon": "palm_kale",
+    "caloriesPer100g": 35,
+    "proteinPer100g": 2.9,
+    "vitaminCPer100g": 93.4,
+    "fiberPer100g": 4.1,
+    "expectedYieldKgPerM2": 2.5,
+    "preservationMethods": [
+      "freezing",
+      "drying"
+    ],
+    "seedSaving": {
+      "difficulty": "moderate",
+      "isolationDistanceM": 500,
+      "seedViabilityYears": 5
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 1.0
+  },
+  {
+    "id": "leaf_lettuce",
+    "category": "vegetable",
+    "sowIndoorsWeeks": -8,
+    "sowOutdoorsWeeks": -4,
+    "transplantWeeks": -3,
+    "harvestDaysMin": 35,
+    "harvestDaysMax": 90,
+    "spacingCm": 20,
+    "rowSpacingCm": 25,
+    "sunRequirement": "partial",
+    "waterNeed": "medium",
+    "companions": [
+      "bean",
+      "endive",
+      "pea",
+      "fennel",
+      "cucumber",
+      "kohlrabi",
+      "carrot",
+      "leek",
+      "radish",
+      "tomato",
+      "onion"
+    ],
+    "antagonists": [
+      "parsley"
+    ],
+    "color": "#a3e635",
+    "icon": "leaf_lettuce",
+    "caloriesPer100g": 15,
+    "proteinPer100g": 1.4,
+    "vitaminCPer100g": 18,
+    "fiberPer100g": 1.3,
+    "expectedYieldKgPerM2": 3.0,
+    "preservationMethods": [],
+    "seedSaving": {
+      "difficulty": "easy",
+      "isolationDistanceM": 5,
+      "seedViabilityYears": 5
+    },
+    "harvestEndsAtFrost": false,
+    "sowDepthCm": 0.0
   }
 ]
