@@ -65,11 +65,11 @@ export const SeedTable = memo(function SeedTable({ rows, onOpen, actionsFor, sta
                 onOpen={() => onOpen(seed)}
               />
               <Td>{seed.variety?.trim() || "–"}</Td>
-              <Td numeric>{t(`seeds.unitCount.${seed.unit}`, { count: seed.quantity, n: formatNumber(seed.quantity) })}</Td>
+              <Td numeric className="whitespace-nowrap">{t(`seeds.unitCount.${seed.unit}`, { count: seed.quantity, n: formatNumber(seed.quantity) })}</Td>
               <Td>{sourceOf(seed)}</Td>
               <Td numeric>{seed.yearAcquired}</Td>
-              <Td>{statusBadge(viability)}</Td>
-              <Td numeric>{seed.cost ? formatCurrency(seed.cost) : "–"}</Td>
+              <Td className="whitespace-nowrap">{statusBadge(viability)}</Td>
+              <Td numeric className="whitespace-nowrap">{seed.cost ? formatCurrency(seed.cost) : "–"}</Td>
               {/* The menu is its own control: a click there must not also open the row. */}
               <td className="px-1 py-1 text-right" onClick={(e) => e.stopPropagation()}>{actionsFor(seed)}</td>
             </DataRow>
