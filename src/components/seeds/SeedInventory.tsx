@@ -147,7 +147,9 @@ export function SeedInventory() {
   // Search first; the filter and its counts then work on what the search left.
   const matched = search ? rows.filter((r) => matchesSeedSearch(r.seed, getPlantName(r.seed.plantId), search)) : rows;
   const matchedTestCount = matched.filter((r) => r.viability.status === "testRecommended").length;
-  const shown = filter === "test" ? matched.filter((r) => r.viability.status === "testRecommended") : matched;
+  // Once nothing needs a test, the filter (and its control) goes away: never stay on an empty "test" view.
+  const activeFilter: Filter = testCount > 0 ? filter : "all";
+  const shown = activeFilter === "test" ? matched.filter((r) => r.viability.status === "testRecommended") : matched;
   const totalCost = seeds.reduce((s, seed) => s + (seed.cost ?? 0), 0);
 
   const quantityNum = num(draft.quantity);
@@ -309,7 +311,7 @@ export function SeedInventory() {
             {testCount > 0 && (
               <SegmentedControl
                 label={t("seeds.filterLabel")}
-                value={filter}
+                value={activeFilter}
                 onChange={setFilter}
                 options={[
                   { value: "all", label: t("common.all"), count: matched.length },

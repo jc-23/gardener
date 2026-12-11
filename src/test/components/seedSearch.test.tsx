@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useStore } from "@/store";
@@ -38,5 +38,15 @@ describe("seed search", () => {
     expect(await screen.findByRole("button", { name: /Ochsenherz/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nantaise/ })).toBeInTheDocument();
     expect(search()).toHaveValue("");
+  });
+
+  it("the test filter lets go once nothing needs a test any more", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ seeds: [...seeds, { id: "s3", plantId: "parsnip", quantity: 1, unit: "packets", yearAcquired: 2015, source: "gifted" }] });
+    renderPage();
+    await user.click(screen.getByRole("radio", { name: /seeds.testRecommended/ }));
+    act(() => useStore.setState({ seeds }));
+    expect(screen.queryByText("seeds.noMatchTitle")).toBeNull();
+    expect(screen.getByRole("button", { name: /Ochsenherz/ })).toBeInTheDocument();
   });
 });
