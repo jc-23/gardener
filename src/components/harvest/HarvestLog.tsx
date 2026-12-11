@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Apple, Pencil, Plus, Trash2, Hash } from "lucide-react";
+import { Apple, Copy, Pencil, Plus, Trash2, Hash } from "lucide-react";
 import { startOfMonth, subMonths, addMonths, differenceInCalendarDays, differenceInCalendarMonths } from "date-fns";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
@@ -136,15 +136,31 @@ export function HarvestLog() {
   useOpenAddParamsOnNavigate(openAdd);
   useAddFromUrl(openAdd);
 
+  const unitOf = (h: HarvestEntry): Unit => {
+    const g = h.weightGrams ?? 0;
+    return g >= 1000 ? "kg" : g > 0 ? "g" : defaultUnit(h.plantId);
+  };
+
   const openEdit = (h: HarvestEntry) => {
     const g = h.weightGrams ?? 0;
-    const unit: Unit = g >= 1000 ? "kg" : g > 0 ? "g" : defaultUnit(h.plantId);
+    const unit = unitOf(h);
     const amount = g > 0 ? (unit === "kg" ? g / 1000 : g).toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 3 }) : "";
     setEditingId(h.id);
     setSubmitted(false);
     setDraft({
       plantId: h.plantId, bedId: h.bedId, date: h.date, amount, unit,
       count: h.count ? String(h.count) : "", showCount: Boolean(h.count), quality: h.quality ?? null, notes: h.notes ?? "",
+    });
+    setDialogOpen(true);
+  };
+
+  /** A new entry like `h`: date and amount change with every harvest, so the copy starts with today and no amount. */
+  const openCopy = (h: HarvestEntry) => {
+    setEditingId(null);
+    setSubmitted(false);
+    setDraft({
+      plantId: h.plantId, bedId: h.bedId, date: todayISO(), amount: "", unit: unitOf(h),
+      count: "", showCount: Boolean(h.count), quality: h.quality ?? null, notes: h.notes ?? "",
     });
     setDialogOpen(true);
   };
@@ -398,6 +414,7 @@ export function HarvestLog() {
                             label={t("common.moreActions")}
                             items={[
                               { label: t("common.edit"), icon: Pencil, onSelect: () => openEdit(h) },
+                              { label: t("common.copy"), icon: Copy, onSelect: () => openCopy(h) },
                               "separator",
                               { label: t("common.delete"), icon: Trash2, danger: true, onSelect: () => void handleDelete(h) },
                             ]}
@@ -426,6 +443,13 @@ export function HarvestLog() {
               <Button variant="danger-ghost" className="mr-auto" onClick={() => void handleDelete(editing)}>
                 <Trash2 size={16} aria-hidden="true" />
                 {t("common.delete")}
+              </Button>
+            )}
+            {/* Copies what the form shows; unsaved changes go to the copy, not to the template. */}
+            {editing && (
+              <Button variant="ghost" onClick={() => { setEditingId(null); setSubmitted(false); patch({ date: todayISO(), amount: "", count: "" }); }}>
+                <Copy size={16} aria-hidden="true" />
+                {t("common.copy")}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>{t("common.cancel")}</Button>
