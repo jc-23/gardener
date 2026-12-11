@@ -567,7 +567,15 @@
         "light": "e.g. radish, lamb's lettuce, rocket, herbs",
         "improver": "bean, pea"
       },
-      "free": "free choice"
+      "free": "free choice",
+      "thisYear": "Due in {{year}}:",
+      "match": "fits",
+      "mismatch": "planned: {{feeder}}",
+      "previousYear": "{{year}}",
+      "planned": "{{year}} planned",
+      "notInArchive": "Not in the {{year}} archive",
+      "pauseLine": "{{plant}}: {{family}} grew here in {{year}} – not before {{until}}",
+      "descriptionThisYear": "What belongs on each bed this year, from the {{year}} season."
     },
     "families": {
       "solanaceae": "Nightshades",

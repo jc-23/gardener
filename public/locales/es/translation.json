@@ -592,7 +592,15 @@
         "light": "p. ej. rábano, canónigos, rúcula, hierbas",
         "improver": "judía, guisante"
       },
-      "free": "libre elección"
+      "free": "libre elección",
+      "thisYear": "Toca en {{year}}:",
+      "match": "encaja",
+      "mismatch": "previsto: {{feeder}}",
+      "previousYear": "{{year}}",
+      "planned": "{{year}} previsto",
+      "notInArchive": "No está en el archivo {{year}}",
+      "pauseLine": "{{plant}}: aquí hubo {{family}} en {{year}} – no antes de {{until}}",
+      "descriptionThisYear": "Qué corresponde a cada bancal este año, según la temporada {{year}}."
     },
     "families": {
       "solanaceae": "Solanáceas",

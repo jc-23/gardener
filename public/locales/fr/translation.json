@@ -592,7 +592,15 @@
         "light": "p. ex. radis, mâche, roquette, aromatiques",
         "improver": "haricot, pois"
       },
-      "free": "libre choix"
+      "free": "libre choix",
+      "thisYear": "À faire en {{year}} :",
+      "match": "convient",
+      "mismatch": "prévu : {{feeder}}",
+      "previousYear": "{{year}}",
+      "planned": "{{year}} prévu",
+      "notInArchive": "Absent de l’archive {{year}}",
+      "pauseLine": "{{plant}} : {{family}} ici en {{year}} – pas avant {{until}}",
+      "descriptionThisYear": "Ce qui revient à chaque planche cette année, d’après la saison {{year}}."
     },
     "families": {
       "solanaceae": "Solanacées",

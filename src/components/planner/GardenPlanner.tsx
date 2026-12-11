@@ -1694,7 +1694,7 @@ export function GardenPlanner() {
               </section>
             )}
 
-            <CropRotation garden={activeGarden} gridCellSizeCm={gridCellSizeCm} />
+            <CropRotation garden={activeGarden} gridCellSizeCm={gridCellSizeCm} archives={seasonArchives} advanced={advancedFeatures} />
 
             {archives.length > 0 && (
               <List header={t("season.archives")}>
