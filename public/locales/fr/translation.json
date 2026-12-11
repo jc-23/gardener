@@ -1019,7 +1019,12 @@
         "tubers": "Tubercules",
         "cloves": "Caïeux",
         "other": "Autre plant"
-      }
+      },
+      "customDate": "Date personnalisée …",
+      "customDateLabel": "Date (JJ.MM.)",
+      "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",
+      "customDateError": "Saisissez une date comme 10.03.",
+      "iconNeutral": "Neutre"
     },
     "detail": {
       "today": "Aujourd’hui",

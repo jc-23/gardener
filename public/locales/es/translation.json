@@ -1019,7 +1019,12 @@
         "tubers": "Tubérculos",
         "cloves": "Dientes",
         "other": "Otro material de plantación"
-      }
+      },
+      "customDate": "Fecha propia …",
+      "customDateLabel": "Fecha (DD.MM.)",
+      "customDateHint": "= {{weeks}} (última helada {{frost}})",
+      "customDateError": "Introduce una fecha como 10.03.",
+      "iconNeutral": "Neutro"
     },
     "detail": {
       "today": "Hoy",

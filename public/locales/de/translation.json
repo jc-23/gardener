@@ -988,7 +988,12 @@
         "tubers": "Knollen",
         "cloves": "Zehen",
         "other": "Anderes Pflanzgut"
-      }
+      },
+      "customDate": "Eigenes Datum …",
+      "customDateLabel": "Datum (TT.MM.)",
+      "customDateHint": "= {{weeks}} (letzter Frost {{frost}})",
+      "customDateError": "Bitte ein Datum wie 10.03. eingeben",
+      "iconNeutral": "Neutral"
     },
     "detail": {
       "today": "Heute",
