@@ -622,8 +622,13 @@
       "rosaceae": "Rosacées",
       "ericaceae": "Éricacées",
       "grossulariaceae": "Grossulariacées",
-      "other": "Autres",
-      "caprifoliaceae": "Valérianacées"
+      "caprifoliaceae": "Valérianacées",
+      "malvaceae": "Malvacées",
+      "boraginaceae": "Boraginacées",
+      "urticaceae": "Urticacées",
+      "papaveraceae": "Papavéracées",
+      "polygonaceae": "Polygonacées",
+      "other": "Autres"
     },
     "sheetMore": "Détails, variété et notes",
     "sheetLess": "Afficher moins",
