@@ -504,8 +504,13 @@
       "rosaceae": "Rosengewächse",
       "ericaceae": "Heidekrautgewächse",
       "grossulariaceae": "Stachelbeergewächse",
-      "other": "Sonstige",
-      "caprifoliaceae": "Baldrian- und Geißblattgewächse"
+      "caprifoliaceae": "Baldrian- und Geißblattgewächse",
+      "malvaceae": "Malvengewächse",
+      "boraginaceae": "Raublattgewächse",
+      "urticaceae": "Brennnesselgewächse",
+      "papaveraceae": "Mohngewächse",
+      "polygonaceae": "Knöterichgewächse",
+      "other": "Sonstige"
     },
     "sheetMore": "Details, Sorte & Notizen",
     "sheetLess": "Weniger anzeigen",

@@ -504,8 +504,13 @@
       "rosaceae": "Rose family",
       "ericaceae": "Heath family",
       "grossulariaceae": "Gooseberry family",
-      "other": "Other",
-      "caprifoliaceae": "Valerian family"
+      "caprifoliaceae": "Valerian family",
+      "malvaceae": "Mallow family",
+      "boraginaceae": "Borage family",
+      "urticaceae": "Nettle family",
+      "papaveraceae": "Poppy family",
+      "polygonaceae": "Knotweed family",
+      "other": "Other"
     },
     "sheetMore": "Details, variety & notes",
     "sheetLess": "Show less",
