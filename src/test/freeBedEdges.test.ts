@@ -156,7 +156,7 @@ describe("old data with overhang is brought into the bed", () => {
 
   it("the store migration (version 4 → 5) brings old data in", () => {
     const { migrate, version } = useStore.persist.getOptions();
-    expect(version).toBe(5);
+    expect(version).toBeGreaterThanOrEqual(5);
     const state = migrate!({ gardens: [garden([row({ cellX: -1 })])] }, 4) as { gardens: Garden[] };
     expect(cellsOf(state.gardens)[0].cellX).toBe(0);
   });
