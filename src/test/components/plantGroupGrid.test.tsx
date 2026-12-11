@@ -41,6 +41,13 @@ describe("a milpa group in the bed", () => {
     expect(card.getAttribute("aria-label")).toContain(`${name("corn")} 24 · ${name("bean")} 72 · ${name("pumpkin")} 3`);
   });
 
+  it("is filled like a single, so the bed grid does not show through", () => {
+    const { blocks } = renderFreeGrid(i18n, bed([milpa()]));
+    const cls = blocks()[0].className;
+    expect(cls).toContain("var(--tint)_22%,white");
+    expect(cls).not.toContain("bg-(--tint)/5");
+  });
+
   it("is not marked too tight", () => {
     const { blocks } = renderFreeGrid(i18n, bed([milpa()]));
     expect(blocks()[0].dataset.tooTight).toBeUndefined();
