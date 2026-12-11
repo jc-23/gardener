@@ -62,6 +62,17 @@ describe("evaluations count a plant group as its crops", () => {
     expect(bean?.cells).toBe(72);
   });
 
+  it("offers no clearing for a crop that grows in a group (its members are not plantings of their own)", () => {
+    const loose: CellPlanting = { cellX: 0, cellY: 0, plantId: "bean", rowDir: "length", spanX: 4, spanY: 4, plantedDate: "2027-05-18" };
+    const ready = getHarvestReady([garden(freeBed([milpa({ cellX: 4 }), loose], 16))], plantMap, new Date(2027, 7, 10), "2027-05-18", 30);
+    const bean = ready.find((r) => r.plantId === "bean");
+    expect(bean?.clearable).toBe(false);
+    expect(bean?.plantings).toHaveLength(1);
+    expect(bean?.plantings[0]).toMatchObject({ x: 0, y: 0 });
+    const alone = getHarvestReady([garden(freeBed([loose]))], plantMap, new Date(2027, 7, 10), "2027-05-18", 30);
+    expect(alone.find((r) => r.plantId === "bean")?.clearable).toBe(true);
+  });
+
   it("does not judge the crops of a group against each other (neighbours)", () => {
     // Chard is a bad neighbour of corn and would be flagged if the members were compared.
     const g = newMilpaGroup();

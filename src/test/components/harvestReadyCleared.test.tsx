@@ -51,7 +51,8 @@ describe("Heute: bereits abgeräumt", () => {
     const user = userEvent.setup();
     renderToday();
     await user.click(screen.getByRole("button", { name: /dashboard.clearedFor/ }));
-    expect(dateField().value).toBe(todayISO());
+    await user.click(dateField());
+    expect(dateField().value).toBe(todayISO().split("-").reverse().join("."));
 
     fireEvent.change(dateField(), { target: { value: "2026-12-01" } });
     await user.click(saveButton());

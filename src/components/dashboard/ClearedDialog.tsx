@@ -63,8 +63,8 @@ function ClearedForm({ item, onClose }: { item: HarvestReadyItem; onClose: () =>
         <DatePicker
           label={t("dashboard.clearedDate")}
           value={date}
-          max={today}
-          min={item.latestPlanted}
+          // No min/max here: the field would refuse such a date silently and keep the old one (Save stays on);
+          // the dialog's own check names the reason and blocks Save.
           error={error}
           onChange={(e) => setDate(e.target.value)}
         />

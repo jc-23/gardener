@@ -1,5 +1,6 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
 import { expandGroups } from "@/lib/groupMembers";
+import { isMember } from "@/lib/plantGroup";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -147,6 +148,8 @@ export interface HarvestReadyItem {
   plantings: CellPos[];
   /** Latest planting date among them (ISO): a clearing date must come after it. */
   latestPlanted: string;
+  /** False when a plant group's member is counted: it is no planting of its own, so it cannot be cleared from here. */
+  clearable: boolean;
 }
 
 /** Days a harvest stays listed after its window closed (then marked late). */
@@ -213,9 +216,11 @@ export function getHarvestReady(
         const count = plantCount(c, plant, b, gridCellSizeCm);
         if (count === 0) continue;
         const key = `${b.id}:${c.plantId}`;
-        const entry = byKey.get(key) ?? { key, plantId: c.plantId, bedId: b.id, gardenId: g.id, bedName: b.name, cells: 0, late: false, end: to, plantings: [], latestPlanted: c.plantedDate! };
+        const entry = byKey.get(key) ?? { key, plantId: c.plantId, bedId: b.id, gardenId: g.id, bedName: b.name, cells: 0, late: false, end: to, plantings: [], latestPlanted: c.plantedDate!, clearable: true };
         entry.cells += count;
-        entry.plantings.push(refOf(b, c));
+        // A group's member: its corner would find the whole group, so the row offers no clearing.
+        if (isMember(c)) entry.clearable = false;
+        else entry.plantings.push(refOf(b, c));
         if (c.plantedDate! > entry.latestPlanted) entry.latestPlanted = c.plantedDate!;
         if (to < entry.end) entry.end = to;
         entry.late = entry.late || isAfter(day, to);
