@@ -1023,8 +1023,7 @@
       "customDate": "Fecha propia …",
       "customDateLabel": "Fecha (DD.MM.)",
       "customDateHint": "= {{weeks}} (última helada {{frost}})",
-      "customDateError": "Introduce una fecha como 10.03.",
-      "iconNeutral": "Neutro"
+      "customDateError": "Introduce una fecha como 10.03."
     },
     "detail": {
       "today": "Hoy",
@@ -1103,6 +1102,34 @@
       "harvest": "Cosecha",
       "harvestDays": "{{min}}–{{max}} días",
       "harvestDaysOne": "{{days}} días"
+    },
+    "edit": {
+      "catalogValues": "↺ Valores del catálogo",
+      "editSection": "Cambiar: {{section}}",
+      "description": "Descripción",
+      "addDescription": "Añadir descripción",
+      "descriptionTooLong": "Como máximo 2000 caracteres",
+      "partners": "Asociaciones",
+      "goodPartners": "Buenos vecinos",
+      "badPartners": "Vecinos desfavorables",
+      "addGood": "Buscar un buen vecino",
+      "addBad": "Buscar un vecino desfavorable",
+      "fromOther": "de {{name}}",
+      "blocked": "ya está en {{side}}",
+      "removePartner": "Quitar {{name}}",
+      "yield": "Rendimiento y nutrientes",
+      "yieldKg": "Rendimiento (kg/m²)",
+      "kcal": "Energía por 100 g (kcal)",
+      "protein": "Proteínas por 100 g (g)",
+      "vitaminC": "Vitamina C por 100 g (mg)",
+      "fiber": "Fibra por 100 g (g)",
+      "rangeError": "Introduce un número de {{min}} a {{max}}",
+      "storage": "Conservación y semillas",
+      "preservation": "Conservación",
+      "seedDifficulty": "Obtención de semillas",
+      "noDifficulty": "Sin indicar",
+      "isolationM": "Distancia de aislamiento (m)",
+      "noStorageInfo": "Sin datos"
     }
   },
   "weather": {

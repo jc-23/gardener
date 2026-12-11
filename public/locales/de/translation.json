@@ -992,8 +992,7 @@
       "customDate": "Eigenes Datum …",
       "customDateLabel": "Datum (TT.MM.)",
       "customDateHint": "= {{weeks}} (letzter Frost {{frost}})",
-      "customDateError": "Bitte ein Datum wie 10.03. eingeben",
-      "iconNeutral": "Neutral"
+      "customDateError": "Bitte ein Datum wie 10.03. eingeben"
     },
     "detail": {
       "today": "Heute",
@@ -1068,6 +1067,34 @@
       "harvest": "Ernte",
       "harvestDays": "{{min}}–{{max}} Tage",
       "harvestDaysOne": "{{days}} Tage"
+    },
+    "edit": {
+      "catalogValues": "↺ Katalogwerte",
+      "editSection": "{{section}} ändern",
+      "description": "Beschreibung",
+      "addDescription": "Beschreibung hinzufügen",
+      "descriptionTooLong": "Höchstens 2000 Zeichen",
+      "partners": "Partner",
+      "goodPartners": "Gute Nachbarn",
+      "badPartners": "Ungünstige Nachbarn",
+      "addGood": "Guten Nachbarn suchen",
+      "addBad": "Ungünstigen Nachbarn suchen",
+      "fromOther": "von {{name}}",
+      "blocked": "steht schon bei {{side}}",
+      "removePartner": "{{name}} entfernen",
+      "yield": "Ertrag und Nährwerte",
+      "yieldKg": "Ertrag (kg/m²)",
+      "kcal": "Energie je 100 g (kcal)",
+      "protein": "Eiweiß je 100 g (g)",
+      "vitaminC": "Vitamin C je 100 g (mg)",
+      "fiber": "Ballaststoffe je 100 g (g)",
+      "rangeError": "Bitte eine Zahl von {{min}} bis {{max}}",
+      "storage": "Lagerung und Samengewinnung",
+      "preservation": "Haltbarmachung",
+      "seedDifficulty": "Samengewinnung",
+      "noDifficulty": "Keine Angabe",
+      "isolationM": "Isolationsabstand (m)",
+      "noStorageInfo": "Keine Angaben"
     }
   },
   "weather": {

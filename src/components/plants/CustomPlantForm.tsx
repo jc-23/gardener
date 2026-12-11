@@ -22,6 +22,7 @@ import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } fr
 import { Checkbox } from "@/components/ui/Checkbox";
 import { endsAtFrost, isContinuousCropper } from "@/lib/season";
 import { propagationKind } from "@/lib/seedViability";
+import { plantDescription } from "@/lib/plantEdit";
 import { useFormat } from "@/hooks/useFormat";
 import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 import { dateFromWeeks, formatDayMonth, parseDayMonth, weeksFromDate } from "@/lib/sowDate";
@@ -372,7 +373,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       // seed saving) and, like a catalogue edit, every sowing value while the sowing is
       // untouched (the form shows one mode; many plants have both, berries neither).
       addCustomPlant(template
-        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
+        ? { ...applyEdits({ ...copyBase(template), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
         : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
       onCreated?.(id);

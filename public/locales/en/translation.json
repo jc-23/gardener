@@ -992,8 +992,7 @@
       "customDate": "Custom date …",
       "customDateLabel": "Date (DD.MM.)",
       "customDateHint": "= {{weeks}} (last frost {{frost}})",
-      "customDateError": "Enter a date like 10.03.",
-      "iconNeutral": "Neutral"
+      "customDateError": "Enter a date like 10.03."
     },
     "detail": {
       "today": "Today",
@@ -1068,6 +1067,34 @@
       "harvest": "Harvest",
       "harvestDays": "{{min}}–{{max}} days",
       "harvestDaysOne": "{{days}} days"
+    },
+    "edit": {
+      "catalogValues": "↺ Catalogue values",
+      "editSection": "Change {{section}}",
+      "description": "Description",
+      "addDescription": "Add description",
+      "descriptionTooLong": "At most 2000 characters",
+      "partners": "Companions",
+      "goodPartners": "Good neighbours",
+      "badPartners": "Unfavourable neighbours",
+      "addGood": "Find a good neighbour",
+      "addBad": "Find an unfavourable neighbour",
+      "fromOther": "from {{name}}",
+      "blocked": "already under {{side}}",
+      "removePartner": "Remove {{name}}",
+      "yield": "Yield and nutrition",
+      "yieldKg": "Yield (kg/m²)",
+      "kcal": "Energy per 100 g (kcal)",
+      "protein": "Protein per 100 g (g)",
+      "vitaminC": "Vitamin C per 100 g (mg)",
+      "fiber": "Fibre per 100 g (g)",
+      "rangeError": "Enter a number from {{min}} to {{max}}",
+      "storage": "Storage and seed saving",
+      "preservation": "Preservation",
+      "seedDifficulty": "Seed saving",
+      "noDifficulty": "Not specified",
+      "isolationM": "Isolation distance (m)",
+      "noStorageInfo": "No details"
     }
   },
   "weather": {

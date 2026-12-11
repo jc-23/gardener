@@ -46,6 +46,8 @@ export interface Plant {
   expectedYieldKgPerM2?: number;
   preservationMethods?: PreservationMethod[];
   seedSaving?: SeedSavingInfo;
+  /** Own description; shown instead of the catalogue text, "" = none. Read through `plantDescription`. */
+  description?: string;
   /** Sown in stations (multisowing, Charles Dowding): placed as a station with the preset below. Missing = off. */
   multisow?: boolean;
   /** Preset plants per station (2–20). */
