@@ -4,6 +4,7 @@ import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { toDate } from "@/lib/format";
 import { plantCount } from "@/lib/blocks";
+import { refOf, type CellPos } from "@/lib/plantingRef";
 
 /**
  * One source of truth for a crop's season: the phase windows (Kalender,
@@ -120,6 +121,10 @@ export interface HarvestReadyItem {
   late: boolean;
   /** Earliest end of the window among the cells (sort key: what closes first). */
   end: Date;
+  /** Where the counted plantings sit (e.g. to clear exactly these). */
+  plantings: CellPos[];
+  /** Latest planting date among them (ISO): a clearing date must come after it. */
+  latestPlanted: string;
 }
 
 /** Days a harvest stays listed after its window closed (then marked late). */
@@ -188,8 +193,10 @@ export function getHarvestReady(
         const count = plantCount(c, plant, b, gridCellSizeCm);
         if (count === 0) continue;
         const key = `${b.id}:${c.plantId}`;
-        const entry = byKey.get(key) ?? { key, plantId: c.plantId, bedId: b.id, gardenId: g.id, bedName: b.name, cells: 0, late: false, end: to };
+        const entry = byKey.get(key) ?? { key, plantId: c.plantId, bedId: b.id, gardenId: g.id, bedName: b.name, cells: 0, late: false, end: to, plantings: [], latestPlanted: c.plantedDate! };
         entry.cells += count;
+        entry.plantings.push(refOf(b, c));
+        if (c.plantedDate! > entry.latestPlanted) entry.latestPlanted = c.plantedDate!;
         if (to < entry.end) entry.end = to;
         entry.late = entry.late || isAfter(day, to);
         byKey.set(key, entry);

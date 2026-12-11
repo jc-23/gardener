@@ -50,6 +50,18 @@ describe("harvest ready", () => {
     expect(getHarvestReady([garden({ environmentType: "outdoor_bed", cells: cleared })], plantMap, aug1, "2026-05-18")).toHaveLength(0);
   });
 
+  it("names the counted plantings and their latest planting date, not an unripe second sowing", () => {
+    const cells = [
+      // Carrot: 60–80 days, so ripe from 17.11., late (three weeks' grace) on 11.12.
+      { cellX: 0, cellY: 0, plantId: "carrot", plantedDate: "2026-09-18" },
+      { cellX: 2, cellY: 0, plantId: "carrot", plantedDate: "2026-09-20" },
+      { cellX: 0, cellY: 2, plantId: "carrot", plantedDate: "2026-11-01" },
+    ];
+    const [row] = getHarvestReady([garden({ cells })], plantMap, new Date(2026, 11, 11), "2026-05-18");
+    expect(row.plantings).toEqual([{ x: 0, y: 0 }, { x: 2, y: 0 }]);
+    expect(row.latestPlanted).toBe("2026-09-20");
+  });
+
   const tomatoes = [{ cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-05-08" }];
 
   it("lists greenhouse tomatoes in early October", () => {
