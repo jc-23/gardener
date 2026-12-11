@@ -60,6 +60,6 @@ export function classifyBed(bed: Bed, plantMap: Map<string, Plant>, gridCellSize
   const perennialWeight = bed.cells.reduce((s, c) => { const p = plantMap.get(c.plantId); return p && isPerennial(p) ? s + weight(c) : s; }, 0);
   const totalWeight = bed.cells.reduce((s, c) => s + weight(c), 0);
   const fixed: BedRotation["fixed"] =
-    env === "container" || env === "windowsill" ? "container" : perennialWeight * 2 >= totalWeight ? "perennial" : null;
+    env === "container" || env === "windowsill" ? "container" : totalWeight > 0 && perennialWeight * 2 >= totalWeight ? "perennial" : null;
   return { families: sorted, feeders: byFeeder, current, next, fixed };
 }
