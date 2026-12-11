@@ -2284,7 +2284,24 @@
     "itemsCrops_other": "{{count}} cultures",
     "itemsCrops_many": "{{count}} cultures",
     "sourceChoose": "Choisir la provenance…",
-    "yearHarvested": "Année de récolte"
+    "yearHarvested": "Année de récolte",
+    "search": "Rechercher des semences…",
+    "searchLabel": "Rechercher des semences",
+    "noMatchTitle": "Aucun résultat",
+    "noMatchText": "Aucune semence ne correspond à la recherche.",
+    "resetSearch": "Réinitialiser la recherche",
+    "view": {
+      "list": "Liste"
+    },
+    "table": {
+      "plant": "Plante",
+      "variety": "Variété",
+      "quantity": "Quantité",
+      "source": "Provenance",
+      "year": "Année des semences",
+      "viability": "Faculté germinative",
+      "cost": "Prix"
+    }
   },
   "soil": {
     "title": "Sol",

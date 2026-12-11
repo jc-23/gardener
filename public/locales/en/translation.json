@@ -2179,7 +2179,24 @@
     "itemsCrops_one": "{{count}} crop",
     "itemsCrops_other": "{{count}} crops",
     "sourceChoose": "Choose a source…",
-    "yearHarvested": "Harvest year"
+    "yearHarvested": "Harvest year",
+    "search": "Search seeds…",
+    "searchLabel": "Search seeds",
+    "noMatchTitle": "Nothing found",
+    "noMatchText": "No seeds match your search.",
+    "resetSearch": "Reset search",
+    "view": {
+      "list": "List"
+    },
+    "table": {
+      "plant": "Plant",
+      "variety": "Variety",
+      "quantity": "Quantity",
+      "source": "Source",
+      "year": "Seed year",
+      "viability": "Viability",
+      "cost": "Price"
+    }
   },
   "soil": {
     "title": "Soil",

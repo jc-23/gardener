@@ -2179,7 +2179,24 @@
     "itemsCrops_one": "{{count}} Kultur",
     "itemsCrops_other": "{{count}} Kulturen",
     "sourceChoose": "Quelle wählen …",
-    "yearHarvested": "Erntejahr"
+    "yearHarvested": "Erntejahr",
+    "search": "Saatgut durchsuchen …",
+    "searchLabel": "Saatgut durchsuchen",
+    "noMatchTitle": "Nichts gefunden",
+    "noMatchText": "Kein Saatgut passt zur Suche.",
+    "resetSearch": "Suche zurücksetzen",
+    "view": {
+      "list": "Liste"
+    },
+    "table": {
+      "plant": "Pflanze",
+      "variety": "Sorte",
+      "quantity": "Menge",
+      "source": "Herkunft",
+      "year": "Saatgutjahr",
+      "viability": "Keimfähigkeit",
+      "cost": "Preis"
+    }
   },
   "soil": {
     "title": "Boden",

@@ -1,7 +1,7 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
-import { Copy, FlaskConical, Package, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
+import { Copy, FlaskConical, List as ListIcon, Package, Pencil, Plus, Search, SearchX, Sprout, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -9,6 +9,10 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useOpenAddParamsOnNavigate } from "@/hooks/useOpenAddOnNavigate";
 import { shopSuggestions } from "@/lib/seedShops";
+import { matchesSeedSearch } from "@/lib/seedSearch";
+import { useStoredView } from "@/hooks/useStoredView";
+import { ViewSwitch } from "@/components/ui/ViewSwitch";
+import { SeedTable } from "@/components/seeds/SeedTable";
 import { needsNewStock, propagation, seedViability, type Viability } from "@/lib/seedViability";
 import type { SeedItem, SeedSource, SeedUnit } from "@/types/seed";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
@@ -35,6 +39,9 @@ const UNITS: SeedUnit[] = ["packets", "grams", "seeds"];
 const SOURCES: SeedSource[] = ["shop", "saved", "traded", "gifted"];
 
 type Filter = "all" | "test";
+/** List or table (large screens only); remembered per browser, since it depends on the screen. */
+type SeedView = "list" | "table";
+const SEED_VIEWS: readonly SeedView[] = ["list", "table"];
 
 interface Draft {
   plantId: string;
@@ -68,6 +75,15 @@ export function SeedInventory() {
   const getPlantName = usePlantName();
 
   const [filter, setFilter] = useState<Filter>("all");
+  const [view, setView] = useStoredView("gardener-seed-view", SEED_VIEWS, "list");
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  // Debounce the search input (200 ms) so typing stays smooth.
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(query.trim().toLowerCase()), 200);
+    return () => clearTimeout(id);
+  }, [query]);
+  const resetSearch = () => { setQuery(""); setSearch(""); setFilter("all"); };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -129,7 +145,12 @@ export function SeedInventory() {
   // "6 Posten · 6 Kulturen" repeats itself: name the crops only when they differ.
   const cropCount = new Set(seeds.map((x) => x.plantId)).size;
   const itemsHint = cropCount !== seeds.length ? t("seeds.itemsCrops", { count: cropCount }) : undefined;
-  const shown = filter === "test" ? rows.filter((r) => r.viability.status === "testRecommended") : rows;
+  // Search first; the filter and its counts then work on what the search left.
+  const matched = search ? rows.filter((r) => matchesSeedSearch(r.seed, getPlantName(r.seed.plantId), search)) : rows;
+  const matchedTestCount = matched.filter((r) => r.viability.status === "testRecommended").length;
+  // Once nothing needs a test, the filter (and its control) goes away: never stay on an empty "test" view.
+  const activeFilter: Filter = testCount > 0 ? filter : "all";
+  const shown = activeFilter === "test" ? matched.filter((r) => r.viability.status === "testRecommended") : matched;
   const totalCost = seeds.reduce((s, seed) => s + (seed.cost ?? 0), 0);
 
   const quantityNum = num(draft.quantity);
@@ -189,13 +210,30 @@ export function SeedInventory() {
   };
 
   const yearsText = (count: number) => t("seeds.years", { count });
+  const seedActions = (seed: SeedItem) => (
+    <Menu
+      label={t("common.moreActions")}
+      items={[
+        { label: t("common.edit"), icon: Pencil, onSelect: () => openEdit(seed) },
+        { label: t("common.copy"), icon: Copy, onSelect: () => openCopy(seed) },
+        "separator",
+        { label: t("common.delete"), icon: Trash2, danger: true, onSelect: () => void handleDelete(seed) },
+      ]}
+    />
+  );
   const editing = editingId ? seeds.find((s) => s.id === editingId) : undefined;
   const draftPlant = draft.plantId ? plantMap.get(draft.plantId) : undefined;
   const draftVegetative = propagation(draftPlant) === "vegetative";
 
+  // Table on large screens: the page fills <main>, header, figures, search and filter stay put
+  // and only the table scrolls (its header sticks), as in the plant list.
+  const tableMode = view === "table" && shown.length > 0;
+  const keep = tableMode ? "lg:shrink-0" : "";
+
   return (
-    <div>
+    <div className={tableMode ? "lg:flex lg:h-full lg:flex-col" : undefined}>
       <PageHeader
+        className={keep}
         title={t("seeds.title")}
         description={t("seeds.subtitle")}
         // The empty state carries the only "Saatgut hinzufügen" until there is a stock.
@@ -209,7 +247,7 @@ export function SeedInventory() {
 
       {seeds.length > 0 && (
         <KeyFigures
-          className="mb-6"
+          className={`mb-6 ${keep}`}
           // The stock leads; what is missing for the beds has its own card right
           // below, so it is not repeated as a figure. Zero counts are left out.
           hero={{ label: t("seeds.items"), value: formatNumber(seeds.length), icon: Package, tone: "brand", hint: itemsHint }}
@@ -221,7 +259,7 @@ export function SeedInventory() {
       )}
 
       {missing.length > 0 && (
-        <Card className="mb-6">
+        <Card className={`mb-6 ${keep}`}>
           <CardHeader title={t("seeds.shoppingList")} description={t("seeds.shoppingListHint")} />
           <div className="flex flex-wrap gap-2">
             {missing.map((id) => {
@@ -259,18 +297,49 @@ export function SeedInventory() {
         </Card>
       ) : (
         <>
-          {testCount > 0 && (
-            <SegmentedControl
-              className="mb-4"
-              label={t("seeds.filterLabel")}
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: t("common.all"), count: rows.length },
-                { value: "test", label: t("seeds.testRecommended"), count: testCount },
-              ]}
-            />
+          <div className={`mb-4 flex flex-col gap-3 lg:flex-row lg:items-center ${keep}`}>
+            <div className="relative lg:w-80">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+              <Input
+                type="search"
+                aria-label={t("seeds.searchLabel")}
+                placeholder={t("seeds.search")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            {testCount > 0 && (
+              <SegmentedControl
+                label={t("seeds.filterLabel")}
+                value={activeFilter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: t("common.all"), count: matched.length },
+                  { value: "test", label: t("seeds.testRecommended"), count: matchedTestCount },
+                ]}
+              />
+            )}
+            {/* Large screens: list or a sortable table. Below lg there is always the list. */}
+            <ViewSwitch value={view} onChange={setView} first={{ value: "list", label: t("seeds.view.list"), icon: ListIcon }} />
+          </div>
+          {shown.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={SearchX}
+                title={t("seeds.noMatchTitle")}
+                description={t("seeds.noMatchText")}
+                action={<Button onClick={resetSearch}>{t("seeds.resetSearch")}</Button>}
+              />
+            </Card>
+          ) : (
+          <>
+          {view === "table" && (
+            <div className="hidden lg:flex lg:min-h-64 lg:flex-1 lg:flex-col">
+              <SeedTable rows={shown} onOpen={openEdit} actionsFor={seedActions} statusBadge={statusBadge} />
+            </div>
           )}
+          <div className={view === "table" ? "lg:hidden" : undefined}>
           <List label={t("seeds.title")}>
             {shown.map(({ seed, viability }) => {
               const plant = plantMap.get(seed.plantId);
@@ -305,21 +374,14 @@ export function SeedInventory() {
                     ) : seed.notes
                   }
                   trailing={seed.cost ? formatCurrency(seed.cost) : undefined}
-                  actions={
-                    <Menu
-                      label={t("common.moreActions")}
-                      items={[
-                        { label: t("common.edit"), icon: Pencil, onSelect: () => openEdit(seed) },
-                        { label: t("common.copy"), icon: Copy, onSelect: () => openCopy(seed) },
-                        "separator",
-                        { label: t("common.delete"), icon: Trash2, danger: true, onSelect: () => void handleDelete(seed) },
-                      ]}
-                    />
-                  }
+                  actions={seedActions(seed)}
                 />
               );
             })}
           </List>
+          </div>
+          </>
+          )}
         </>
       )}
 

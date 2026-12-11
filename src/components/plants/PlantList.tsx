@@ -2,7 +2,9 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Search, Plus, SearchX, ChevronRight, LayoutGrid, Table } from "lucide-react";
+import { Search, Plus, SearchX, ChevronRight, LayoutGrid } from "lucide-react";
+import { useStoredView } from "@/hooks/useStoredView";
+import { ViewSwitch } from "@/components/ui/ViewSwitch";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { useBuiltinPlants, usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -27,14 +29,7 @@ const categories: CategoryFilter[] = ["all", "now", "vegetable", "fruit", "berry
 
 /** Tiles or table (large screens only); remembered per browser, since it depends on the screen. */
 type PlantView = "cards" | "table";
-const VIEW_STORAGE = "gardener-plant-view";
-function storedView(): PlantView {
-  try {
-    return localStorage.getItem(VIEW_STORAGE) === "table" ? "table" : "cards";
-  } catch {
-    return "cards";
-  }
-}
+const PLANT_VIEWS: readonly PlantView[] = ["cards", "table"];
 
 export function PlantList() {
   const { t } = useTranslation();
@@ -50,15 +45,7 @@ export function PlantList() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const { ref: filterRef, fadeClass: filterFade, moreEnd: filterMore } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', category);
-  const [view, setViewState] = useState<PlantView>(storedView);
-  const setView = useCallback((next: PlantView) => {
-    setViewState(next);
-    try {
-      localStorage.setItem(VIEW_STORAGE, next);
-    } catch {
-      // Private mode or full storage: the choice just is not remembered.
-    }
-  }, []);
+  const [view, setView] = useStoredView("gardener-plant-view", PLANT_VIEWS, "cards");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Plant | undefined>(undefined);
   // The template of a copy being made (the form then creates a new plant).
@@ -207,18 +194,7 @@ export function PlantList() {
         )}
         </div>
         {/* Large screens: tiles or a sortable table. Below lg there are always tiles. */}
-        <div className="hidden lg:ml-auto lg:block">
-          <SegmentedControl
-            label={t("plants.view.label")}
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "cards", label: t("plants.view.cards"), icon: LayoutGrid },
-              { value: "table", label: t("plants.view.table"), icon: Table },
-            ]}
-            inline
-          />
-        </div>
+        <ViewSwitch value={view} onChange={setView} first={{ value: "cards", label: t("plants.view.cards"), icon: LayoutGrid }} />
       </div>
 
       {filtered.length === 0 ? (

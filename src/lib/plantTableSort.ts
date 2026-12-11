@@ -1,8 +1,9 @@
+import type { SortDir } from "@/lib/tableSort";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
 
 /** Columns of the plant table that sort. */
 export type PlantSortKey = "name" | "category" | "sun" | "water" | "spacing" | "rowSpacing" | "harvest";
-export type SortDir = "asc" | "desc";
+export type { SortDir } from "@/lib/tableSort";
 
 const SUN_ORDER: Record<SunRequirement, number> = { full: 0, partial: 1, shade: 2 };
 const WATER_ORDER: Record<WaterNeed, number> = { low: 0, medium: 1, high: 2 };

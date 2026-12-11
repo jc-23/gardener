@@ -2284,7 +2284,24 @@
     "itemsCrops_other": "{{count}} cultivos",
     "itemsCrops_many": "{{count}} cultivos",
     "sourceChoose": "Elige el origen…",
-    "yearHarvested": "Año de cosecha"
+    "yearHarvested": "Año de cosecha",
+    "search": "Buscar semillas…",
+    "searchLabel": "Buscar semillas",
+    "noMatchTitle": "No se encontró nada",
+    "noMatchText": "Ninguna semilla coincide con la búsqueda.",
+    "resetSearch": "Restablecer búsqueda",
+    "view": {
+      "list": "Lista"
+    },
+    "table": {
+      "plant": "Planta",
+      "variety": "Variedad",
+      "quantity": "Cantidad",
+      "source": "Origen",
+      "year": "Año de la semilla",
+      "viability": "Viabilidad",
+      "cost": "Precio"
+    }
   },
   "soil": {
     "title": "Suelo",
