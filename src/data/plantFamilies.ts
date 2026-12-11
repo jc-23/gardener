@@ -13,6 +13,11 @@ export type PlantFamily =
   | "ericaceae"     // Heidekrautgewächse: Heidelbeere
   | "grossulariaceae" // Stachelbeergewächse: Johannisbeere, Stachelbeere
   | "caprifoliaceae" // Geißblattgewächse (früher Baldriangewächse): Feldsalat
+  | "malvaceae"     // Malvengewächse: Sommermalve, Mauretanische Malve
+  | "boraginaceae"  // Raublattgewächse: Borretsch
+  | "urticaceae"    // Brennnesselgewächse: Brennnessel
+  | "papaveraceae"  // Mohngewächse: Kalifornischer Mohn
+  | "polygonaceae"  // Knöterichgewächse: Rhabarber
   | "other";
 
 export const plantFamilyMap: Record<string, PlantFamily> = {
@@ -85,6 +90,11 @@ export const familyColors: Record<PlantFamily, string> = {
   ericaceae: "#6c7fb5",
   grossulariaceae: "#8b6a8f",
   caprifoliaceae: "#7fa86a",
+  malvaceae: "#c27aa8",
+  boraginaceae: "#5f86c4",
+  urticaceae: "#6b8f4e",
+  papaveraceae: "#d4804a",
+  polygonaceae: "#a8645a",
   other: "#a6a297",
 };
 
@@ -103,6 +113,11 @@ export const familyNameKeys: Record<PlantFamily, { de: string; en: string }> = {
   ericaceae: { de: "Heidekrautgewächse", en: "Heathers" },
   grossulariaceae: { de: "Stachelbeergewächse", en: "Gooseberry family" },
   caprifoliaceae: { de: "Geißblattgewächse (Feldsalat)", en: "Honeysuckle family (lamb's lettuce)" },
+  malvaceae: { de: "Malvengewächse", en: "Mallow family" },
+  boraginaceae: { de: "Raublattgewächse", en: "Borage family" },
+  urticaceae: { de: "Brennnesselgewächse", en: "Nettle family" },
+  papaveraceae: { de: "Mohngewächse", en: "Poppy family" },
+  polygonaceae: { de: "Knöterichgewächse", en: "Knotweed family" },
   other: { de: "Sonstige", en: "Other" },
 };
 
