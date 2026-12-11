@@ -2195,7 +2195,8 @@
       "source": "Source",
       "year": "Seed year",
       "viability": "Viability",
-      "cost": "Price"
+      "cost": "Price",
+      "total": "Total"
     }
   },
   "soil": {

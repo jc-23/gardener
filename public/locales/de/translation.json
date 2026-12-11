@@ -2195,7 +2195,8 @@
       "source": "Herkunft",
       "year": "Saatgutjahr",
       "viability": "Keimfähigkeit",
-      "cost": "Preis"
+      "cost": "Preis",
+      "total": "Summe"
     }
   },
   "soil": {

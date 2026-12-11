@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
-import { Copy, FlaskConical, List as ListIcon, Package, Pencil, Plus, Search, SearchX, Sprout, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, FlaskConical, List as ListIcon, Package, Pencil, Plus, Search, SearchX, Sprout, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -16,7 +16,7 @@ import { SeedTable } from "@/components/seeds/SeedTable";
 import { needsNewStock, propagation, seedViability, type Viability } from "@/lib/seedViability";
 import type { SeedItem, SeedSource, SeedUnit } from "@/types/seed";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal, focusFirstInvalid } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
@@ -42,6 +42,8 @@ type Filter = "all" | "test";
 /** List or table (large screens only); remembered per browser, since it depends on the screen. */
 type SeedView = "list" | "table";
 const SEED_VIEWS: readonly SeedView[] = ["list", "table"];
+/** "Für deine Beete fehlt" folded or not, remembered per browser like the view. */
+const MISSING_STATES = ["open", "closed"] as const;
 
 interface Draft {
   plantId: string;
@@ -76,6 +78,8 @@ export function SeedInventory() {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useStoredView("gardener-seed-view", SEED_VIEWS, "list");
+  const [missingState, setMissingState] = useStoredView("gardener-seed-missing-open", MISSING_STATES, "open");
+  const missingOpen = missingState === "open";
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   // Debounce the search input (200 ms) so typing stays smooth.
@@ -246,21 +250,38 @@ export function SeedInventory() {
       />
 
       {seeds.length > 0 && (
-        <KeyFigures
-          className={`mb-6 ${keep}`}
-          // The stock leads; what is missing for the beds has its own card right
-          // below, so it is not repeated as a figure. Zero counts are left out.
-          hero={{ label: t("seeds.items"), value: formatNumber(seeds.length), icon: Package, tone: "brand", hint: itemsHint }}
-          items={[
-            ...(testCount > 0 ? [{ label: t("seeds.testRecommended"), value: formatNumber(testCount), hint: t("seeds.testHintShort") }] : []),
-            ...(totalCost > 0 ? [{ label: t("seeds.totalCost"), value: formatCurrency(totalCost) }] : []),
-          ]}
-        />
+        // The table shows count and tests in its filter and the value in its sum row: on large
+        // screens the figures give it their room (below lg there is only the list).
+        <div data-testid="seed-figures" className={view === "table" ? "lg:hidden" : undefined}>
+          <KeyFigures
+            className={`mb-6 ${keep}`}
+            // The stock leads; what is missing for the beds has its own card right
+            // below, so it is not repeated as a figure. Zero counts are left out.
+            hero={{ label: t("seeds.items"), value: formatNumber(seeds.length), icon: Package, tone: "brand", hint: itemsHint }}
+            items={[
+              ...(testCount > 0 ? [{ label: t("seeds.testRecommended"), value: formatNumber(testCount), hint: t("seeds.testHintShort") }] : []),
+              ...(totalCost > 0 ? [{ label: t("seeds.totalCost"), value: formatCurrency(totalCost) }] : []),
+            ]}
+          />
+        </div>
       )}
 
       {missing.length > 0 && (
         <Card className={`mb-6 ${keep}`}>
-          <CardHeader title={t("seeds.shoppingList")} description={t("seeds.shoppingListHint")} />
+          {/* Folds to one line, so the stock below gets the room. */}
+          <button
+            type="button"
+            aria-expanded={missingOpen}
+            onClick={() => setMissingState(missingOpen ? "closed" : "open")}
+            className="-m-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-lg p-2 text-left hover:bg-gray-50 dark:hover:bg-white/5"
+          >
+            <span className="text-base font-semibold text-gray-900 dark:text-gray-100">{t("seeds.shoppingList")}</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400">· {formatNumber(missing.length)}</span>
+            <ChevronDown size={18} aria-hidden="true" className={`ml-auto text-gray-500 transition-transform ${missingOpen ? "rotate-180" : ""}`} />
+          </button>
+          {missingOpen && (
+          <>
+          <p className="mt-0.5 mb-4 max-w-prose text-sm text-gray-500 dark:text-gray-400">{t("seeds.shoppingListHint")}</p>
           <div className="flex flex-wrap gap-2">
             {missing.map((id) => {
               const plant = plantMap.get(id);
@@ -283,6 +304,8 @@ export function SeedInventory() {
               );
             })}
           </div>
+          </>
+          )}
         </Card>
       )}
 
