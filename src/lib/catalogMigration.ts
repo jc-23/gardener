@@ -9,6 +9,9 @@ import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { familyOf } from "@/data/plantFamilies";
 import { changedFields } from "@/lib/plantEdit";
+import plantsData from "@/data/plants.json";
+
+const CATALOG = plantsData as Plant[];
 
 /** Own plants with a fixed id → catalogue id. Pflücksalat has a generated id and is found by name. */
 export const CATALOG_MOVES: Readonly<Record<string, string>> = {
@@ -34,6 +37,11 @@ function movesFor(customPlants: Plant[] | undefined): Map<string, string> {
   const leaf = (customPlants ?? []).filter((p) => p.id.startsWith("custom-") && p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME);
   if (leaf.length === 1) moves.set(leaf[0].id, LEAF_LETTUCE_ID);
   return moves;
+}
+
+/** The catalogue id for an old own-plant id, without knowing the own plants (share links). */
+export function movedCatalogId(id: string): string | undefined {
+  return movedId(id, new Map(Object.entries(CATALOG_MOVES)), false);
 }
 
 /** Ids of plantings from a sync whose own plant is gone: `custom-pflücksalat-<n>`. */
@@ -64,7 +72,7 @@ function asOverride(own: Plant, base: Plant): Plant | undefined {
  * Rewrites old custom ids to catalogue ids everywhere the state names a plant.
  * Returns `state` itself when there was nothing to do.
  */
-export function migrateCatalogIds<T extends CatalogMigratable>(state: T, catalog: Plant[]): T {
+export function migrateCatalogIds<T extends CatalogMigratable>(state: T, catalog: Plant[] = CATALOG): T {
   const moves = movesFor(state.customPlants);
   const leafAmbiguous = (state.customPlants ?? []).filter((p) => p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME).length > 1;
   let changed = false;
