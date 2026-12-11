@@ -189,7 +189,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const getPlantName = usePlantName();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
-  const sideBySide = bed.height > bed.width;
+  // From @2xl every bed gets the side pane (crop list, figures) beside it, also square and wide ones (Tobi
+  // 10.12.2026): the grid fits the remaining width, zoom makes it larger.
+  const sideBySide = true;
+  // The divider between bed and pane stays with long beds (free-bed-cell-size), as before.
+  const long = bed.height > bed.width;
   // Divider between bed and figures (long beds on a card from @2xl = 42rem): the share
   // is stored per browser; without one the bed column is the height-bound width (≤ 60 %).
   const [stored, setShare] = useBedSplit();
@@ -202,7 +206,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   // Layout effect: measured before the first paint, so a stored share does not jump.
   useLayoutEffect(() => {
     const el = splitRef.current;
-    if (!el || !sideBySide) return;
+    if (!el || !long) return;
     const measure = () => {
       const width = el.getBoundingClientRect().width;
       setSplitPx(width);
@@ -212,8 +216,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [sideBySide]);
-  const splitActive = sideBySide && splitWide;
+  }, [long]);
+  const splitActive = long && splitWide;
   // Crop sequences: a month (year strip or crop list) picks the section that holds it.
   const selectMonth = (m: number) => sequence?.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)));
   const modeBarRef = useRef<HTMLDivElement>(null);
@@ -400,7 +404,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           instead of empty space around the bed. With a share from the divider the bed column takes that share. */}
       <div
         ref={splitRef}
-        className={!sideBySide ? undefined : share !== null
+        className={!sideBySide ? undefined : long && share !== null
           // The figures keep 16rem even when the window shrinks after a wide split.
           ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-share),calc(100%-16rem)))_minmax(16rem,1fr)] @2xl:items-start"
           : "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start"}
@@ -520,7 +524,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       )}
       </div>
       {/* The divider stays outside the sticky wrapper: it spans the whole column. */}
-      {sideBySide && (
+      {long && (
         <BedSplitHandle
           value={splitValue}
           min={BED_SPLIT_MIN}

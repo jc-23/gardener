@@ -69,12 +69,19 @@ test("with a crop sequence the crop list picks the section and the year strip gi
   expect(await pressed()).not.toBe(spring);
 });
 
-test("a bed wider than long (430 × 120 cm) shows the crop list under the bed, with the key figures", async ({ page }) => {
-  const wide = { ...beet, id: "b8", name: "Beet 8", width: 43, height: 12, cells: [
-    { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", spanX: 10, spanY: 6, rowDir: "length", plantedDate: "2026-05-20" },
-  ] };
-  await seed(page, wide);
-  await expect(page.getByText("Belegung")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Im Beet" })).toBeVisible();
-  await expect(page.locator("[data-crop-name]", { hasText: "Tomate Ochsenherz" })).toBeVisible();
-});
+for (const [id, width, height] of [["b8", 30, 30], ["b9", 43, 12]] as const) {
+  test(`a ${width * 10} × ${height * 10} cm bed gets the side pane too: bed, crop list, inspector side by side`, async ({ page }) => {
+    const bed = { ...beet, id, name: `Beet ${id}`, width, height, cells: [
+      { cellX: 0, cellY: 0, plantId: "tomato", variety: "Ochsenherz", spanX: 10, spanY: 6, rowDir: "length", plantedDate: "2026-05-20" },
+    ] };
+    await seed(page, bed);
+    const pane = page.locator("[data-side-pane]");
+    await expect(pane.getByRole("heading", { name: "Im Beet" })).toBeVisible();
+    await expect(pane.locator("[data-crop-name]", { hasText: "Tomate Ochsenherz" })).toBeVisible();
+    // The pane sits right of the bed, not under it.
+    const grid = (await page.locator("[data-bed-grid]").boundingBox())!;
+    const side = (await pane.boundingBox())!;
+    expect(side.x).toBeGreaterThanOrEqual(grid.x + grid.width - 1);
+    expect(side.y).toBeLessThan(grid.y + grid.height);
+  });
+}
