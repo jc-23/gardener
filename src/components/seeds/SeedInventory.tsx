@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, Package, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
+import { Copy, FlaskConical, Package, Pencil, Plus, Sprout, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -83,13 +83,23 @@ export function SeedInventory() {
   useOpenAddParamsOnNavigate(openAdd);
   useAddFromUrl(openAdd);
 
+  const draftFromSeed = (s: SeedItem): Draft => ({
+    plantId: s.plantId, variety: s.variety ?? "", quantity: String(s.quantity), unit: s.unit, year: String(s.yearAcquired),
+    source: s.source, shopName: s.shopName ?? "", cost: s.cost != null ? s.cost.toLocaleString(locale, { useGrouping: false }) : "", notes: s.notes ?? "",
+  });
+
   const openEdit = (s: SeedItem) => {
     setEditingId(s.id);
     setSubmitted(false);
-    setDraft({
-      plantId: s.plantId, variety: s.variety ?? "", quantity: String(s.quantity), unit: s.unit, year: String(s.yearAcquired),
-      source: s.source, shopName: s.shopName ?? "", cost: s.cost != null ? s.cost.toLocaleString(locale, { useGrouping: false }) : "", notes: s.notes ?? "",
-    });
+    setDraft(draftFromSeed(s));
+    setDialogOpen(true);
+  };
+
+  // A new entry filled with every value of the template; nothing is saved until "Speichern".
+  const openCopy = (s: SeedItem) => {
+    setEditingId(null);
+    setSubmitted(false);
+    setDraft(draftFromSeed(s));
     setDialogOpen(true);
   };
 
@@ -295,6 +305,7 @@ export function SeedInventory() {
                       label={t("common.moreActions")}
                       items={[
                         { label: t("common.edit"), icon: Pencil, onSelect: () => openEdit(seed) },
+                        { label: t("common.copy"), icon: Copy, onSelect: () => openCopy(seed) },
                         "separator",
                         { label: t("common.delete"), icon: Trash2, danger: true, onSelect: () => void handleDelete(seed) },
                       ]}
@@ -317,6 +328,13 @@ export function SeedInventory() {
               <Button variant="danger-ghost" className="mr-auto" onClick={() => void handleDelete(editing)}>
                 <Trash2 size={16} aria-hidden="true" />
                 {t("common.delete")}
+              </Button>
+            )}
+            {/* Copies what the form shows; unsaved changes go to the copy, not to the template. */}
+            {editing && (
+              <Button variant="ghost" onClick={() => { setEditingId(null); setSubmitted(false); }}>
+                <Copy size={16} aria-hidden="true" />
+                {t("common.copy")}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>{t("common.cancel")}</Button>
