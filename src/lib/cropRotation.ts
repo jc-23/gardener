@@ -1,0 +1,36 @@
+import type { Bed } from "@/types/garden";
+import type { Plant } from "@/types/plant";
+import { familyOf, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
+import { isPerennial } from "@/lib/season";
+import { blockAreaM2, cellSizeOf, isFreeBed } from "@/lib/blocks";
+
+export interface BedRotation {
+  /** Families with their weight (cell count, or m² in free beds), heaviest first. */
+  families: Array<[PlantFamily, number]>;
+  current: number;
+  next: number;
+  fixed: "container" | "perennial" | null;
+}
+
+/** What a bed holds by family this season and which feeder group follows. */
+export function classifyBed(bed: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number): BedRotation {
+  const free = isFreeBed(bed);
+  const cellSizeCm = cellSizeOf(bed, gridCellSizeCm);
+  const weight = (c: Bed["cells"][number]) => (free ? blockAreaM2(c, bed, cellSizeCm) : 1);
+  const families = new Map<PlantFamily, number>();
+  for (const cell of bed.cells) {
+    const f = familyOf(cell.plantId, plantMap.get(cell.plantId));
+    families.set(f, (families.get(f) ?? 0) + weight(cell));
+  }
+  const sorted = [...families].sort((a, b) => b[1] - a[1]);
+  const dominant = sorted[0]?.[0] ?? "other";
+  const current = rotationGroups.findIndex((g) => g.families.includes(dominant));
+  const next = current >= 0 ? (current + 1) % rotationGroups.length : 0;
+  // Pots and perennial beds do not rotate: the soil is renewed or the crop stays.
+  const env = bed.environmentType ?? "outdoor_bed";
+  const perennialWeight = bed.cells.reduce((s, c) => { const p = plantMap.get(c.plantId); return p && isPerennial(p) ? s + weight(c) : s; }, 0);
+  const totalWeight = bed.cells.reduce((s, c) => s + weight(c), 0);
+  const fixed: BedRotation["fixed"] =
+    env === "container" || env === "windowsill" ? "container" : perennialWeight * 2 >= totalWeight ? "perennial" : null;
+  return { families: sorted, current, next, fixed };
+}

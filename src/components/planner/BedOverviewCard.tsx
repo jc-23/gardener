@@ -4,6 +4,7 @@ import { Copy, Pencil, Trash2, Wand2, TriangleAlert, ShieldCheck, Maximize2 } fr
 import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
+import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
@@ -39,7 +40,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
   }, [bed, plantMap]);
 
-  const size = `${formatNumber((bed.width * gridCellSizeCm) / 100)} × ${formatNumber((bed.height * gridCellSizeCm) / 100)} m`;
+  const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
   // Six icons, or five plus "+n" so the row never grows past six slots.
   const shown = species.length > 6 ? species.slice(0, 5) : species;
 
@@ -58,7 +59,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
             </button>
           </h2>
           <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-            {[size, t(`planner.environmentTypes.${envType}`), t("season.plants", { count: bed.cells.length })].join(" · ")}
+            {[size, t(`planner.environmentTypes.${envType}`), t("season.plants", { count: bedPlantTotal(bed, plantMap, gridCellSizeCm) })].join(" · ")}
           </p>
         </div>
         <div className="relative z-10 -mt-1 -mr-1">
@@ -67,7 +68,8 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
             items={[
               { label: t("planner.openBed"), icon: Maximize2, onSelect: () => onOpen(bed.id) },
               { label: t("planner.editBed"), icon: Pencil, onSelect: () => onEdit(bed.id) },
-              { label: t("planner.autoFill"), icon: Wand2, onSelect: () => onAutoFill(bed.id) },
+              // Auto-fill sets one plant per cell: not for free beds (blocks).
+              ...(isFreeBed(bed) ? [] : [{ label: t("planner.autoFill"), icon: Wand2, onSelect: () => onAutoFill(bed.id) }]),
               { label: t("common.duplicate"), icon: Copy, onSelect: () => onDuplicate(bed.id) },
               "separator",
               { label: t("planner.deleteBed"), icon: Trash2, danger: true, onSelect: () => onDelete(bed.id) },

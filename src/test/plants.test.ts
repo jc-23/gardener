@@ -106,3 +106,47 @@ describe("catalogue icons", () => {
     expect(plants.filter((p) => !hasPlantSvg(p.id)).map((p) => p.id)).toEqual([]);
   });
 });
+
+describe("sowing and planting depth", () => {
+  const byId = new Map(plants.map((p) => [p.id, p]));
+
+  it("has the approved catalogue values", () => {
+    expect(byId.get("onion")).toMatchObject({ sowDepthCm: 1, plantDepthCm: 2 });
+    expect(byId.get("lettuce")?.sowDepthCm).toBe(0);
+    expect(byId.get("potato")?.sowDepthCm).toBeUndefined();
+    expect(byId.get("potato")?.plantDepthCm).toBe(10);
+    expect(byId.get("asparagus")?.plantDepthCm).toBe(20);
+  });
+
+  it("depths are steps of 0.5 cm up to 50", () => {
+    for (const p of plants) {
+      for (const d of [p.sowDepthCm, p.plantDepthCm]) {
+        if (d === undefined || d === null) continue;
+        expect(d * 2).toBe(Math.round(d * 2));
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThanOrEqual(50);
+      }
+    }
+  });
+});
+
+describe("catalogue multisow presets (Dowding, pole bean)", () => {
+  const expected: Record<string, [number, number, number]> = {
+    basil: [2, 25, 25], beetroot: [4, 30, 30], chard: [2, 25, 25], dill: [2, 22, 22], parsley: [2, 22, 22],
+    fennel: [2, 30, 30], leek: [3, 30, 30], onion: [5, 30, 30], pea: [2, 15, 75], radish: [4, 15, 15],
+    arugula: [2, 22, 22], spinach: [3, 22, 22], turnip: [3, 30, 30], bean: [5, 30, 30],
+    kale: [3, 30, 30],
+  };
+
+  it("exactly these 15 plants carry presets, with these values", () => {
+    const withPreset = plants.filter((p) => p.multisowPerStation !== undefined);
+    expect(withPreset.map((p) => p.id).sort()).toEqual(Object.keys(expected).sort());
+    for (const p of withPreset) {
+      expect([p.multisowPerStation, p.multisowInRowCm, p.multisowBetweenRowsCm]).toEqual(expected[p.id]);
+    }
+  });
+
+  it("the switch is off for every catalogue plant", () => {
+    expect(plants.filter((p) => p.multisow === true)).toEqual([]);
+  });
+});

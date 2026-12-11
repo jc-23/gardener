@@ -1,5 +1,18 @@
 import type { Plant } from "@/types/plant";
-import type { Bed, EnvironmentType } from "@/types/garden";
+import type { Bed, CellPlanting, EnvironmentType } from "@/types/garden";
+import {
+  FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, NEW_PLANTING_KIND, fitsPlanting, plantingBase, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
+  rectOf, type Rect,
+} from "@/lib/blocks";
+
+/**
+ * Free beds: the rect a new planting of `plant` tapped at (x, y) would get
+ * (`newPlanting`); null when it does not fit there.
+ */
+function newPlantingRect(bed: Bed, plant: Plant, x: number, y: number): Rect | null {
+  const c = newPlanting(bed, { x, y }, { cellX: x, cellY: y, plantId: plant.id }, plant);
+  return c ? rectOf(c) : null;
+}
 
 export type ValidationSeverity = "error" | "warning" | "info";
 
@@ -29,6 +42,11 @@ export function validatePlacement(
   bed: Bed,
   plantMap: Map<string, Plant>,
   gridCellSizeCm: number,
+  /**
+   * Free beds: the candidate's rect (moving an existing planting: its rect at the target).
+   * Default: the planting `newPlanting` would make at the tapped cell (cellX, cellY).
+   */
+  candidateRect?: Rect,
 ): PlacementResult {
   const plant = plantMap.get(plantId);
   if (!plant) return { issues: [], companionCount: 0, antagonistCount: 0, isRecommended: false };
@@ -37,8 +55,33 @@ export function validatePlacement(
   let companionCount = 0;
   let antagonistCount = 0;
 
+  // Free beds: the candidate is the planting newPlanting would make at the tapped cell (or the
+  // given rect); neighbours are plantings within NEIGHBOUR_GAP_CM (direct) or ~90 cm (near, as
+  // the grid's three cells). The same-species spacing check has no meaning there: plantings carry
+  // their own spacing.
+  if (isFreeBed(bed)) {
+    const size = cellSizeOf(bed, FREE_CELL_CM);
+    const candidate: Rect = candidateRect ?? newPlantingRect(bed, plant, cellX, cellY) ?? fallbackRect(plant, size, cellX, cellY);
+    for (const cell of bed.cells) {
+      const neighbor = plantMap.get(cell.plantId);
+      if (!neighbor) continue;
+      const gap = rectGapCm(candidate, rectOf(cell), size);
+      if (gap > 90) continue;
+      if (plant.antagonists.includes(cell.plantId) || neighbor.antagonists.includes(plantId)) {
+        antagonistCount++;
+        issues.push({
+          severity: "warning",
+          type: "antagonist",
+          messageKey: gap <= NEIGHBOUR_GAP_CM ? "validation.antagonistDirect" : "validation.antagonistNear",
+          messageParams: { plant: plantId, neighbor: cell.plantId },
+        });
+      }
+      if (plant.companions.includes(cell.plantId) || neighbor.companions.includes(plantId)) companionCount++;
+    }
+  }
+
   // Check all existing cells in the bed
-  for (const cell of bed.cells) {
+  for (const cell of isFreeBed(bed) ? [] : bed.cells) {
     const neighbor = plantMap.get(cell.plantId);
     if (!neighbor) continue;
 
@@ -118,6 +161,14 @@ export function validatePlacement(
   return { issues, companionCount, antagonistCount, isRecommended };
 }
 
+/** Where newPlanting would put the plant if it fitted (for neighbour hints when it does not). */
+function fallbackRect(plant: Plant, cellSizeCm: number, x: number, y: number): Rect {
+  const kind = NEW_PLANTING_KIND;
+  const fp = footprint({ ...plantingBase(plant), kind, rowDir: "length" }, plant, cellSizeCm);
+  const at = anchorTopLeft(fp, kind, "length", { x, y });
+  return { ...at, ...fp };
+}
+
 export function getCompanionHighlights(
   plantId: string,
   bed: Bed,
@@ -160,6 +211,21 @@ export function calculateBedScore(bed: Bed, plantMap: Map<string, Plant>): {
   let companionPairs = 0;
   let antagonistPairs = 0;
   const checked = new Set<string>();
+
+  if (isFreeBed(bed)) {
+    const size = cellSizeOf(bed, FREE_CELL_CM);
+    for (let i = 0; i < bed.cells.length; i++) {
+      for (let j = i + 1; j < bed.cells.length; j++) {
+        if (rectGapCm(rectOf(bed.cells[i]), rectOf(bed.cells[j]), size) > NEIGHBOUR_GAP_CM) continue;
+        const a = plantMap.get(bed.cells[i].plantId);
+        const b = plantMap.get(bed.cells[j].plantId);
+        if (isGoodPair(a, b)) companionPairs++;
+        if (isBadPair(a, b)) antagonistPairs++;
+      }
+    }
+    const total = companionPairs + antagonistPairs;
+    return { companionPairs, antagonistPairs, score: total === 0 ? 50 : Math.round((companionPairs / total) * 100) };
+  }
 
   for (const cell of bed.cells) {
     const plant = plantMap.get(cell.plantId);
@@ -225,6 +291,24 @@ const FORWARD: Array<[number, number]> = [[1, 0], [0, 1], [1, 1], [-1, 1]];
  * count — a tomato three cells away from a cucumber is not a conflict.
  */
 export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { conflicts: ConflictPair[]; companionPairs: number } {
+  if (isFreeBed(bed)) {
+    const size = cellSizeOf(bed, FREE_CELL_CM);
+    const conflicts: ConflictPair[] = [];
+    let companionPairs = 0;
+    const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ x: c.cellX, y: c.cellY, plantId: c.plantId });
+    for (let i = 0; i < bed.cells.length; i++) {
+      for (let j = i + 1; j < bed.cells.length; j++) {
+        const ca = bed.cells[i];
+        const cb = bed.cells[j];
+        if (rectGapCm(rectOf(ca), rectOf(cb), size) > NEIGHBOUR_GAP_CM) continue;
+        const pa = plantMap.get(ca.plantId);
+        const pb = plantMap.get(cb.plantId);
+        if (isBadPair(pa, pb)) conflicts.push({ a: cellOf(ca), b: cellOf(cb) });
+        else if (isGoodPair(pa, pb)) companionPairs++;
+      }
+    }
+    return { conflicts, companionPairs };
+  }
   const byKey = new Map<string, NeighbourCell>();
   for (const c of bed.cells) byKey.set(`${c.cellX}-${c.cellY}`, { x: c.cellX, y: c.cellY, plantId: c.plantId });
   const conflicts: ConflictPair[] = [];
@@ -281,10 +365,47 @@ export function getCellConflicts(pairs: ConflictPair[]): Map<string, CellConflic
  * direct neighbour is an antagonist (placing there is refused), "good" when a
  * direct neighbour is a companion and none is an antagonist.
  */
-export function getPlacementHints(plantId: string, bed: Bed, plantMap: Map<string, Plant>): Map<string, "good" | "bad"> {
+export function getPlacementHints(
+  plantId: string,
+  bed: Bed,
+  plantMap: Map<string, Plant>,
+  /**
+   * Free beds, moving: the planting being moved (`bed` without it). Each cell is then judged
+   * with that planting centred on it (as a tap would move it); default: the planting
+   * `newPlanting` would make at the cell.
+   */
+  moving?: CellPlanting,
+): Map<string, "good" | "bad"> {
   const plant = plantMap.get(plantId);
   const hints = new Map<string, "good" | "bad">();
   if (!plant) return hints;
+  if (isFreeBed(bed)) {
+    const size = cellSizeOf(bed, FREE_CELL_CM);
+    const candidateAt = (x: number, y: number): Rect | null => {
+      if (!moving) return newPlantingRect(bed, plant, x, y);
+      const own = rectOf(moving);
+      const at = anchorTopLeft(own, kindOf(moving), moving.rowDir ?? "length", { x, y });
+      const placed: CellPlanting = { ...moving, cellX: at.x, cellY: at.y };
+      return fitsPlanting(bed, placed, plant) ? rectOf(placed) : null;
+    };
+    for (let y = 0; y < bed.height; y++) {
+      for (let x = 0; x < bed.width; x++) {
+        const rect = candidateAt(x, y);
+        if (!rect) continue;
+        let good = false;
+        let bad = false;
+        for (const c of bed.cells) {
+          if (rectGapCm(rect, rectOf(c), size) > NEIGHBOUR_GAP_CM) continue;
+          const np = plantMap.get(c.plantId);
+          if (isBadPair(plant, np)) { bad = true; break; }
+          if (isGoodPair(plant, np)) good = true;
+        }
+        if (bad) hints.set(`${x}-${y}`, "bad");
+        else if (good) hints.set(`${x}-${y}`, "good");
+      }
+    }
+    return hints;
+  }
   const occupied = new Map<string, string>();
   for (const c of bed.cells) occupied.set(`${c.cellX}-${c.cellY}`, c.plantId);
   const paths = new Set(bed.paths ?? []);

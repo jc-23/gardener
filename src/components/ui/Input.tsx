@@ -32,6 +32,8 @@ export function Input({ label, optional, hint, error, wrapperClassName, classNam
         inputMode={inputMode}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(inputId, hint, error, ariaDescribedBy)}
+        // An empty optional field is nothing "still missing": dialogs do not open on it (Modal initialFocus).
+        data-optional={optional ? "" : undefined}
         className={`${CONTROL_CLASS} ${className}`}
         {...props}
       />

@@ -4,6 +4,7 @@ import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useFormat } from "@/hooks/useFormat";
+import { cellSizeOf, isFreeBed, kindOf, plantCount, rectOf } from "@/lib/blocks";
 import type { Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { useToday } from "@/hooks/useToday";
@@ -79,8 +80,12 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
         {/* Beds */}
         <div className="space-y-8">
           {garden.beds.map((bed) => {
-            const widthCm = bed.width * gridCellSizeCm;
-            const heightCm = bed.height * gridCellSizeCm;
+            const bedCellCm = cellSizeOf(bed, gridCellSizeCm);
+            const widthCm = bed.width * bedCellCm;
+            const heightCm = bed.height * bedCellCm;
+            const free = isFreeBed(bed);
+            // A grid cell is 48 px; free cells are finer in proportion.
+            const cellPx = (bedCellCm / gridCellSizeCm) * 48;
             const pathSet = new Set(bed.paths ?? []);
 
             // Collect unique plants in this bed
@@ -107,7 +112,37 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
                   className="inline-block border border-gray-400 print:border-black"
                   style={{ lineHeight: 0 }}
                 >
-                  {Array.from({ length: bed.height }, (_, y) => (
+                  {free ? (
+                    <div className="relative bg-gray-50 print:bg-white" style={{ width: bed.width * cellPx, height: bed.height * cellPx, lineHeight: "normal" }}>
+                      {[...pathSet].map((key) => {
+                        const [px, py] = key.split("-").map(Number);
+                        return <div key={key} className="absolute bg-gray-300 print:bg-gray-300" style={{ left: px * cellPx, top: py * cellPx, width: cellPx, height: cellPx }} />;
+                      })}
+                      {bed.cells.map((c) => {
+                        const plant = plantMap.get(c.plantId);
+                        const { x, y, w, h } = rectOf(c);
+                        const bw = w * cellPx;
+                        const bh = h * cellPx;
+                        const plants = plant ? plantCount(c, plant, bed, gridCellSizeCm) : 0;
+                        const showCount = kindOf(c) === "row" && plants > 0 && bw >= 40 && bh >= 40;
+                        return (
+                          <div
+                            key={`${c.cellX}-${c.cellY}`}
+                            data-block
+                            className="absolute flex flex-col items-center justify-center overflow-hidden border border-gray-500 bg-white text-center print:border-black"
+                            style={{ left: x * cellPx, top: y * cellPx, width: bw, height: bh }}
+                          >
+                            {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.max(12, Math.min(28, Math.round(Math.min(bw, bh) * 0.5)))} />}
+                            {showCount && (
+                              <span className="text-[11px] leading-tight text-gray-700 print:text-black">
+                                {t("planner.blockPlants", { count: plants })}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : Array.from({ length: bed.height }, (_, y) => (
                     <div key={y} className="flex" style={{ lineHeight: "normal" }}>
                       {Array.from({ length: bed.width }, (_, x) => {
                         const key = `${x}-${y}`;

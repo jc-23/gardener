@@ -7,6 +7,7 @@ import { useStore } from "@/store";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
+import { bedPlantTotal, cellSizeOf, isFreeBed, rectOf } from "@/lib/blocks";
 import { taskGroup } from "@/lib/tasks";
 import type { FrostSummary } from "@/lib/weatherAlerts";
 import { useFrostRisk } from "@/components/weather/frost";
@@ -41,18 +42,20 @@ export interface PlacedBed {
 /**
  * Beds have no real positions yet (`bed.x/y` is only their order), so the map
  * packs them in shelf rows in their planner order: true proportions, one cell
- * size `u` for all beds, the largest that fits the width and `maxHeight`.
+ * size `u` (px per grid cell) for all beds, the largest that fits the width and
+ * `maxHeight`. Free beds count in finer cells; their size follows from `cellSizeCm`.
  * Each row is centred and the beds sit on a common baseline like a plan.
  */
-export function packBeds(beds: Bed[], width: number, maxHeight: number): { u: number; placed: PlacedBed[]; height: number } {
+export function packBeds(beds: Bed[], width: number, maxHeight: number, gridCellSizeCm = 30): { u: number; placed: PlacedBed[]; height: number } {
   let best: { u: number; placed: PlacedBed[]; height: number } = { u: 6, placed: [], height: 0 };
   for (let u = 30; u >= 6; u -= 1) {
     const rows: PlacedBed[][] = [[]];
     let x = 0;
     let fits = true;
     for (const bed of beds) {
-      const w = Math.max(1, bed.width) * u;
-      const h = Math.max(1, bed.height) * u;
+      const unit = (u * cellSizeOf(bed, gridCellSizeCm)) / gridCellSizeCm;
+      const w = Math.max(1, bed.width) * unit;
+      const h = Math.max(1, bed.height) * unit;
       const slot = Math.max(w, MIN_SLOT);
       if (slot > width) { fits = false; break; }
       if (x > 0 && x + slot > width) { rows.push([]); x = 0; }
@@ -136,7 +139,7 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
   const { formatNumber } = useFormat();
   const plantMap = usePlantMap();
   const plantName = usePlantName();
-  const tasks = useStore(useShallow((s) => s.tasks));
+  const { tasks, gridCellSizeCm } = useStore(useShallow((s) => ({ tasks: s.tasks, gridCellSizeCm: s.gridCellSizeCm })));
   // Same beds and crops as the frost warning (lib/weatherAlerts frostRiskByBed).
   const frostRisk = useFrostRisk(frost);
   const [ref, width] = useElementWidth<HTMLDivElement>();
@@ -158,12 +161,12 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
   }, [garden.beds, harvestReady, tasks, now, frostRisk]);
 
   const { u, placed, height } = useMemo(
-    () => packBeds(garden.beds, Math.max(0, width - 32), narrow ? 340 : 250),
-    [garden.beds, width, narrow],
+    () => packBeds(garden.beds, Math.max(0, width - 32), narrow ? 340 : 250, gridCellSizeCm),
+    [garden.beds, width, narrow, gridCellSizeCm],
   );
   const icons = u >= 18;
 
-  const plantCount = garden.beds.reduce((s, b) => s + b.cells.length, 0);
+  const plantCount = garden.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0);
   const present = new Set<PinKind>();
   for (const s of status.values()) {
     if (s.harvest.length) present.add("harvest");
@@ -196,12 +199,15 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
               const pins = PIN_ORDER.filter((k) => (k === "harvest" ? s.harvest.length > 0 : k === "task" ? s.tasks > 0 : s.frost.length > 0));
               const parts = [
                 bed.name,
-                t("dashboard.mapPlants", { count: bed.cells.length }),
+                t("dashboard.mapPlants", { count: bedPlantTotal(bed, plantMap, gridCellSizeCm) }),
                 s.harvest.length ? t("dashboard.mapRipe", { plants: [...new Set(s.harvest)].map(plantName).join(", ") }) : null,
                 s.tasks ? t("dashboard.mapTasks", { count: s.tasks }) : null,
                 s.frost.length ? t("dashboard.mapFrostPlants", { plants: s.frost.map(plantName).join(", ") }) : null,
               ].filter(Boolean);
               const paths = new Set(bed.paths ?? []);
+              // Px per cell of this bed (free beds have finer cells than the grid).
+              const cu = (u * cellSizeOf(bed, gridCellSizeCm)) / gridCellSizeCm;
+              const free = isFreeBed(bed);
               return (
                 <li key={bed.id} className="absolute" style={{ left: x - (slot - w) / 2, top: y, width: slot }}>
                   <Link
@@ -216,12 +222,30 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
                     >
                       {[...paths].map((key) => {
                         const [cx, cy] = key.split("-").map(Number);
-                        return <span key={key} className="absolute bg-gray-100/80 dark:bg-white/10" style={{ left: cx * u, top: cy * u, width: u, height: u }} aria-hidden="true" />;
+                        return <span key={key} className="absolute bg-gray-100/80 dark:bg-white/10" style={{ left: cx * cu, top: cy * cu, width: cu, height: cu }} aria-hidden="true" />;
                       })}
                       {bed.cells.map((c) => {
                         const plant = plantMap.get(c.plantId);
-                        const left = c.cellX * u;
-                        const top = c.cellY * u;
+                        const r = rectOf(c);
+                        const left = r.x * cu;
+                        const top = r.y * cu;
+                        if (free) {
+                          // A planting is one rectangle over its visible span.
+                          const bw = r.w * cu;
+                          const bh = r.h * cu;
+                          const tint = familyColors[familyOf(c.plantId, plant)];
+                          return (
+                            <span
+                              key={`${c.cellX}-${c.cellY}`}
+                              data-block
+                              className="absolute flex items-center justify-center overflow-hidden rounded-[2px] border dark:opacity-90"
+                              style={{ left, top, width: bw, height: bh, backgroundColor: `color-mix(in oklab, ${tint} 35%, transparent)`, borderColor: tint }}
+                              aria-hidden="true"
+                            >
+                              {icons && plant && Math.min(bw, bh) >= 14 && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.round(Math.min(bw, bh, 28) * 0.78)} />}
+                            </span>
+                          );
+                        }
                         return icons && plant ? (
                           <span key={`${c.cellX}-${c.cellY}`} className="absolute flex items-center justify-center" style={{ left, top, width: u, height: u }} aria-hidden="true">
                             <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.round(u * 0.78)} />

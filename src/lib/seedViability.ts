@@ -3,12 +3,16 @@
  * perennial, and how long its seed typically stays viable. Used by the seed
  * inventory ("Keimprobe empfohlen") and the "Saatgut benötigt" list.
  */
-import type { Plant } from "@/types/plant";
+import type { Plant, PropagationKind } from "@/types/plant";
+import { viabilityYearsOf } from "@/lib/plantDepth";
 
-/** Grown from tubers, cloves, crowns, runners or cuttings — not from seed. */
-const VEGETATIVE = new Set([
-  "potato", "garlic", "strawberry", "raspberry", "blueberry", "currant", "gooseberry", "asparagus", "mint", "rosemary",
-]);
+/** Built-in: grown from tubers, cloves, crowns, runners or cuttings — not from seed. A plant's own `propagation` wins. */
+const VEGETATIVE: Record<string, Exclude<PropagationKind, "seed">> = {
+  potato: "tubers", garlic: "cloves",
+  strawberry: "other", raspberry: "other", blueberry: "other", currant: "other", gooseberry: "other", asparagus: "other", mint: "other", rosemary: "other",
+};
+
+const KINDS: readonly PropagationKind[] = ["seed", "tubers", "cloves", "other"];
 
 /** Plants that stay in the bed for years once established. */
 const PERENNIAL = new Set([
@@ -17,8 +21,15 @@ const PERENNIAL = new Set([
 
 export type Propagation = "seed" | "vegetative";
 
-export function propagation(plant: Pick<Plant, "id"> | undefined): Propagation {
-  return plant && VEGETATIVE.has(plant.id) ? "vegetative" : "seed";
+/** The plant's own propagation if valid, else the built-in list (seed for anything not on it). */
+export function propagationKind(plant: Pick<Plant, "id" | "propagation"> | undefined): PropagationKind {
+  if (!plant) return "seed";
+  if (plant.propagation && KINDS.includes(plant.propagation)) return plant.propagation;
+  return VEGETATIVE[plant.id] ?? "seed";
+}
+
+export function propagation(plant: Pick<Plant, "id" | "propagation"> | undefined): Propagation {
+  return propagationKind(plant) === "seed" ? "seed" : "vegetative";
 }
 
 export function isPerennial(plant: Pick<Plant, "id" | "category"> | undefined): boolean {
@@ -44,15 +55,12 @@ export interface Viability {
   yearsLeft: number;
 }
 
-/** Default when a plant has no data: most vegetable seed keeps 3–4 years. */
-const DEFAULT_VIABILITY = 3;
-
 /**
  * Seed is not "expired" after its typical viability — germination rate just
  * drops. Past that point we recommend a germination test instead of a ban.
  */
 export function seedViability(plant: Plant | undefined, yearAcquired: number, year = new Date().getFullYear()): Viability {
-  const viabilityYears = plant?.seedSaving?.seedViabilityYears ?? DEFAULT_VIABILITY;
+  const viabilityYears = viabilityYearsOf(plant);
   const yearsLeft = yearAcquired + viabilityYears - year;
   if (propagation(plant) === "vegetative") return { status: "notApplicable", viabilityYears, yearsLeft };
   const status: ViabilityStatus = yearsLeft <= 0 ? "testRecommended" : yearsLeft === 1 ? "lastYear" : "good";

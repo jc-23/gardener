@@ -1,7 +1,9 @@
-import { memo, useMemo, useState } from "react";
+import { Fragment, memo, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { addYears, differenceInCalendarDays, endOfYear, startOfYear } from "date-fns";
+import { plantCount } from "@/lib/blocks";
+import { multisowPreset, sowsInStations } from "@/lib/multisow";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft, Check, TriangleAlert, Ruler, CalendarClock, Scale, Sun, LayoutGrid, Package, Apple, Pencil, Network, Leaf, Plus,
@@ -36,6 +38,13 @@ import { useWeatherGlance } from "@/hooks/useWeatherGlance";
 import { useFrostSummary } from "@/components/weather/frost";
 import { isFrostSensitive } from "@/lib/weatherAlerts";
 import { toDate } from "@/lib/format";
+import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
+import { plantDescription } from "@/lib/plantEdit";
+import { EditButton } from "./edit/EditButton";
+import { DescriptionDialog } from "./edit/DescriptionDialog";
+import { PartnersDialog } from "./edit/PartnersDialog";
+import { YieldDialog } from "./edit/YieldDialog";
+import { StorageDialog } from "./edit/StorageDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -192,11 +201,27 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   const navigate = useNavigate();
   const addBed = useAddBed();
   const { formatNumber, formatWeight, formatDate } = useFormat();
+  const station = sowsInStations(plant) ? multisowPreset(plant) : null;
+  const cm = (n: number) => `${formatNumber(n)}\u00a0${t("common.cm")}`;
+  const singleRows: [string, string][] = [
+    [t("plants.detail.inRow"), cm(plant.spacingCm)],
+    [t("plants.detail.betweenRows"), cm(plant.rowSpacingCm)],
+  ];
+  // Sowing depth 0 means a light germinator: say so instead of "0 cm".
+  const sowDepth = depthOf(plant.sowDepthCm);
+  const plantDepth = depthOf(plant.plantDepthCm);
+  const depthParts = [
+    sowDepth === undefined ? null : sowDepth === 0 ? t("plants.detail.lightGerminator") : t("plants.detail.sowDepth", { value: formatNumber(sowDepth, { maximumFractionDigits: 1 }) }),
+    plantDepth === undefined ? null : t("plants.detail.plantDepth", { value: formatNumber(plantDepth, { maximumFractionDigits: 1 }) }),
+  ].filter((x): x is string => x !== null);
   const allPlants = usePlants();
   const getPlantName = usePlantName();
-  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })),
+  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm, advanced } = useStore(
+    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm, advanced: s.advancedFeatures })),
   );
+  // Advanced mode: each section has a ✎ that opens its own small dialog.
+  const [editing, setEditing] = useState<"description" | "partners" | "yield" | "storage" | null>(null);
+  const closeEdit = () => setEditing(null);
 
   const frost = useMemo(() => seasonFrost(lastFrostDate), [lastFrostDate]);
   const hasBeds = gardens.some((g) => g.beds.length > 0);
@@ -267,13 +292,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
     const rows: Array<{ key: string; gardenName: string; bedName: string; env: EnvironmentType; count: number; conflicts: string[] }> = [];
     const badSet = new Set(bad);
     for (const g of gardens) for (const b of g.beds) {
-      const count = b.cells.filter((c) => c.plantId === plant.id).length;
+      const count = b.cells.filter((c) => c.plantId === plant.id).reduce((n, c) => n + plantCount(c, plant, b, gridCellSizeCm), 0);
       // Unfavourable neighbours in the same bed: the same rule as the companion page.
       const conflicts = [...new Set(b.cells.map((c) => c.plantId).filter((id) => badSet.has(id)))];
       if (count > 0) rows.push({ key: b.id, gardenName: g.name, bedName: b.name, env: b.environmentType ?? "outdoor_bed", count, conflicts });
     }
     return rows;
-  }, [gardens, plant.id, bad]);
+  }, [gardens, plant, bad, gridCellSizeCm]);
 
   const harvestStats = useMemo(() => {
     const own = harvests.filter((h) => h.plantId === plant.id);
@@ -284,7 +309,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
 
   const ownSeeds = useMemo(() => seeds.filter((s) => s.plantId === plant.id), [seeds, plant.id]);
 
-  const description = t(`plants.catalog.${plant.id}.description`, { defaultValue: "" });
+  const description = plantDescription(plant, t);
   // No bed yet: the button adds one (planner opens with its dialog); with beds it places the crop.
   const goPlanner = hasBeds ? () => navigate("/planner", { state: { placePlantId: plant.id } }) : addBed;
   const goSeeds = () => navigate("/seeds", { state: { openAdd: true, prefill: { plantId: plant.id } } satisfies OpenAddState });
@@ -326,7 +351,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
         }
       />
 
-      {(description || sowNote || !hasBeds || plant.caloriesPer100g) && (
+      {(description || sowNote || !hasBeds || plant.caloriesPer100g || advanced) && (
         <div className="-mt-2 mb-6 max-w-3xl text-sm">
           {sowNote && (
             <div className="mb-2">
@@ -352,20 +377,33 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
               </button>
             </p>
           )}
-          {description && <p className="text-gray-700 dark:text-gray-300">{description}</p>}
+          {description ? (
+            <div className="flex items-start gap-1">
+              <p className="whitespace-pre-line text-gray-700 dark:text-gray-300">{description}</p>
+              {advanced && <EditButton section={t("plants.edit.description")} onClick={() => setEditing("description")} />}
+            </div>
+          ) : advanced && (
+            <Button variant="ghost" size="sm" onClick={() => setEditing("description")}>{t("plants.edit.addDescription")}</Button>
+          )}
           {plant.caloriesPer100g ? <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("plants.detail.calories", { value: formatNumber(plant.caloriesPer100g) })}</p> : null}
         </div>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={Ruler}
-          tone="neutral"
-          label={t("plants.details.spacing")}
-          value={formatNumber(plant.spacingCm)}
-          unit={t("common.cm")}
-          hint={t("plants.detail.rowSpacing", { value: formatNumber(plant.rowSpacingCm) })}
-        />
+        <StatCard icon={Ruler} tone="neutral" label={t("plants.detail.spacingTitle")}>
+          {station ? (
+            <div className="space-y-2">
+              <SpacingPart title={t("plants.detail.stationPlanting")} rows={[
+                [t("plants.detail.perStation"), formatNumber(station.perStation)],
+                [t("plants.detail.inRow"), cm(station.inRowCm)],
+                [t("plants.detail.betweenRows"), cm(station.betweenRowsCm)],
+              ]} />
+              <SpacingPart title={t("plants.detail.singlePlanting")} rows={singleRows} />
+            </div>
+          ) : (
+            <SpacingRows rows={singleRows} />
+          )}
+        </StatCard>
         <StatCard
           icon={CalendarClock}
           tone="neutral"
@@ -379,6 +417,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
           icon={Scale}
           tone="neutral"
           label={t("plants.detail.yield")}
+          action={advanced ? <EditButton section={t("plants.edit.yield")} onClick={() => setEditing("yield")} /> : undefined}
           value={plant.expectedYieldKgPerM2 ? formatNumber(plant.expectedYieldKgPerM2) : "–"}
           unit={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldUnit") : undefined}
           hint={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldPerPlant", { value: formatWeight(plantYieldKg(plant, gridCellSizeCm) * 1000) }) : undefined}
@@ -401,6 +440,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
                 ? t("plants.detail.seasonDescProtected", { place: contextLabel(context), count: context.protection })
                 : t("plants.detail.seasonDesc")}
             />
+            {depthParts.length > 0 && (
+              <p data-testid="plant-depths" className="-mt-2 mb-4 text-sm text-gray-700 dark:text-gray-300">
+                {depthParts.map((part, i) => (
+                  <Fragment key={part}>{i > 0 && " · "}<span>{part}</span></Fragment>
+                ))}
+              </p>
+            )}
             {contexts.length > 1 && (
               <SegmentedControl
                 className="mb-4"
@@ -427,10 +473,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
             <CardHeader
               title={t("plants.detail.partners")}
               actions={
-                <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
-                  <Network size={16} aria-hidden="true" />
-                  {t("plants.detail.allPartners")}
-                </Button>
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
+                    <Network size={16} aria-hidden="true" />
+                    {t("plants.detail.allPartners")}
+                  </Button>
+                  {advanced && <EditButton section={t("plants.edit.partners")} onClick={() => setEditing("partners")} />}
+                </>
               }
             />
             {good.length === 0 && bad.length === 0 ? (
@@ -542,9 +591,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
           </Card>
           )}
 
-          {hasStorageInfo && (
+          {(hasStorageInfo || advanced) && (
             <Card>
-              <CardHeader title={t("plants.detail.storage")} />
+              <CardHeader
+                title={t("plants.detail.storage")}
+                actions={advanced ? <EditButton section={t("plants.edit.storage")} onClick={() => setEditing("storage")} /> : undefined}
+              />
+              {!hasStorageInfo && <p className="text-sm text-gray-500 dark:text-gray-400">{t("plants.edit.noStorageInfo")}</p>}
               {plant.preservationMethods && plant.preservationMethods.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {plant.preservationMethods.map((m) => (
@@ -562,7 +615,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
                     </Badge>
                   </p>
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    {t("plants.detail.viability", { count: plant.seedSaving.seedViabilityYears })}
+                    {t("plants.detail.viability", { count: viabilityYearsOf(plant) })}
                     {plant.seedSaving.isolationDistanceM !== undefined && plant.seedSaving.isolationDistanceM > 0 && (
                       <> · {t("plants.detail.isolation", { distance: formatNumber(plant.seedSaving.isolationDistanceM) })}</>
                     )}
@@ -574,6 +627,35 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
 
         </div>
       </div>
+      {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "partners" && <PartnersDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "yield" && <YieldDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "storage" && <StorageDialog plant={plant} open onClose={closeEdit} />}
+    </div>
+  );
+}
+
+/** Labelled values of the spacing tile: label left, value right. */
+function SpacingRows({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+      {rows.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
+          <dd className="text-right font-semibold text-gray-900 tabular-nums dark:text-gray-50">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** One part of the spacing tile (station or single planting) with its heading. */
+function SpacingPart({ title, rows }: { title: string; rows: [string, string][] }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="mb-0.5 text-xs font-semibold text-gray-700 dark:text-gray-300">{title}</p>
+      <SpacingRows rows={rows} />
     </div>
   );
 }

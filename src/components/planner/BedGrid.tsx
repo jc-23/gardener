@@ -1,13 +1,18 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useDroppable } from "@dnd-kit/core";
+import { useDndContext, useDndMonitor, useDraggable, useDroppable, type DragMoveEvent, type DragOverEvent } from "@dnd-kit/core";
 import { Check, TriangleAlert, NotebookText, Footprints } from "lucide-react";
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
+import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
+import type { CellPos } from "@/lib/moveCell";
+import { BlockHandles } from "./BlockHandles";
+import { blockSizeText } from "./BlockInspector";
+import { useFormat } from "@/hooks/useFormat";
 
 /**
  * Cell tint = the crop's family (same colours as the crop-rotation legend):
@@ -15,7 +20,7 @@ import { familyColors, familyOf } from "@/data/plantFamilies";
  */
 const familyTint = (plant: Plant | undefined) => (plant ? familyColors[familyOf(plant.id, plant)] : "transparent");
 
-export type GridMode = "inspect" | "place" | "path";
+export type GridMode = "inspect" | "place" | "path" | "move";
 
 const EDGE: Record<CellSide, string> = {
   top: "inset 0 3px 0 0 var(--color-warning)",
@@ -54,20 +59,36 @@ interface CellProps {
   title: string;
   hasNotes: boolean;
   isPath: boolean;
+  /** Plants in this cell's station (grid: one cell = one station); shown as ×N from 2 on. */
+  perStation: number;
   mode: GridMode;
   hint?: "good" | "bad";
   conflict?: CellConflict;
   selected: boolean;
+  /** Move mode: this cell's planting is the one being moved. */
+  moving: boolean;
+  /** Mouse only: the planting can be dragged to another cell. */
+  draggable: boolean;
   cellSize: number;
   iconSize: number;
   onActivate: (x: number, y: number) => void;
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, mode, hint, conflict, selected, cellSize, iconSize, onActivate,
+  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
 }: CellProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const { formatNumber } = useFormat();
+  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const canDrag = draggable && !!plant && !isPath;
+  const { setNodeRef: setDragRef, listeners } = useDraggable({
+    id: `move-${bedId}-${x}-${y}`,
+    data: { kind: "cell", bedId, x, y, plantId: plant?.id },
+    disabled: !canDrag,
+  });
+  const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
   const empty = !plant && !isPath;
+  // Moving a planting targets free cells exactly like placing a new one.
+  const targeting = mode === "place" || mode === "move";
 
   const style: CSSProperties & Record<"--tint", string> = { width: cellSize, height: cellSize, "--tint": familyTint(plant) };
   const shadow = conflictShadow(conflict);
@@ -80,34 +101,46 @@ const PlannerCell = memo(function PlannerCell({
       data-planted={plant ? "true" : undefined}
       data-x={x}
       data-y={y}
+      data-moving={moving ? "true" : undefined}
+      data-hint={empty && targeting && hint ? hint : undefined}
       aria-label={label}
       aria-pressed={plant ? selected : undefined}
       title={title}
       onClick={() => onActivate(x, y)}
+      // Only the mouse starts a drag: no keyboard listener (Enter/Space keep selecting), no touch (scrolling).
+      onMouseDown={canDrag ? (listeners?.onMouseDown as MouseEventHandler<HTMLButtonElement> | undefined) : undefined}
       className={cn(
         "relative flex items-center justify-center rounded-md transition-colors focus-visible:z-10",
         // Dark: an earthy path, not a grey block that reads as "disabled".
         isPath && "bg-gray-200 dark:bg-earth-700/40",
-        empty && mode === "place" && hint === "bad" && "cursor-copy bg-warning/10 hover:bg-warning/20",
-        empty && mode === "place" && hint === "good" && "cursor-copy bg-positive/15 hover:bg-positive/25",
+        empty && targeting && hint === "bad" && "cursor-copy bg-warning/10 hover:bg-warning/20",
+        empty && targeting && hint === "good" && "cursor-copy bg-positive/15 hover:bg-positive/25",
         // Dark: empty cells sit below the planted ones (dashed, darker), never look raised.
         empty && "dark:border dark:border-dashed dark:border-white/10",
-        empty && mode === "place" && !hint && "cursor-copy bg-white/80 hover:bg-garden-100 dark:bg-white/[0.03] dark:hover:bg-garden-500/20",
+        empty && targeting && !hint && "cursor-copy bg-white/80 hover:bg-garden-100 dark:bg-white/[0.03] dark:hover:bg-garden-500/20",
         empty && mode === "path" && "cursor-pointer bg-white/60 hover:bg-gray-200 dark:bg-white/[0.03] dark:hover:bg-white/10",
         empty && mode === "inspect" && "bg-white/60 dark:bg-white/[0.03]",
         // Dark: one neutral cell surface, the family colour as a bottom bar (side-by-side tints turned muddy).
         plant && "bg-(--tint)/15 dark:bg-white/[0.07] dark:shadow-[inset_0_-3px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]",
         plant && mode !== "path" && "cursor-pointer hover:brightness-95 dark:hover:brightness-125",
         plant && mode === "path" && "cursor-pointer",
+        canDrag && "cursor-grab active:cursor-grabbing",
         selected && "ring-2 ring-garden-600 ring-offset-1 ring-offset-gray-100 dark:ring-garden-300 dark:ring-offset-gray-900",
+        // The planting being moved: a dashed outline on top of the selection ring, and faded.
+        moving && "opacity-60 outline-2 outline-offset-[3px] outline-dashed outline-garden-600 dark:outline-garden-300",
         isOver && !isPath && "ring-2 ring-garden-500",
       )}
       style={style}
     >
       {isPath && <PathMark size={Math.round(iconSize * 0.95)} />}
       {plant && !isPath && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
-      {empty && mode === "place" && hint === "good" && <Check size={14} aria-hidden="true" className="text-positive" />}
-      {empty && mode === "place" && hint === "bad" && <TriangleAlert size={13} aria-hidden="true" className="text-warning" />}
+      {plant && !isPath && perStation > 1 && (
+        <span data-multi aria-hidden="true" className="absolute right-0.5 bottom-0 text-[11px] leading-tight font-medium text-gray-700 tabular-nums dark:text-gray-300">
+          ×{formatNumber(perStation)}
+        </span>
+      )}
+      {empty && targeting && hint === "good" && <Check size={14} aria-hidden="true" className="text-positive" />}
+      {empty && targeting && hint === "bad" && <TriangleAlert size={13} aria-hidden="true" className="text-warning" />}
       {plant && conflict && (
         <span aria-hidden="true" className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">
           <TriangleAlert size={10} strokeWidth={2.5} />
@@ -130,8 +163,29 @@ interface EditableGridProps {
   hints?: Map<string, "good" | "bad">;
   conflicts: Map<string, CellConflict>;
   selectedKey: string | null;
+  /** Move mode: key ("x-y") of the cell whose planting is being moved. */
+  movingKey?: string | null;
+  /** Mouse/trackpad: planted cells can be dragged to a free cell. */
+  dragCells?: boolean;
+  /** Free beds, mouse/trackpad: resize handles on the selected block, path rectangles in path mode. */
+  finePointer?: boolean;
   zoom: number;
   onActivate: (x: number, y: number) => void;
+  /** Free beds: the block at `at` gets `rect` (already clamped to what fits). */
+  onResizeBlock?: (at: CellPos, rect: Rect) => void;
+  /** Free beds: path mode, a dragged rectangle sets (on) or clears paths. */
+  onPathRect?: (rect: Rect, on: boolean) => void;
+  /** Free beds, mouse: the rotate button on the selected planting. */
+  onRotate?: (at: CellPos) => void;
+  /** Free beds, touch: the first corner of a path rectangle (marked until the second tap). */
+  pathCorner?: CellPos | null;
+  /**
+   * Free beds: what a tap/drop at `tap` would create (placing, moving; with `plantId`: a
+   * plant dragged from the palette). Shown under the mouse and on a focused cell.
+   */
+  preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
+  /** Free beds, touch: show the preview at this cell (the first of two taps). */
+  previewAt?: CellPos | null;
 }
 
 const GAP = 4;
@@ -149,6 +203,16 @@ function fitCell(width: number, maxHeight: number, cols: number, rows: number): 
   return Math.floor(Math.max(MIN_CELL, Math.min(MAX_CELL, byWidth, byHeight)));
 }
 
+/** Free beds: 10 cm cells, no gaps; small but at least 12 px at zoom 1. */
+const FREE_MIN_CELL = 12;
+const FREE_MAX_CELL = 40;
+
+function fitFreeCell(width: number, maxHeight: number, cols: number, rows: number): number {
+  const byWidth = (width - 2 * PAD) / cols;
+  const byHeight = (maxHeight - 2 * PAD) / rows;
+  return Math.floor(Math.max(FREE_MIN_CELL, Math.min(FREE_MAX_CELL, byWidth, byHeight)));
+}
+
 /** Usable bed height in the editor (read once, see EditableBedGrid). */
 function editorMaxHeight(): number {
   return typeof window === "undefined" ? 600 : Math.max(260, window.innerHeight - (window.innerWidth >= 768 ? 300 : 320));
@@ -159,14 +223,16 @@ function editorMaxHeight(): number {
  * so a side-by-side layout can give the grid exactly that column instead of
  * centring it in empty space.
  */
-export function heightBoundBedWidth(cols: number, rows: number): number {
+export function heightBoundBedWidth(cols: number, rows: number, free = false): number {
+  if (free) return cols * fitFreeCell(Number.POSITIVE_INFINITY, editorMaxHeight(), cols, rows) + 2 * PAD;
   const cell = fitCell(Number.POSITIVE_INFINITY, editorMaxHeight(), cols, rows);
   return cols * cell + (cols - 1) * GAP + 2 * PAD;
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, zoom, onActivate }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null }: EditableGridProps) {
   const { t } = useTranslation();
+  const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   // Read once: a later viewport height change (address bar, keyboard) must not resize the bed under the finger.
@@ -180,12 +246,41 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
     ro?.observe(el);
     return () => ro?.disconnect();
   }, []);
-  const base = width > 0 ? fitCell(width, maxHeight, bed.width, bed.height) : 48;
+  const free = isFreeBed(bed);
+  const fit = free ? fitFreeCell : fitCell;
+  const base = width > 0 ? fit(width, maxHeight, bed.width, bed.height) : free ? 20 : 48;
   const cellSize = Math.round(base * zoom);
   const iconSize = Math.round(cellSize / 2);
 
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+
+  if (free) {
+    return (
+      <div ref={wrapRef} data-bed-grid className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
+        <FreeBedCells
+          bed={bed}
+          plantMap={plantMap}
+          getPlantName={getPlantName}
+          mode={mode}
+          hints={hints}
+          conflicts={conflicts}
+          selectedKey={selectedKey}
+          movingKey={movingKey}
+          dragCells={dragCells}
+          finePointer={finePointer}
+          cellSize={cellSize}
+          onActivate={onActivate}
+          onResizeBlock={onResizeBlock}
+          onPathRect={onPathRect}
+          onRotate={onRotate}
+          pathCorner={pathCorner}
+          preview={preview}
+          previewAt={previewAt}
+        />
+      </div>
+    );
+  }
 
   const cells = [];
   for (let y = 0; y < bed.height; y++) {
@@ -200,7 +295,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
       const label = isPath
         ? `${t("planner.path")}, ${pos}`
         : plant
-          ? [name, cell?.variety, pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : ""].filter(Boolean).join(", ")
+          ? [name, cell?.variety, (cell?.perStation ?? 1) > 1 ? t("planner.stationSingle", { count: 1, n: formatNumber(cell?.perStation ?? 1) }) : "", pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : ""].filter(Boolean).join(", ")
           : t("planner.emptyCell", { position: pos });
       const title = isPath
         ? t("planner.path")
@@ -216,12 +311,15 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           plant={plant}
           label={label}
           title={title}
+          perStation={cell?.perStation ?? 1}
           hasNotes={!!cell?.notes}
           isPath={isPath}
           mode={mode}
           hint={hints?.get(key)}
           conflict={conflict}
           selected={selectedKey === key}
+          moving={movingKey === key}
+          draggable={dragCells}
           cellSize={cellSize}
           iconSize={iconSize}
           onActivate={onActivate}
@@ -245,6 +343,710 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
   );
 });
 
+// --- Free bed (blocks on a 10 cm grid) ------------------------------------------
+
+interface FreeCellProps {
+  bedId: string;
+  x: number;
+  y: number;
+  label: string;
+  title: string;
+  isPath: boolean;
+  mode: GridMode;
+  hint?: "good" | "bad";
+  onActivate: (x: number, y: number) => void;
+  /** Path mode with a mouse: pressing starts a path rectangle. */
+  onPathDown?: (x: number, y: number, isPath: boolean, e: ReactPointerEvent) => void;
+  /** Keyboard focus on / off the cell (the placement preview follows it). */
+  onFocusCell?: (at: CellPos | null) => void;
+}
+
+/** One free 10 cm cell of a free bed (or a path cell): a tap target and a drop target. */
+const FreeCell = memo(function FreeCell({ bedId, x, y, label, title, isPath, mode, hint, onActivate, onPathDown, onFocusCell }: FreeCellProps) {
+  const { setNodeRef, isOver: over, active } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  // A dragged block lands by its grab point, not by dnd-kit's collision: no single-cell highlight for it.
+  const isOver = over && active?.data.current?.kind !== "cell";
+  const targeting = mode === "place" || mode === "move";
+  const shownHint = !isPath && targeting ? hint : undefined;
+  // Focus from a press (mouse, finger) is not keyboard focus: no preview for it.
+  const pressed = useRef(false);
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      data-x={x}
+      data-y={y}
+      data-hint={shownHint}
+      aria-label={label}
+      title={title}
+      onClick={() => onActivate(x, y)}
+      onPointerDown={(e) => {
+        pressed.current = true;
+        onPathDown?.(x, y, isPath, e);
+      }}
+      onFocus={onFocusCell ? () => {
+        if (pressed.current) pressed.current = false;
+        else onFocusCell({ x, y });
+      } : undefined}
+      onBlur={() => {
+        pressed.current = false;
+        onFocusCell?.(null);
+      }}
+      className={cn(
+        "transition-colors focus-visible:z-10",
+        isPath && "bg-gray-300/70 dark:bg-earth-700/50",
+        isPath && mode === "path" && "cursor-pointer hover:bg-gray-400/60",
+        !isPath && targeting && "cursor-copy",
+        !isPath && targeting && !shownHint && "hover:bg-garden-200/60 dark:hover:bg-garden-500/25",
+        shownHint === "good" && "bg-positive/20 hover:bg-positive/30",
+        shownHint === "bad" && "bg-warning/15 hover:bg-warning/25",
+        !isPath && mode === "path" && "cursor-pointer hover:bg-gray-200 dark:hover:bg-white/10",
+        isOver && !isPath && "bg-garden-300/60 dark:bg-garden-500/40",
+      )}
+      style={{ gridColumn: x + 1, gridRow: y + 1 }}
+    />
+  );
+});
+
+interface BlockCardProps {
+  bedId: string;
+  /** The planting as drawn (the live resize preview while a handle is dragged). */
+  cell: CellPlanting;
+  plant?: Plant;
+  name: string;
+  label: string;
+  title: string;
+  /** Bed size in cells: the card covers only the part inside it. */
+  bedWidth: number;
+  bedHeight: number;
+  cellCm: number;
+  /** Plants of the planting (stations × plants per station). */
+  plants: number;
+  tooTight: boolean;
+  /** All row tags of the bed in the airy form (it fits above the icon in every row). */
+  airyRowTags: boolean;
+  conflict: boolean;
+  selected: boolean;
+  moving: boolean;
+  /** Mouse only: the planting can be dragged to move it. */
+  draggable: boolean;
+  cellSize: number;
+  onActivate: (x: number, y: number) => void;
+}
+
+/** Below this many px per plant along a row, the row is drawn as one strip instead of tiles. */
+const MIN_TILE_PX = 16;
+/** Rows: the name tag needs this much across the row; narrower north–south rows write it upright. */
+const ROW_LABEL_MIN_PX = 14;
+const ROW_LABEL_UPRIGHT_PX = 56;
+/** Airy row tags: the free height they need above the first tile's icon. */
+const ROW_TAG_AIRY_PX = 22;
+/** Small singles: from this width the tag runs across the top, narrower ones write it upright. */
+const SINGLE_TAG_ACROSS_PX = 32;
+/** The card sits 1 px inside its cells (m-px) and has a 1 px border: its content starts 2 px in. */
+const CARD_INSET = 2;
+
+const TILE_FILL = "bg-[color-mix(in_oklab,var(--tint)_22%,white)] dark:bg-[color-mix(in_oklab,var(--tint)_18%,var(--color-gray-900))]";
+
+/**
+ * Free height (px) above the centred icon (and ×N) of a tiled row's first tile, where its horizontal name tag
+ * sits (Infinity when its tiles show nothing to cover); null for a planting without such a tag (single, strip,
+ * upright tag, too thin for text).
+ * East–west the tag spans several tiles, so only the row's height counts.
+ */
+export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cellSize: number): number | null {
+  if (kindOf(cell) === "single") return null;
+  const full = rectOf(cell);
+  const along = (cell.rowDir ?? "length") === "length";
+  const acrossPx = (along ? full.w : full.h) * cellSize;
+  const stepPx = (blockSpacing(cell, plant).inRowCm / cellCm) * cellSize;
+  if (acrossPx < ROW_LABEL_MIN_PX || (along && acrossPx < ROW_LABEL_UPRIGHT_PX) || stepPx < MIN_TILE_PX) return null;
+  if (stationCentresCm(cell, plant, cellCm).length === 0) return null;
+  const iconPx = Math.min(stepPx, acrossPx) >= 20 ? Math.max(10, Math.min(28, Math.round(Math.min(stepPx, acrossPx) * 0.55))) : 0;
+  const multiPx = (cell.perStation ?? 1) > 1 ? 12 : 0;
+  // Tiles too small for an icon (and without ×N): the tag hides nothing, any form fits.
+  if (iconPx === 0 && multiPx === 0) return Infinity;
+  const tileH = along ? stepPx : acrossPx;
+  return (tileH - iconPx - multiPx) / 2;
+}
+
+/**
+ * A planting of a free bed: one card over its rect (which lies wholly in the bed).
+ * A single is one tile; a row is a faint frame with one tile per plant (or a strip with
+ * the count when the tiles would be too small). A tap activates the
+ * planting's top-left cell; while it is being moved, the tapped cell.
+ */
+export const BlockCard = memo(function BlockCard({
+  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate,
+}: BlockCardProps) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormat();
+  const full = rectOf(cell);
+  const { x, y, w, h } = full;
+  const single = kindOf(cell) === "single";
+  const along = (cell.rowDir ?? "length") === "length";
+  const perStation = cell.perStation ?? 1;
+  // A palette drop on a planting lands on its top-left cell, which the planner treats as "the planting".
+  const { setNodeRef: setDropRef, isOver: over, active } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
+  const isOver = over && active?.data.current?.kind !== "cell";
+  // Moving by mouse: the same drag kind as a grid planting; the planner works out the grab offset from the card.
+  const { setNodeRef: setDragRef, listeners } = useDraggable({
+    id: `move-${bedId}-${x}-${y}`,
+    data: { kind: "cell", bedId, x, y, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
+    disabled: !draggable,
+  });
+  const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
+
+  // Screen px of a bed position (cells) inside the card.
+  const px = (cells: number, start: number) => (cells - start) * cellSize - CARD_INSET;
+  const style: CSSProperties & Record<"--tint", string> = {
+    gridColumn: `${full.x + 1} / span ${full.w}`,
+    gridRow: `${full.y + 1} / span ${full.h}`,
+    "--tint": familyTint(plant),
+  };
+  const multi = perStation > 1 ? `×${formatNumber(perStation)}` : null;
+  const notesShown = !!cell.notes && full.w * cellSize >= 40 && full.h * cellSize >= 40;
+
+  // Small singles (under 3 × 3 cells, or too narrow on screen for a word under the icon) name their variety
+  // (else the plant) in a tag on top and move the icon down; narrower than a short word, the tag runs upright.
+  // The icon always stays visible below the tag; a tag without room for a couple of letters is left out.
+  // Small means on screen: a single drawn large (zoom, bed pulled wider) looks like any large one.
+  const small = full.w * cellSize < 64 || full.h * cellSize < 56;
+  const singleIconSize = Math.max(14, Math.min(28, Math.round(Math.min(full.w, full.h) * cellSize * 0.45)));
+  const [wPx, hPx] = [full.w * cellSize, full.h * cellSize];
+  // A too-tight single keeps its content clear of the warning badge at the bottom (16 px + 2 px gap).
+  const badgeRoom = single && tooTight ? 18 : 0;
+  const singleTag: "across" | "upright" | null = !single || !small || wPx < ROW_LABEL_MIN_PX
+    ? null
+    : wPx >= SINGLE_TAG_ACROSS_PX && hPx >= singleIconSize + 20
+      ? "across"
+      : hPx - singleIconSize - 6 - badgeRoom >= 24 ? "upright" : null;
+
+  let body: ReactNode = null;
+  if (single) {
+    const iconSize = singleIconSize;
+    body = (
+      <>
+        {/* Across: the name right above the icon, the card centres both. Upright (narrow): pinned to the
+            left edge, stopping above the icon at the bottom. */}
+        {singleTag === "across" && (
+          <span data-name-tag aria-hidden="true" className="relative max-w-full truncate px-0.5 text-[11px] leading-tight font-medium text-gray-900 dark:text-gray-100">
+            {cell.variety || name}
+          </span>
+        )}
+        {singleTag === "upright" && (
+          <span
+            data-name-tag
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 left-0.5 z-10 truncate rounded-[3px] bg-white/85 px-0.5 py-0.5 text-[11px] leading-tight font-medium text-gray-900 dark:bg-gray-900/85 dark:text-gray-100"
+            style={{ writingMode: "vertical-rl", maxHeight: `calc(100% - ${iconSize + 6 + badgeRoom}px)` }}
+          >
+            {cell.variety || name}
+          </span>
+        )}
+        {plant && <span className="relative"><PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} /></span>}
+        {!small && <span className="relative max-w-full truncate px-0.5 text-xs font-medium text-gray-900 dark:text-gray-100">{cell.variety || name}</span>}
+        {multi && <span className="relative text-[11px] leading-tight font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
+      </>
+    );
+  } else if (plant) {
+    const centres = stationCentresCm(cell, plant, cellCm);
+    const stepCells = blockSpacing(cell, plant).inRowCm / cellCm;
+    const stepPx = stepCells * cellSize;
+    // Across the row every tile spans the whole rect; along it, one station each.
+    const across = along
+      ? { left: px(full.x, full.x), width: full.w * cellSize }
+      : { top: px(full.y, full.y), height: full.h * cellSize };
+    const alongBox = (fromCells: number, lenCells: number) => along
+      ? { top: px(fromCells, full.y), height: lenCells * cellSize }
+      : { left: px(fromCells, full.x), width: lenCells * cellSize };
+    const acrossPx = (along ? full.w : full.h) * cellSize;
+    // Text in a north–south row narrower than ~2 tiles runs upright along the row.
+    const upright = along && acrossPx < ROW_LABEL_UPRIGHT_PX;
+    if (centres.length > 0 && stepPx < MIN_TILE_PX) {
+      const start = (along ? centres[0].y : centres[0].x) / cellCm - stepCells / 2;
+      const iconSize = Math.max(12, Math.min(24, Math.round(acrossPx * 0.4)));
+      body = (
+        <span
+          data-strip
+          aria-hidden="true"
+          className={cn("absolute flex items-center justify-center gap-1 overflow-hidden rounded-[3px] border border-(--tint)/40 p-0.5 text-center dark:border-[color-mix(in_oklab,var(--tint)_45%,transparent)]", along ? "flex-col" : "flex-row", TILE_FILL)}
+          style={{ ...across, ...alongBox(start, centres.length * stepCells) }}
+        >
+          <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />
+          {/* Variety (else the plant name) and count, like a single shows its variety. */}
+          <span
+            className={cn("truncate text-[11px] leading-tight text-gray-800 tabular-nums dark:text-gray-200", upright ? "max-h-full" : "max-w-full")}
+            style={upright ? { writingMode: "vertical-rl" } : undefined}
+          >{`${cell.variety || name} · ${t("planner.blockPlants", { count: plants })}`}</span>
+        </span>
+      );
+    } else if (centres.length > 0) {
+      const iconSize = Math.max(10, Math.min(28, Math.round(Math.min(stepPx, acrossPx) * 0.55)));
+      const showIcon = Math.min(stepPx, acrossPx) >= 20;
+      // One form for every row tag of the bed (see rowTagRoom): airy where it fits above the icon in all rows.
+      const airy = airyRowTags && !upright;
+      body = (
+        <span aria-hidden="true" className="contents">
+          {centres.map((p, i) => (
+            <span
+              key={i}
+              data-tile
+              className={cn("absolute flex flex-col items-center justify-center overflow-hidden rounded-[3px] border border-(--tint)/40 dark:border-[color-mix(in_oklab,var(--tint)_45%,transparent)]", TILE_FILL)}
+              style={{ ...across, ...alongBox((along ? p.y : p.x) / cellCm - stepCells / 2, stepCells) }}
+            >
+              {showIcon && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
+              {multi && <span className="text-[11px] leading-none font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
+            </span>
+          ))}
+          {/* Name tag at the row's start: variety, else the plant name. A north–south row narrower
+              than ~2 tiles writes upright; one too thin for text gets none (tooltip and label still name it). */}
+          {acrossPx >= ROW_LABEL_MIN_PX && (
+            <span
+              data-name-tag
+              className={cn(
+                "pointer-events-none absolute z-10 bg-white/85 font-medium text-gray-900 dark:bg-gray-900/85 dark:text-gray-100",
+                // With room above the first tile's icon the tag gets air: off the edge, padded, regular size.
+                airy
+                  ? cn("top-1 truncate rounded-md px-1.5 py-px text-xs leading-tight shadow-xs", along ? "inset-x-1 text-center" : "left-1 max-w-[60%]")
+                  // Tight: compact. East–west: the top-left corner, one tight line, so the first tile's icon stays visible below it.
+                  : cn("truncate rounded-[3px] px-0.5 text-[11px]", !along ? "top-0.5 left-0.5 max-w-[60%] leading-none" : upright ? "top-0.5 left-0.5 py-0.5 leading-tight" : "inset-x-0.5 top-0.5 leading-tight"),
+                // Upright: stop short of the too-tight badge at the row's end (bottom).
+                upright && (tooTight ? "max-h-[calc(100%-1.5rem)]" : "max-h-[60%]"),
+              )}
+              style={upright ? { writingMode: "vertical-rl" } : undefined}
+            >
+              {cell.variety || name}
+            </span>
+          )}
+        </span>
+      );
+    } else {
+      // Shorter than one plant spacing: no plant fits, the frame keeps a faint icon.
+      body = <span className="relative opacity-50"><PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={16} /></span>;
+    }
+  }
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      data-block
+      data-planted="true"
+      data-kind={single ? "single" : "row"}
+      data-x={x}
+      data-y={y}
+      data-too-tight={tooTight ? "true" : undefined}
+      data-conflict={conflict ? "true" : undefined}
+      data-moving={moving ? "true" : undefined}
+      aria-label={label}
+      aria-pressed={selected}
+      title={title}
+      onClick={(e) => {
+        // The planting being moved: a tap means the cell under the pointer, where the planner
+        // centres it (a row: starts there along its direction), so a short move works by tap.
+        if (moving && e.detail > 0) {
+          const box = e.currentTarget.getBoundingClientRect();
+          // The card sits 1 px inside its cells (m-px).
+          const dx = Math.floor((e.clientX - box.left + 1) / cellSize);
+          const dy = Math.floor((e.clientY - box.top + 1) / cellSize);
+          // Not clamped to the rect: the planner anchors the planting on this cell.
+          onActivate(full.x + dx, full.y + dy);
+          return;
+        }
+        // Keyboard click (detail 0) on the planting being moved: the cell it is anchored on
+        // itself, so the planner sees "same place" and ends move mode.
+        if (moving) {
+          onActivate(single || along ? x + Math.floor(w / 2) : x, single || !along ? y + Math.floor(h / 2) : y);
+          return;
+        }
+        onActivate(x, y);
+      }}
+      // Only the mouse starts a drag (as in grid beds): Enter/Space keep selecting, touch keeps scrolling.
+      onMouseDown={draggable ? (listeners?.onMouseDown as MouseEventHandler<HTMLButtonElement> | undefined) : undefined}
+      className={cn(
+        "relative m-px flex min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-md border px-1 text-center transition-[filter] focus-visible:z-10",
+        // A narrow single with an upright tag: the icon sits at the bottom, below the tag's end.
+        singleTag === "upright" ? "justify-end" : "justify-center",
+        badgeRoom ? "pb-[18px]" : singleTag === "upright" && "pb-0.5",
+        single
+          ? cn("border-(--tint)/60 dark:border-[color-mix(in_oklab,var(--tint)_55%,transparent)]", TILE_FILL)
+          // A row: a faint frame, the tiles carry the colour.
+          : "border-(--tint)/45 bg-(--tint)/5 dark:border-[color-mix(in_oklab,var(--tint)_40%,transparent)] dark:bg-white/[0.02]",
+        "hover:brightness-95 dark:hover:brightness-125",
+        (conflict || tooTight) && !selected && "ring-2 ring-warning",
+        selected && "z-10 ring-2 ring-garden-600 ring-offset-1 ring-offset-gray-100 dark:ring-garden-300 dark:ring-offset-gray-900",
+        draggable && "cursor-grab active:cursor-grabbing",
+        moving && "opacity-60 outline-2 outline-offset-[3px] outline-dashed outline-garden-600 dark:outline-garden-300",
+        isOver && "ring-2 ring-garden-500",
+      )}
+      style={style}
+    >
+      {body}
+      {tooTight && (
+        <span
+          data-too-tight-badge
+          aria-hidden="true"
+          // A row's end (bottom, or right for an east–west row) keeps it clear of the name tag at the start;
+          // left of the notes mark when that shows.
+          className={cn(
+            "absolute bottom-0.5 z-10 flex items-center gap-0.5 rounded-sm bg-warning px-1 text-[11px] leading-4 font-medium whitespace-nowrap text-white shadow-xs dark:text-gray-950",
+            single || along ? "left-0.5" : notesShown ? "right-5.5" : "right-0.5",
+          )}
+        >
+          <TriangleAlert size={10} strokeWidth={2.5} />
+          {full.w * cellSize >= 56 && t("planner.tooTight")}
+        </span>
+      )}
+      {conflict && (
+        <span aria-hidden="true" className="absolute top-0.5 right-0.5 z-10 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">
+          <TriangleAlert size={10} strokeWidth={2.5} />
+        </span>
+      )}
+      {notesShown && (
+        <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 z-10 flex size-4 items-center justify-center rounded-full bg-white text-gray-600 shadow-xs ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-white/10">
+          <NotebookText size={10} />
+        </span>
+      )}
+    </button>
+  );
+});
+
+interface FreeBedCellsProps {
+  bed: Bed;
+  plantMap: Map<string, Plant>;
+  getPlantName: (id: string) => string;
+  mode: GridMode;
+  hints?: Map<string, "good" | "bad">;
+  conflicts: Map<string, CellConflict>;
+  selectedKey: string | null;
+  movingKey: string | null;
+  dragCells: boolean;
+  finePointer: boolean;
+  cellSize: number;
+  onActivate: (x: number, y: number) => void;
+  onResizeBlock?: (at: CellPos, rect: Rect) => void;
+  onPathRect?: (rect: Rect, on: boolean) => void;
+  onRotate?: (at: CellPos) => void;
+  pathCorner: CellPos | null;
+  preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
+  previewAt: CellPos | null;
+}
+
+/**
+ * Free bed: the free and path cells form the grid (a faint 10 cm grid, a little
+ * stronger every 50 cm); each planting is one card over its cells inside the bed.
+ */
+function FreeBedCells({
+  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt,
+}: FreeBedCellsProps) {
+  const { t } = useTranslation();
+  const { formatNumber } = useFormat();
+  const cellCm = cellSizeOf(bed, FREE_CELL_CM);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Live preview of a handle drag: the selected block drawn at this rect until the release.
+  const [resizePreview, setResizePreview] = useState<Rect | null>(null);
+  // Path rectangle being dragged: start and current cell; `on` = set paths (start not on a path).
+  const [pathDrag, setPathDrag] = useState<{ start: CellPos; end: CellPos; on: boolean } | null>(null);
+  // The click that follows a dragged rectangle must not toggle its start cell as well.
+  const swallowClick = useRef(false);
+  const stopPathDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopPathDrag.current?.(), []);
+
+  // Placement preview: the cell under the mouse, the focused cell, the cell under a palette drag.
+  const [hoverTap, setHoverTap] = useState<CellPos | null>(null);
+  const [focusTap, setFocusTap] = useState<CellPos | null>(null);
+  const [dragTap, setDragTap] = useState<CellPos | null>(null);
+  const cellAtPoint = useCallback((px: number, py: number): CellPos | null => {
+    const box = gridRef.current?.getBoundingClientRect();
+    const x = Math.floor((px - (box?.left ?? 0)) / cellSize);
+    const y = Math.floor((py - (box?.top ?? 0)) / cellSize);
+    return x >= 0 && y >= 0 && x < bed.width && y < bed.height ? { x, y } : null;
+  }, [cellSize, bed.width, bed.height]);
+  const same = (a: CellPos | null, b: CellPos | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
+  const { active } = useDndContext();
+  const dragPlantId = active && active.data.current?.kind !== "cell" ? (active.data.current?.plantId as string | undefined) : undefined;
+  const followOver = (e: DragMoveEvent | DragOverEvent) => {
+    if (e.active.data.current?.kind === "cell" || !e.active.data.current?.plantId) return;
+    const over = e.over?.data.current;
+    const next = over && over.bedId === bed.id && typeof over.x === "number" && typeof over.y === "number"
+      ? { x: over.x as number, y: over.y as number }
+      : null;
+    setDragTap((prev) => (same(prev, next) ? prev : next));
+  };
+  useDndMonitor({
+    // The cell the drop would take: the planner's collision result (the cell under the pointer),
+    // so preview and drop always agree, also when the page scrolls during the drag. `over` is
+    // updated after the move that changed it: onDragOver brings the fresh one.
+    onDragMove: followOver,
+    onDragOver: followOver,
+    onDragEnd: () => setDragTap(null),
+    onDragCancel: () => setDragTap(null),
+  });
+  const hoverOn = finePointer && !!preview;
+
+  const pathRects = finePointer && mode === "path" && !!onPathRect;
+  const onPathDown = useCallback((x: number, y: number, isPath: boolean, e: ReactPointerEvent) => {
+    if (e.button !== 0 || !onPathRect) return;
+    const start = { x, y };
+    const on = !isPath;
+    let end = start;
+    const cellAt = (ev: PointerEvent): CellPos => {
+      const box = gridRef.current?.getBoundingClientRect();
+      const clamp = (v: number, max: number) => Math.max(0, Math.min(max - 1, v));
+      return {
+        x: clamp(Math.floor((ev.clientX - (box?.left ?? 0)) / cellSize), bed.width),
+        y: clamp(Math.floor((ev.clientY - (box?.top ?? 0)) / cellSize), bed.height),
+      };
+    };
+    const move = (ev: PointerEvent) => {
+      const next = cellAt(ev);
+      if (next.x === end.x && next.y === end.y) return;
+      end = next;
+      setPathDrag({ start, end, on });
+    };
+    // The rectangle follows the moves only: a click (no move) keeps toggling a single cell.
+    const up = () => {
+      stop();
+      setPathDrag(null);
+      // A press without leaving the start cell stays a plain click (toggles that one cell).
+      if (end.x === start.x && end.y === start.y) return;
+      swallowClick.current = true;
+      setTimeout(() => { swallowClick.current = false; }, 0);
+      onPathRect(spanRect(start, end), on);
+    };
+    const cancel = () => {
+      stop();
+      setPathDrag(null);
+    };
+    // Escape cancels only the rectangle (capture, stopped): path mode stays on.
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      cancel();
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      stopPathDrag.current = null;
+    };
+    stopPathDrag.current?.();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+    stopPathDrag.current = stop;
+    setPathDrag({ start, end, on });
+  }, [onPathRect, cellSize, bed.width, bed.height]);
+  const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+  const covered = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of bed.cells) {
+      const r = rectOf(c);
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) set.add(`${x}-${y}`);
+    }
+    return set;
+  }, [bed.cells]);
+
+  const children = [];
+  for (let y = 0; y < bed.height; y++) {
+    for (let x = 0; x < bed.width; x++) {
+      const key = `${x}-${y}`;
+      if (covered.has(key)) continue;
+      const isPath = paths.has(key);
+      // Free beds have no rows/fields: the place in cm from the west and north edges.
+      const pos = t("planner.cmPosition", { x: formatNumber(x * cellCm), y: formatNumber(y * cellCm) });
+      children.push(
+        <FreeCell
+          key={key}
+          bedId={bed.id}
+          x={x}
+          y={y}
+          label={isPath ? `${t("planner.path")}, ${pos}` : t("planner.emptyCell", { position: pos })}
+          title={isPath ? t("planner.path") : pos}
+          isPath={isPath}
+          mode={mode}
+          hint={hints?.get(key)}
+          onActivate={onActivate}
+          onPathDown={pathRects && !covered.has(key) ? onPathDown : undefined}
+          onFocusCell={preview ? setFocusTap : undefined}
+        />,
+      );
+    }
+  }
+  // Handles: mouse only, on the selected planting, while inspecting.
+  const handlesOn = finePointer && mode === "inspect" && !!onResizeBlock;
+  // One form for all row tags: the airy one only if it fits in every row that shows a horizontal tag.
+  const tagRooms = bed.cells.flatMap((c) => {
+    const p = plantMap.get(c.plantId);
+    const room = p ? rowTagRoom(c, p, cellCm, cellSize) : null;
+    return room === null ? [] : [room];
+  });
+  const airyRowTags = tagRooms.length > 0 && Math.min(...tagRooms) >= ROW_TAG_AIRY_PX;
+  for (const stored of bed.cells) {
+    const key = `${stored.cellX}-${stored.cellY}`;
+    const previewing = selectedKey === key && resizePreview;
+    // While its handle is dragged, the planting is drawn (and counted) at the preview rect.
+    const c: CellPlanting = previewing
+      ? { ...stored, cellX: resizePreview.x, cellY: resizePreview.y, spanX: resizePreview.w, spanY: resizePreview.h, rowDir: stored.rowDir ?? "length" }
+      : stored;
+    const plant = plantMap.get(c.plantId);
+    const name = getPlantName(c.plantId);
+    const single = kindOf(c) === "single";
+    const plants = plant ? plantCount(c, plant, bed, cellCm) : 0;
+    const tight = !!plant && !!tooTight(c, plant, cellCm);
+    // "Gurke, Einzelpflanze" / "Knoblauch, Reihe, 9 Pflanzen".
+    const kindText = single ? t("planner.kindSingle") : t("planner.kindRow");
+    const countText = !single && plant ? t("planner.blockPlants", { count: plants }) : "";
+    const tightText = tight ? t("planner.tooTight") : "";
+    const conflict = conflicts.get(key);
+    const conflictText = conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "";
+    const size = blockSizeText(t, c, cellCm, formatNumber);
+    children.push(
+      <BlockCard
+        key={`block-${key}`}
+        bedId={bed.id}
+        cell={c}
+        plant={plant}
+        name={name}
+        label={[name, c.variety, kindText, countText, tightText, conflictText].filter(Boolean).join(", ")}
+        title={[name + (c.variety ? ` (${c.variety})` : ""), [kindText, size, countText].filter(Boolean).join(" · "), tightText, conflictText, c.notes ?? ""].filter(Boolean).join("\n")}
+        bedWidth={bed.width}
+        bedHeight={bed.height}
+        cellCm={cellCm}
+        plants={plants}
+        tooTight={tight}
+        airyRowTags={airyRowTags}
+        conflict={!!conflict}
+        selected={selectedKey === key}
+        moving={movingKey === key}
+        draggable={dragCells}
+        cellSize={cellSize}
+        onActivate={onActivate}
+      />,
+    );
+    if (handlesOn && selectedKey === key && plant) {
+      const own = rectOf(stored);
+      const row = !single;
+      const along = (stored.rowDir ?? "length") === "length";
+      children.push(
+        <BlockHandles
+          // One stable key: a north/west step moves the top-left, and a remount would lose the focus.
+          key="handles"
+          rect={own}
+          shown={own}
+          cellSize={cellSize}
+          // Only a row's two ends resize it; a single has no handles.
+          handles={row ? (along ? ["n", "s"] : ["w", "e"]) : []}
+          clamp={(target) => (row ? clampRowResize(bed, stored, target, plant) : own)}
+          onPreview={setResizePreview}
+          onCommit={(rect) => onResizeBlock?.({ x: stored.cellX, y: stored.cellY }, rect)}
+          rotateAt={row && along ? "w" : "nw"}
+          onRotate={onRotate && canRotate(stored, plant, cellCm) ? () => onRotate({ x: stored.cellX, y: stored.cellY }) : undefined}
+        />,
+      );
+    }
+  }
+  if (pathCorner && mode === "path") {
+    children.push(
+      <div
+        key="path-corner"
+        data-path-corner
+        aria-hidden="true"
+        className="pointer-events-none z-20 rounded-sm bg-gray-500/30 ring-2 ring-gray-700 ring-inset motion-safe:animate-pulse dark:bg-earth-300/30 dark:ring-earth-200"
+        style={{ gridColumn: pathCorner.x + 1, gridRow: pathCorner.y + 1 }}
+      />,
+    );
+  }
+  if (pathDrag) {
+    const r = spanRect(pathDrag.start, pathDrag.end);
+    children.push(
+      <div
+        key="path-rect"
+        data-path-rect={pathDrag.on ? "set" : "clear"}
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none z-20 rounded-sm border-2 border-dashed",
+          pathDrag.on ? "border-gray-500 bg-gray-400/30 dark:border-earth-300 dark:bg-earth-700/40" : "border-warning bg-warning/10",
+        )}
+        style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
+      />,
+    );
+  }
+
+  // A palette drag wins over the mouse position, then the first tap (touch), then the keyboard focus.
+  const shownPreview = preview
+    ? dragTap && dragPlantId
+      ? preview(dragTap, dragPlantId)
+      : hoverOn && hoverTap
+        ? preview(hoverTap)
+        : previewAt
+          ? preview(previewAt)
+          // A focused cell that got planted is gone (no blur came): no preview for it.
+          : focusTap && !covered.has(`${focusTap.x}-${focusTap.y}`)
+            ? preview(focusTap)
+            : null
+    : null;
+  if (shownPreview) {
+    const r = rectOf(shownPreview.planting);
+    children.push(
+      <div
+        key="placement-preview"
+        data-preview
+        data-fits={shownPreview.fits ? "true" : "false"}
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none z-20 m-px rounded-md border-2",
+          shownPreview.fits ? "border-positive bg-positive/15" : "border-dashed border-danger bg-danger/10",
+        )}
+        style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
+      />,
+    );
+  }
+
+  const major = cellSize * 5;
+  return (
+    <div
+      className="mx-auto shrink-0 rounded-xl bg-gray-100 p-1.5 dark:bg-white/[0.04]"
+      // The preview follows the mouse (the frame's padding is outside the bed: none there).
+      onMouseMove={hoverOn ? (e) => {
+        const next = cellAtPoint(e.clientX, e.clientY);
+        setHoverTap((prev) => (same(prev, next) ? prev : next));
+      } : undefined}
+      onMouseLeave={hoverOn ? () => setHoverTap(null) : undefined}
+    >
+      <div
+        ref={gridRef}
+        role="group"
+        aria-label={t("planner.gridLabel", { name: bed.name, cols: bed.width, rows: bed.height })}
+        onClickCapture={(e) => {
+          if (!swallowClick.current) return;
+          swallowClick.current = false;
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+        className={cn(pathRects && "select-none", "grid border-r border-b border-(--grid-major) bg-white/70 [--grid-major:rgb(0_0_0/0.16)] [--grid-minor:rgb(0_0_0/0.06)] dark:bg-white/[0.03] dark:[--grid-major:rgb(255_255_255/0.16)] dark:[--grid-minor:rgb(255_255_255/0.05)]")}
+        style={{
+          gridTemplateColumns: `repeat(${bed.width}, ${cellSize}px)`,
+          gridTemplateRows: `repeat(${bed.height}, ${cellSize}px)`,
+          backgroundImage: [
+            "linear-gradient(to right, var(--grid-major) 1px, transparent 1px)",
+            "linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px)",
+            "linear-gradient(to right, var(--grid-minor) 1px, transparent 1px)",
+            "linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px)",
+          ].join(", "),
+          backgroundSize: `${major}px ${major}px, ${major}px ${major}px, ${cellSize}px ${cellSize}px, ${cellSize}px ${cellSize}px`,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // --- Mini grid (overview) ---------------------------------------------------
 
 interface MiniGridProps {
@@ -257,10 +1059,44 @@ interface MiniGridProps {
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
 export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300 }: MiniGridProps) {
-  const cell = Math.max(14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - 2));
+  const free = isFreeBed(bed);
+  // Free beds have many fine cells: they may shrink further than a grid bed's.
+  const cell = Math.max(free ? 4 : 14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - (free ? 0 : 2)));
   const icon = Math.round(cell * 0.72);
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+
+  if (free) {
+    return (
+      <div
+        aria-hidden="true"
+        className="inline-grid rounded-lg bg-gray-100 p-1 dark:bg-white/[0.04]"
+        style={{ gridTemplateColumns: `repeat(${bed.width}, ${cell}px)`, gridTemplateRows: `repeat(${bed.height}, ${cell}px)` }}
+      >
+        {[...paths].map((key) => {
+          const [px, py] = key.split("-").map(Number);
+          return <span key={key} className="bg-gray-300/70 dark:bg-earth-700/40" style={{ gridColumn: px + 1, gridRow: py + 1 }} />;
+        })}
+        {bed.cells.map((c) => {
+          const plant = plantMap.get(c.plantId);
+          const { x, y } = rectOf(c);
+          const { x: vx, y: vy, w, h } = rectOf(c);
+          const conflict = !!plant && !!conflicts.get(`${x}-${y}`)?.partners.length;
+          return (
+            <span
+              key={`${x}-${y}`}
+              data-block
+              className="relative m-px flex items-center justify-center overflow-hidden rounded-[3px] bg-(--tint)/15 dark:bg-white/[0.08] dark:shadow-[inset_0_-2px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]"
+              style={{ gridColumn: `${vx + 1} / span ${w}`, gridRow: `${vy + 1} / span ${h}`, ...(plant ? { "--tint": familyTint(plant) } : {}) } as CSSProperties}
+            >
+              {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)))} />}
+              {conflict && <span className="absolute top-0 right-0 size-2 rounded-full bg-warning ring-1 ring-white dark:ring-gray-900" />}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
 
   const cells = [];
   for (let y = 0; y < bed.height; y++) {

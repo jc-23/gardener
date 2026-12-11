@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, Download, Eye, LayoutGrid, Link2Off, Share2, Upload, Check, X } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
-import { decodeGardenFromUrl, importTemplateToStore } from "@/lib/sharing";
+import { decodeGardenFromUrl, importTemplateToStore, importedBedFields } from "@/lib/sharing";
+import { FREE_CELL_CM } from "@/lib/blocks";
+import type { Bed } from "@/types/garden";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -84,6 +86,13 @@ export function ImportPage() {
   const { addGarden, addBed, setCell, setActiveGarden } = useStore(
     useShallow((s) => ({ addGarden: s.addGarden, addBed: s.addBed, setCell: s.setCell, setActiveGarden: s.setActiveGarden })),
   );
+
+  // A free bed in metres (as in the planner), a grid bed in cells.
+  const bedSizeText = (bed: { w: number; h: number; layout?: string; cellSizeCm?: number }) => {
+    if (bed.layout !== "free") return t("importPage.size", { w: formatNumber(bed.w), h: formatNumber(bed.h) });
+    const cm = importedBedFields(bed as Pick<Bed, "layout" | "cellSizeCm">).cellSizeCm ?? FREE_CELL_CM;
+    return `${formatNumber((bed.w * cm) / 100)} × ${formatNumber((bed.h * cm) / 100)} m`;
+  };
 
   const encoded = searchParams.get("t");
   // Derived from the URL only — no effect, no state needed.
@@ -182,7 +191,7 @@ export function ImportPage() {
                   leading={<span className="inline-flex size-8 items-center justify-center rounded-lg bg-garden-50 text-garden-700 dark:bg-garden-500/15 dark:text-garden-300"><LayoutGrid size={16} aria-hidden="true" /></span>}
                   title={bed.name}
                   meta={[
-                    t("importPage.size", { w: formatNumber(bed.w), h: formatNumber(bed.h) }),
+                    bedSizeText(bed),
                     t("importPage.plantings", { count: bed.cells.length }),
                   ]}
                   description={ids.length ? ids.map((id) => getPlantName(id)).join(", ") : undefined}

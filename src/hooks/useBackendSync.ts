@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useStore } from "@/store";
+import { normalizeFreeBedEdges } from "@/lib/blocks";
+import type { Garden } from "@/types/garden";
 
 /**
  * Sync semantics
@@ -29,7 +31,7 @@ const COLLECTION_KEYS = [
 
 const SETTINGS_KEYS = [
   "locale", "lastFrostDate", "gridCellSizeCm", "locationLat", "locationLon",
-  "locationName", "locationRegion", "theme", "alerts",
+  "locationName", "locationRegion", "theme", "alerts", "advancedFeatures",
 ] as const;
 
 export type SyncOutcome =
@@ -54,7 +56,8 @@ function mergeById(local: Identified[], remote: Identified[]): Identified[] {
   return [...local, ...remote.filter((item) => !known.has(item.id))];
 }
 
-function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge") {
+/** Takes a remote snapshot into the store (adopt: replace, merge: add unknown records). Exported for tests. */
+export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge") {
   const state = useStore.getState() as unknown as Record<string, unknown>;
   const updates: Record<string, unknown> = {};
 
@@ -74,6 +77,9 @@ function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge") {
       if (value !== undefined && value !== null) updates[key] = value;
     }
   }
+
+  // Free-bed plantings from before the edge rule come into the bed (same array when nothing changes).
+  if (Array.isArray(updates.gardens)) updates.gardens = normalizeFreeBedEdges(updates.gardens as Garden[]);
 
   if (Object.keys(updates).length > 0) useStore.setState(updates);
 }
