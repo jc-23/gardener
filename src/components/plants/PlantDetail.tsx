@@ -39,6 +39,9 @@ import { useFrostSummary } from "@/components/weather/frost";
 import { isFrostSensitive } from "@/lib/weatherAlerts";
 import { toDate } from "@/lib/format";
 import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
+import { plantDescription } from "@/lib/plantEdit";
+import { EditButton } from "./edit/EditButton";
+import { DescriptionDialog } from "./edit/DescriptionDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -210,9 +213,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   ].filter((x): x is string => x !== null);
   const allPlants = usePlants();
   const getPlantName = usePlantName();
-  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })),
+  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm, advanced } = useStore(
+    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm, advanced: s.advancedFeatures })),
   );
+  // Advanced mode: each section has a ✎ that opens its own small dialog.
+  const [editing, setEditing] = useState<"description" | "partners" | "yield" | "storage" | null>(null);
+  const closeEdit = () => setEditing(null);
 
   const frost = useMemo(() => seasonFrost(lastFrostDate), [lastFrostDate]);
   const hasBeds = gardens.some((g) => g.beds.length > 0);
@@ -300,7 +306,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
 
   const ownSeeds = useMemo(() => seeds.filter((s) => s.plantId === plant.id), [seeds, plant.id]);
 
-  const description = t(`plants.catalog.${plant.id}.description`, { defaultValue: "" });
+  const description = plantDescription(plant, t);
   // No bed yet: the button adds one (planner opens with its dialog); with beds it places the crop.
   const goPlanner = hasBeds ? () => navigate("/planner", { state: { placePlantId: plant.id } }) : addBed;
   const goSeeds = () => navigate("/seeds", { state: { openAdd: true, prefill: { plantId: plant.id } } satisfies OpenAddState });
@@ -342,7 +348,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
         }
       />
 
-      {(description || sowNote || !hasBeds || plant.caloriesPer100g) && (
+      {(description || sowNote || !hasBeds || plant.caloriesPer100g || advanced) && (
         <div className="-mt-2 mb-6 max-w-3xl text-sm">
           {sowNote && (
             <div className="mb-2">
@@ -368,7 +374,14 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
               </button>
             </p>
           )}
-          {description && <p className="text-gray-700 dark:text-gray-300">{description}</p>}
+          {description ? (
+            <div className="flex items-start gap-1">
+              <p className="whitespace-pre-line text-gray-700 dark:text-gray-300">{description}</p>
+              {advanced && <EditButton section={t("plants.edit.description")} onClick={() => setEditing("description")} />}
+            </div>
+          ) : advanced && (
+            <Button variant="ghost" size="sm" onClick={() => setEditing("description")}>{t("plants.edit.addDescription")}</Button>
+          )}
           {plant.caloriesPer100g ? <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("plants.detail.calories", { value: formatNumber(plant.caloriesPer100g) })}</p> : null}
         </div>
       )}
@@ -603,6 +616,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
 
         </div>
       </div>
+      {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
     </div>
   );
 }

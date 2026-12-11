@@ -973,7 +973,14 @@
     },
     "sowNowFilter": "Semer et planter maintenant",
     "waterCaption": "Eau : {{level}}",
-    "spacingCaption": "Espacement {{value}}"
+    "spacingCaption": "Espacement {{value}}",
+    "edit": {
+      "catalogValues": "↺ Valeurs du catalogue",
+      "editSection": "Modifier : {{section}}",
+      "description": "Description",
+      "addDescription": "Ajouter une description",
+      "descriptionTooLong": "2000 caractères au maximum"
+    }
   },
   "weather": {
     "title": "Météo",
