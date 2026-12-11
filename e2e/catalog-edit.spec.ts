@@ -25,7 +25,9 @@ test.describe("catalogue plant editing", () => {
     await seed(page);
     await page.goto("/#/plants?plant=corn");
     const main = page.locator("main");
-    await expect(main.getByText("Reihenabstand 75 cm")).toBeVisible({ timeout: 10_000 });
+    // Row spacing in the plant's spacing tile (single planting).
+    const rowSpacing = main.locator("dt", { hasText: "Reihenabstand" }).locator("xpath=following-sibling::dd[1]");
+    await expect(rowSpacing).toHaveText(/^75\s*cm$/, { timeout: 10_000 });
 
     await main.getByRole("button", { name: "Bearbeiten" }).click();
     const dialog = page.getByRole("dialog");
@@ -34,14 +36,14 @@ test.describe("catalogue plant editing", () => {
     await expect(dialog.getByLabel("Reihenabstand (cm)")).toHaveValue("75");
     await dialog.getByLabel("Reihenabstand (cm)").fill("40");
     await dialog.getByRole("button", { name: "Speichern" }).click();
-    await expect(main.getByText("Reihenabstand 40 cm")).toBeVisible();
+    await expect(rowSpacing).toHaveText(/^40\s*cm$/);
     await expect(main.getByRole("heading", { name: "Mais" })).toBeVisible();
 
     await main.getByRole("button", { name: "Bearbeiten" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).click();
     // The confirmation is its own dialog with the same action label.
     await page.getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).last().click();
-    await expect(main.getByText("Reihenabstand 75 cm")).toBeVisible();
+    await expect(rowSpacing).toHaveText(/^75\s*cm$/);
   });
 
   test("edit the onion's sowing depth with a decimal comma", async ({ page }) => {

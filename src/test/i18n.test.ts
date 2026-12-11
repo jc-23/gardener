@@ -158,3 +158,22 @@ describe("Translations", () => {
     });
   });
 });
+
+describe("free bed texts", () => {
+  const REMOVED = ["blockRows", "blockCount", "blockNoFitMin", "blockPerStation", "blockSize", "noRoom"];
+  const NEW = ["blockPlants", "kindSingle", "kindRow", "tooTight", "sizeCm"];
+
+  it("no locale keeps the texts of the old multi-row model", () => {
+    for (const lang of LOCALES) {
+      const keys = new Set(flatten(loadLocale(lang)).map(baseKey));
+      for (const k of REMOVED) expect(keys.has(`planner.${k}`), `${lang}: planner.${k}`).toBe(false);
+    }
+  });
+
+  it("every locale has the texts of singles and rows", () => {
+    for (const lang of LOCALES) {
+      const keys = new Set(flatten(loadLocale(lang)).map(baseKey));
+      for (const k of NEW) expect(keys.has(`planner.${k}`), `${lang}: planner.${k}`).toBe(true);
+    }
+  });
+});

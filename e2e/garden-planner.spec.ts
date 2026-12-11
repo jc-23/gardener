@@ -101,6 +101,56 @@ test("planner: choose a plant, place it, then inspect the cell", async ({ page }
   await expect(page.getByRole("button", { name: /Log harvest/ })).toBeVisible();
 });
 
+test("planner: drag a planting to a free cell, click still selects, Esc cancels", async ({ page }) => {
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  await page.getByRole("button", { name: /Add bed/i }).first().click();
+  await page.getByRole("dialog").locator("input").first().fill("Move Bed");
+  await page.getByRole("dialog").getByRole("button", { name: /^Save$/i }).click();
+  await expect(page.getByRole("heading", { name: "Move Bed" })).toBeVisible();
+
+  const palette = page.locator("aside");
+  await palette.getByPlaceholder("Search plants…").fill("basil");
+  await palette.getByRole("button", { name: /Basil/ }).first().click();
+  const cell = (x: number, y: number) => page.locator(`[data-bed-grid] [data-x="${x}"][data-y="${y}"]`);
+  await cell(0, 0).click();
+  await page.getByRole("button", { name: /^Done$/ }).click();
+
+  // A plain click on a draggable planting still selects it
+  await cell(0, 0).click();
+  await expect(page.getByRole("region", { name: /Planting: Basil/ })).toBeVisible();
+
+  const centre = async (x: number, y: number) => {
+    const box = (await cell(x, y).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  // Drag (0,0) → (2,2)
+  let from = await centre(0, 0);
+  let to = await centre(2, 2);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await expect(page.locator("[data-drag-preview]")).toBeVisible();
+  await page.mouse.up();
+  // On release the preview is gone at once (no animation back to the old cell)
+  // (dnd-kit's default drop animation takes 250 ms; 100 ms only allows for a render)
+  await expect(page.locator("[data-drag-preview]")).toHaveCount(0, { timeout: 100 });
+  await expect(cell(2, 2)).toHaveAttribute("data-planted", "true");
+  await expect(cell(0, 0)).not.toHaveAttribute("data-planted", "true");
+
+  // Esc while dragging cancels: the planting stays where it is
+  from = await centre(2, 2);
+  to = await centre(3, 3);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(cell(2, 2)).toHaveAttribute("data-planted", "true");
+  await expect(cell(3, 3)).not.toHaveAttribute("data-planted", "true");
+  await expect(page.getByText(/Moving Basil/)).toHaveCount(0);
+});
+
 test("can navigate to plant database and search", async ({ page }) => {
   await page.getByRole("link", { name: /^Plants$/ }).first().click();
 

@@ -73,3 +73,21 @@ describe("applyEdits", () => {
     expect(applyEdits(kale, initial, { ...initial, name: "Grünkohl Lerchenzungen" }).displayName).toBe("Grünkohl Lerchenzungen");
   });
 });
+
+describe("applyEdits: multisowing", () => {
+  const onion = (plantsData as unknown as Plant[]).find((p) => p.id === "onion")!;
+  const initial: PlantFormValues = {
+    name: "Zwiebel", category: onion.category, icon: onion.icon, sunRequirement: onion.sunRequirement, waterNeed: onion.waterNeed,
+    spacingCm: onion.spacingCm, rowSpacingCm: onion.rowSpacingCm, harvestDaysMin: onion.harvestDaysMin, harvestDaysMax: onion.harvestDaysMax,
+    family: "amaryllidaceae", sowIndoorsWeeks: onion.sowIndoorsWeeks, sowOutdoorsWeeks: onion.sowOutdoorsWeeks, transplantWeeks: onion.transplantWeeks,
+    multisow: false, multisowPerStation: 5, multisowInRowCm: 30, multisowBetweenRowsCm: 30,
+  };
+
+  it("switching it on stores only the switch on top of the catalogue values", () => {
+    expect(applyEdits(onion, initial, { ...initial, multisow: true })).toEqual({ ...onion, multisow: true });
+  });
+
+  it("a changed preset is stored", () => {
+    expect(applyEdits(onion, initial, { ...initial, multisow: true, multisowPerStation: 6 })).toMatchObject({ multisow: true, multisowPerStation: 6, multisowInRowCm: 30 });
+  });
+});

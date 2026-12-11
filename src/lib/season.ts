@@ -3,6 +3,7 @@ import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { toDate } from "@/lib/format";
+import { plantCount } from "@/lib/blocks";
 
 /**
  * One source of truth for a crop's season: the phase windows (Kalender,
@@ -160,6 +161,7 @@ export function getHarvestReady(
   plantMap: Map<string, Plant>,
   now: Date,
   lastFrostDate: string,
+  gridCellSizeCm = 30,
 ): HarvestReadyItem[] {
   const day = startOfDay(now);
   const autumnFrost = estimateFirstFrost(seasonFrost(lastFrostDate, now));
@@ -180,9 +182,12 @@ export function getHarvestReady(
         }
         // Window open, and at most three weeks past its end.
         if (isBefore(day, from) || isAfter(day, addDays(to, grace))) continue;
+        // Grid beds: 1 per cell, free beds: the block's plants. A block too small for one plant is no harvest.
+        const count = plantCount(c, plant, b, gridCellSizeCm);
+        if (count === 0) continue;
         const key = `${b.id}:${c.plantId}`;
         const entry = byKey.get(key) ?? { key, plantId: c.plantId, bedId: b.id, gardenId: g.id, bedName: b.name, cells: 0, late: false, end: to };
-        entry.cells += 1;
+        entry.cells += count;
         if (to < entry.end) entry.end = to;
         entry.late = entry.late || isAfter(day, to);
         byKey.set(key, entry);

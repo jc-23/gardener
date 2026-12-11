@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, Bug, ChevronDown, ChevronUp, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { Apple, Bug, ChevronDown, ChevronUp, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
@@ -13,7 +13,12 @@ import { Input } from "@/components/ui/Input";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Textarea } from "@/components/ui/Textarea";
 import { PlantInfoPanel } from "./PlantInfoPanel";
+import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
+import { useFormat } from "@/hooks/useFormat";
+import { cellSizeOf, isFreeBed, tooTight, type PlantingKind, type Rect } from "@/lib/blocks";
+import { BlockInspector, blockCountText, blockSizeText } from "./BlockInspector";
+import { ClumpField } from "./ClumpField";
 
 interface Props {
   gardenId: string;
@@ -25,7 +30,16 @@ interface Props {
   onClose: () => void;
   onPlantMore: (plant: Plant) => void;
   onRemove: (cell: CellPlanting) => void;
+  /** Starts move mode for this cell: the next tap on a free cell moves the planting there. */
+  onMove: () => void;
   onUpdate: (updates: Partial<CellPlanting>) => void;
+  /** Free beds: length, rotation, kind and spacing of the planting (all with undo). */
+  onResizeBlock?: (rect: Rect) => void;
+  onRotate?: () => void;
+  onKind?: (kind: PlantingKind) => void;
+  onSpacing?: (updates: Partial<CellPlanting>) => void;
+  /** Cell size of grid beds; free beds bring their own. */
+  gridCellSizeCm?: number;
   /** In the mobile sheet the sheet header already names the plant. */
   hideHeader?: boolean;
   /** Mobile peek: only the actions, plus a button that expands the sheet. */
@@ -36,15 +50,22 @@ interface Props {
 /**
  * Inspect mode: what is planted in the selected cell, its notes, and the
  * things you do with a planting — log a harvest, report a problem, write a
- * journal note (deep links into those pages, pre-filled), plant more of it.
+ * journal note (deep links into those pages, pre-filled), plant more of it,
+ * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onUpdate, hideHeader = false, compact = false, onExpand,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand,
 }: Props) {
   const { t } = useTranslation();
+  const { formatNumber } = useFormat();
+  const free = isFreeBed(bed);
+  const cellCm = cellSizeOf(bed, gridCellSizeCm);
+  const tight = free ? tooTight(cell, plant, cellCm) : null;
   const navigate = useNavigate();
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
+  // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
+  const moveTitle = usePointerFine() ? t("planner.moveCellShortcut") : undefined;
 
   // Deep links that open the target page's add dialog pre-filled (?plant=…&bed=…).
   const go = (to: string) => {
@@ -66,11 +87,21 @@ export const CellInspector = memo(function CellInspector({
             {cell.variety && <span className="font-normal text-gray-500 dark:text-gray-400"> · {cell.variety}</span>}
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {bed.name} · {t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
+            {bed.name} · {free
+              ? `${blockSizeText(t, cell, cellCm, formatNumber)} · ${blockCountText(t, cell, plant, bed, cellCm)}`
+              : t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
           </p>
         </div>
         <IconButton icon={X} label={t("planner.closeInspector")} onClick={onClose} className="-mt-1 -mr-1" />
       </div>}
+
+      {/* Too tight still counts normally; the warning sits right under the header (the mobile peek shows only actions). */}
+      {tight && !compact && (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
+          <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
+          <span>{t("planner.tooTightNeeds", { w: formatNumber(tight.w * cellCm), h: formatNumber(tight.h * cellCm) })}</span>
+        </p>
+      )}
 
       {conflictPartners.length > 0 && (
         <div role="note" className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning dark:bg-warning/15">
@@ -109,15 +140,37 @@ export const CellInspector = memo(function CellInspector({
       </div>
 
       {compact ? (
-        <button
-          type="button"
-          onClick={onExpand}
-          className="flex min-h-11 w-full items-center justify-between rounded-lg px-1 text-sm font-medium text-garden-700 dark:text-garden-300"
-        >
-          {t("planner.sheetMore")}
-          <ChevronUp size={18} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
+            <Move size={16} aria-hidden="true" />
+            {t("planner.moveCell")}
+          </Button>
+          <button
+            type="button"
+            onClick={onExpand}
+            className="flex min-h-11 flex-1 items-center justify-end gap-1 rounded-lg px-1 text-sm font-medium text-garden-700 dark:text-garden-300"
+          >
+            {t("planner.sheetMore")}
+            <ChevronUp size={18} aria-hidden="true" />
+          </button>
+        </div>
       ) : <>
+      {free && onResizeBlock && onRotate && onKind && onSpacing && (
+        <BlockInspector
+          // A new block (a moved corner or another plant) starts without the last block's hint and with the clump gear closed.
+          key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`}
+          bed={bed}
+          cell={cell}
+          plant={plant}
+          gridCellSizeCm={gridCellSizeCm}
+          onResize={onResizeBlock}
+          onRotate={onRotate}
+          onKind={onKind}
+          onSpacing={onSpacing}
+        />
+      )}
+      {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
+      {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
       <div className="space-y-3">
         <Input
           label={t("planner.variety")}
@@ -139,11 +192,15 @@ export const CellInspector = memo(function CellInspector({
           <ChevronDown size={16} aria-hidden="true" className="text-gray-500 transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-gray-200 p-3 dark:border-white/10">
-          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} />
+          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} planting={cell} free={free} />
         </div>
       </details>
 
-      <div className="border-t border-gray-100 pt-3 dark:border-white/5">
+      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-white/5">
+        <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
+          <Move size={16} aria-hidden="true" />
+          {t("planner.moveCell")}
+        </Button>
         <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}

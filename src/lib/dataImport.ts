@@ -1,4 +1,5 @@
 import { useStore } from "@/store";
+import { normalizeFreeBedEdges } from "@/lib/blocks";
 import { clampHouseholdSize, useAnalysisPrefs } from "@/store/analysisPrefs";
 import type { ProductType } from "@/types/animal";
 import type { GardenerExport } from "./dataExport";
@@ -103,7 +104,7 @@ function importOverwrite(data: GardenerExport["data"]): ImportResult {
   const set = useStore.setState;
 
   set({
-    gardens: data.gardens ?? [],
+    gardens: normalizeFreeBedEdges(data.gardens ?? []),
     activeGardenId: data.gardens?.[0]?.id ?? null,
     tasks: data.tasks ?? [],
     harvests: data.harvests ?? [],
@@ -136,6 +137,8 @@ function importOverwrite(data: GardenerExport["data"]): ImportResult {
       locationName: s.locationName ?? "",
       locationRegion: s.locationRegion ?? "",
       theme: (s.theme as "light" | "dark" | "system") ?? "system",
+      // An older backup without the switch leaves it as it is.
+      advancedFeatures: s.advancedFeatures ?? useStore.getState().advancedFeatures,
     });
     if (s.alerts) {
       useStore.getState().setAlerts(s.alerts);
@@ -180,7 +183,7 @@ function importMerge(
     return [...existing, ...newItems];
   };
 
-  const mergedGardens = mergeById(current.gardens, data.gardens ?? []);
+  const mergedGardens = normalizeFreeBedEdges(mergeById(current.gardens, data.gardens ?? []));
   const mergedTasks = mergeById(current.tasks, data.tasks ?? []);
   const mergedHarvests = mergeById(current.harvests, data.harvests ?? []);
   const mergedJournal = mergeById(current.journalEntries, data.journalEntries ?? []);
