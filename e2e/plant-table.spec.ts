@@ -30,10 +30,10 @@ test.describe("plant table", () => {
     const spacing = table.getByRole("columnheader", { name: /Pflanzabstand/ });
     await spacing.getByRole("button").click();
     await expect(spacing).toHaveAttribute("aria-sort", "ascending");
-    // 5 cm, ties by name: Erbse comes first.
+    // Smallest spacing first: garden cress, 3 cm.
     const first = table.getByRole("row").nth(1);
-    await expect(first).toContainText("Erbse");
-    await expect(first).toContainText("5 cm");
+    await expect(first).toContainText("Gartenkresse");
+    await expect(first).toContainText("3 cm");
 
     // The browser remembers the table.
     await page.reload();
