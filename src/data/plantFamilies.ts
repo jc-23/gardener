@@ -162,7 +162,8 @@ export function familyOf(plantId: string, plant?: { family?: PlantFamily }): Pla
  * clubroot). 0 = no break. Values: docs/2026-12-11-fruchtfolge-werte.md (Tobi 11.12.2026).
  */
 const DEFAULT_PAUSE_YEARS = 2;
-const FAMILY_PAUSE_YEARS: Partial<Record<PlantFamily, number>> = { brassicaceae: 4, poaceae: 0, caprifoliaceae: 0 };
+// "other" is a catch-all, not a family: no break (Tobi 11.12.2026).
+const FAMILY_PAUSE_YEARS: Partial<Record<PlantFamily, number>> = { brassicaceae: 4, poaceae: 0, caprifoliaceae: 0, other: 0 };
 /** Plants that differ from their family: pea (fusarium wilt) longer; companion flowers none. */
 const PLANT_PAUSE_YEARS: Record<string, number> = {
   pea: 4,

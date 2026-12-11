@@ -57,10 +57,11 @@ describe("Anbaupause (pauseYearsOf)", () => {
     expect(pauseYearsOf("tomato", p("tomato"))).toBe(2);
     expect(pauseYearsOf("corn", p("corn"))).toBe(0);
     expect(pauseYearsOf("lambs_lettuce", p("lambs_lettuce"))).toBe(0);
+    // "Sonstige" is a catch-all, not a family: unrelated plants must not warn against each other (Tobi 11.12.2026).
+    expect(pauseYearsOf("custom-x", { family: "other" })).toBe(0);
     for (const id of ["marigold", "calendula", "cornflower", "chamomile", "california_poppy", "annual_mallow", "mauritanian_mallow", "borage"]) {
       expect(pauseYearsOf(id, p(id)), id).toBe(0);
     }
     expect(pauseYearsOf("custom-z", { family: "brassicaceae" })).toBe(4);
-    expect(pauseYearsOf("custom-o", { family: "other" })).toBe(2);
   });
 });
