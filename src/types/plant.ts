@@ -20,6 +20,17 @@ export interface Plant {
   transplantWeeks: number | null;
   harvestDaysMin: number;
   harvestDaysMax: number;
+  /**
+   * Frost hardiness at harvest: true = the harvest ends with the first frost at the
+   * latest (frost-tender), false = winter-hardy, harvest runs for its own days.
+   * Missing counts as true (read through `endsAtFrost`).
+   */
+  harvestEndsAtFrost?: boolean;
+  /**
+   * Continuous cropper: once ripe it bears until the first frost (only for frost-tender
+   * plants). Missing: the catalogue default (`isContinuousCropper`), for custom plants no.
+   */
+  harvestContinuous?: boolean;
   spacingCm: number;
   rowSpacingCm: number;
   sunRequirement: SunRequirement;

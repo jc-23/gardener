@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { addDays, addWeeks } from "date-fns";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, Garden } from "@/types/garden";
@@ -332,12 +333,110 @@ describe("autumnPhaseWindows", () => {
   });
 });
 
-describe("continuous croppers end at the autumn frost", () => {
+describe("hardy perennial herbs harvest for their own days", () => {
   const byId = (id: string) => (plantsData as Plant[]).find((p) => p.id === id)!;
-  it("rosemary does not outlast thyme planted the same day", () => {
+  it("rosemary and thyme are not cut off at the autumn frost", () => {
     const season = { lastFrostDate: "2026-05-15", now: new Date(2026, 9, 9), protectionWeeks: 0 };
     const rosemary = plantedHarvestWindow(byId("rosemary"), ["2026-05-08"], season)!;
     const thyme = plantedHarvestWindow(byId("thyme"), ["2026-05-08"], season)!;
-    expect(rosemary.end.getTime()).toBe(thyme.end.getTime());
+    expect(rosemary.end).toEqual(addDays(new Date(2026, 4, 8), 180));
+    expect(thyme.end).toEqual(addDays(new Date(2026, 4, 8), 90));
+  });
+});
+
+describe("a harvest window never ends before it starts", () => {
+  const frost = new Date(2026, 3, 30); // last frost 30 Apr: estimated first frost 27 Sep
+  // Tobi's leek: planted out 6 weeks after the last frost, ready after 110–160 days.
+  const lateLeek: Plant = { ...P("leek"), sowIndoorsWeeks: -2, transplantWeeks: 6, harvestDaysMin: 110, harvestDaysMax: 160 };
+
+  it("a continuous cropper ready only after the frost estimate keeps its own days: 29 Sep to 9 Dec, not 27–29 Sep", () => {
+    const harvest = getPhaseWindows(lateLeek, frost).find((w) => w.phase === "harvest")!;
+    expect(harvest.start).toEqual(new Date(2026, 8, 29)); // planted 11 Jun + 110 days
+    expect(harvest.end).toEqual(new Date(2026, 11, 9)); // planting window ends 2 Jul + 160 days
+  });
+
+  it("planted: the harvest window and 'ready' follow the crop's days when the frost estimate comes first", () => {
+    const season = { lastFrostDate: "2026-04-30", now: new Date(2026, 9, 9), protectionWeeks: 0 };
+    const w = plantedHarvestWindow(lateLeek, ["2026-06-11"], season)!;
+    expect(w.end).toEqual(addDays(new Date(2026, 5, 11), 160));
+    const ready = getHarvestReady([garden({ cells: [{ cellX: 0, cellY: 0, plantId: "leek", plantedDate: "2026-06-11" }] })],
+      new Map([["leek", lateLeek]]), new Date(2026, 9, 20), "2026-04-30");
+    expect(ready.map((r) => r.plantId)).toEqual(["leek"]);
+  });
+
+  it("a continuous cropper ready before the frost estimate still ends at it", () => {
+    const harvest = getPhaseWindows(P("tomato"), frost).find((w) => w.phase === "harvest")!;
+    expect(harvest.end).toEqual(addDays(frost, 150));
+  });
+});
+
+describe("harvest ends at the first frost: yes or no from the plant", () => {
+  const frost = new Date(2026, 3, 30); // estimated first frost: + 150 days = 27 Sep
+  const firstFrost = addDays(frost, 150);
+  const harvestOf = (plant: Plant, protection = 0) =>
+    getPhaseWindows(plant, frost, { frostProtectionWeeks: protection }).find((w) => w.phase === "harvest")!;
+
+  it("leek, kale, chard and parsley harvest for their own days", () => {
+    for (const id of ["leek", "kale", "chard", "parsley"]) {
+      const plant = P(id);
+      const windows = getPhaseWindows(plant, frost);
+      const base = windows.find((w) => w.phase === "transplant") ?? windows.find((w) => w.phase === "sowOutdoors")!;
+      const weeks = base.phase === "transplant" ? 3 : 4;
+      expect(harvestOf(plant).end, id).toEqual(addDays(addWeeks(base.start, weeks), plant.harvestDaysMax));
+    }
+  });
+
+  it("a tender one-off crop ends at the frost at the latest", () => {
+    const lateBean: Plant = { ...P("bean"), sowOutdoorsWeeks: 10 }; // harvest 28 Aug – 10 Oct by its days
+    expect(harvestOf(lateBean).end).toEqual(firstFrost);
+  });
+
+  it("a tender one-off crop ready before the frost keeps its own end", () => {
+    const bean = P("bean"); // sown 14 May: ends 15 Aug
+    expect(harvestOf(bean).end).toEqual(addDays(addWeeks(addWeeks(frost, 2), 4), bean.harvestDaysMax));
+  });
+
+  it("frost protection moves the cut-off", () => {
+    const lateBean: Plant = { ...P("bean"), sowOutdoorsWeeks: 14 };
+    expect(harvestOf(lateBean).end).toEqual(firstFrost);
+    expect(harvestOf(lateBean, 2).end).toEqual(addWeeks(firstFrost, 2));
+  });
+
+  it("no frost cut-off when the plant says no", () => {
+    const hardyTomato: Plant = { ...P("tomato"), harvestEndsAtFrost: false };
+    const planting = getPhaseWindows(hardyTomato, frost).find((w) => w.phase === "transplant")!;
+    expect(harvestOf(hardyTomato).end).toEqual(addDays(addWeeks(planting.start, 3), hardyTomato.harvestDaysMax));
+  });
+
+  it("a catalogue leek is still ready to harvest the day after the frost estimate", () => {
+    const g = garden({ cells: [{ cellX: 0, cellY: 0, plantId: "leek", plantedDate: "2026-05-01" }] });
+    expect(getHarvestReady([g], plantMap, new Date(2026, 8, 28), "2026-04-30").map((r) => r.plantId)).toEqual(["leek"]);
+  });
+});
+
+describe("continuous harvest until the frost as a plant field", () => {
+  const season = { lastFrostDate: "2026-05-18", now: new Date(2026, 11, 10), protectionWeeks: 0 };
+  const zapallito: Plant = { ...P("zucchini"), id: "custom-zapallito", harvestDaysMin: 45, harvestDaysMax: 65 };
+  const endOf = (plant: Plant) => plantedHarvestWindow(plant, ["2026-05-21"], season)!.end;
+
+  it("a custom plant without the field ends after its own days", () => {
+    expect(endOf(zapallito)).toEqual(new Date(2026, 6, 25));
+  });
+
+  it("a custom plant marked continuous bears until the frost (18 May + 150 days)", () => {
+    expect(endOf({ ...zapallito, harvestContinuous: true })).toEqual(new Date(2026, 9, 15));
+  });
+
+  it("a catalogue tomato without the field still bears until the frost", () => {
+    expect(endOf(P("tomato"))).toEqual(new Date(2026, 9, 15));
+  });
+
+  it("a catalogue tomato switched off ends after its own days", () => {
+    const tomato = P("tomato");
+    expect(endOf({ ...tomato, harvestContinuous: false })).toEqual(addDays(new Date(2026, 4, 21), tomato.harvestDaysMax));
+  });
+
+  it("winter-hardy wins over continuous", () => {
+    expect(endOf({ ...zapallito, harvestEndsAtFrost: false, harvestContinuous: true })).toEqual(new Date(2026, 6, 25));
   });
 });

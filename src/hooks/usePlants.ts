@@ -7,9 +7,18 @@ import { withCatalogDepths } from "@/lib/plantDepth";
 const builtinPlants: Plant[] = plantsData as Plant[];
 const builtinById = new Map(builtinPlants.map((p) => [p.id, p]));
 
-/** An edited catalogue plant saved before newer catalogue fields existed gets them from the catalogue. */
+/**
+ * A catalogue override is a full copy of the catalogue plant, so one saved before
+ * a field existed lacks it. Fill such gaps from the catalogue: `harvestEndsAtFrost`
+ * (whose absence would otherwise read as "yes") and the sowing/planting depths.
+ */
 function withCatalogDefaults(plant: Plant): Plant {
-  return withCatalogDepths(plant, builtinById.get(plant.id));
+  const builtin = builtinById.get(plant.id);
+  if (!builtin) return plant;
+  const frost = plant.harvestEndsAtFrost !== undefined || builtin.harvestEndsAtFrost === undefined
+    ? plant
+    : { ...plant, harvestEndsAtFrost: builtin.harvestEndsAtFrost };
+  return withCatalogDepths(frost, builtin);
 }
 
 export function usePlants(): Plant[] {
