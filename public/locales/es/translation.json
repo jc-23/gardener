@@ -720,8 +720,8 @@
         "description": "Hortaliza de raíz de crecimiento rápido. Tanto las raíces como las hojas son comestibles."
       },
       "mint": {
-        "name": "Menta",
-        "description": "Hierba perenne vigorosa. Mejor cultivar en macetas para evitar que se expanda."
+        "name": "Menta piperita",
+        "description": "Hierba perenne que solo se multiplica por división, estolones o esquejes. Muy invasora, mejor con barrera antirraíces."
       },
       "rosemary": {
         "name": "Romero",
@@ -770,6 +770,82 @@
       "winter_purslane": {
         "name": "Verdolaga de invierno",
         "description": "Verdura de hoja resistente a las heladas, de hojas carnosas. Siembra en agosto y septiembre, bajo cristal hasta finales de octubre; cosecha hasta la primavera."
+      },
+      "chamomile": {
+        "name": "Manzanilla",
+        "description": "Planta anual para infusión de flores aromáticas. Germina con luz; se recolectan las flores en varias pasadas y se secan."
+      },
+      "annual_mallow": {
+        "name": "Malva de verano",
+        "description": "Malva anual de grandes flores en embudo de julio a octubre. Mejor sembrar en su sitio; no tolera bien el trasplante."
+      },
+      "mauritanian_mallow": {
+        "name": "Malva de Mauritania",
+        "description": "Malva vigorosa y de vida corta con flores púrpura oscuro de junio a octubre. Flores y hojas comestibles, útiles para infusión."
+      },
+      "land_cress": {
+        "name": "Berro de tierra",
+        "description": "Hoja de ensalada rústica de sabor a berro, sembrada en agosto. Da verdor fresco todo el invierno."
+      },
+      "herb_fennel": {
+        "name": "Hinojo aromático",
+        "description": "Hierba alta de hojas plumosas y semillas aromáticas. Necesita suelo profundo; aléjala del cilantro, la mejorana y el hisopo."
+      },
+      "garden_cress": {
+        "name": "Berro de huerta",
+        "description": "Berro picante muy rápido, listo en una o dos semanas. Resiembra cada siete a diez días."
+      },
+      "sage": {
+        "name": "Salvia",
+        "description": "Subarbusto perenne para un sitio soleado y bastante seco. Pódelo ligeramente tras la brotación."
+      },
+      "clary_sage": {
+        "name": "Salvia romana",
+        "description": "Salvia bienal muy aromática de grandes espigas. Florece en el segundo año y se resiembra sola."
+      },
+      "asian_greens": {
+        "name": "Verduras asiáticas",
+        "description": "Entrada colectiva de hojas asiáticas picantes como mostazas o mizuna. Crecimiento rápido, se cosecha como hoja tierna o a corte."
+      },
+      "borage": {
+        "name": "Borraja",
+        "description": "Anual melífera de flores azules comestibles. Se resiembra sola y prefiere suelo húmedo y rico en humus."
+      },
+      "nettle": {
+        "name": "Ortiga mayor",
+        "description": "Hortaliza silvestre perenne para hojas y purín. Se extiende por rizomas, conviene delimitarla."
+      },
+      "california_poppy": {
+        "name": "Amapola de California",
+        "description": "Flor poco exigente de flores naranja intenso. Germina con luz, sembrar en su sitio; tolera la sequía y se resiembra."
+      },
+      "cornflower": {
+        "name": "Aciano",
+        "description": "Flor silvestre nativa de flores azul intenso. Se resiembra sola y atrae abejas; los pétalos son comestibles como decoración."
+      },
+      "rhubarb": {
+        "name": "Ruibarbo",
+        "description": "Perenne vigorosa que permanece muchos años en el mismo sitio. Se cosechan solo los tallos, hasta San Juan."
+      },
+      "melon": {
+        "name": "Melón",
+        "description": "Melón dulce amante del calor. Siembra en interior y trasplanta a invernadero o a un lugar cálido y protegido."
+      },
+      "marigold": {
+        "name": "Tagete",
+        "description": "Flor muy sensible a las heladas, que se planta tras la última helada. Ayuda contra los nematodos de la raíz y atrae insectos útiles."
+      },
+      "calendula": {
+        "name": "Caléndula",
+        "description": "Flor de verano fácil con flores naranjas hasta el otoño. Los pétalos son comestibles; prefiere sol."
+      },
+      "palm_kale": {
+        "name": "Col palmera",
+        "description": "Col negra aromática de hojas oscuras y rugosas. Crece rápido y se cosecha hoja a hoja hasta el invierno."
+      },
+      "leaf_lettuce": {
+        "name": "Lechuga de hoja",
+        "description": "No forma cogollo; se recogen las hojas exteriores una y otra vez. Cosecha temprana y larga hasta que espiga."
       }
     },
     "customIcon": "Icono",

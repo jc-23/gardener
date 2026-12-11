@@ -720,8 +720,8 @@
         "description": "Légume-racine à croissance rapide. Les racines et les fanes sont comestibles."
       },
       "mint": {
-        "name": "Menthe",
-        "description": "Herbe vivace vigoureuse. À cultiver de préférence en pot pour éviter l'envahissement."
+        "name": "Menthe poivrée",
+        "description": "Plante vivace multipliée uniquement par division, stolons ou boutures. Très envahissante, à cultiver avec une barrière anti-racines."
       },
       "rosemary": {
         "name": "Romarin",
@@ -770,6 +770,82 @@
       "winter_purslane": {
         "name": "Claytone de Cuba",
         "description": "Salade d’hiver rustique aux feuilles charnues. Semis en août et septembre, sous abri jusqu’à fin octobre ; récolte jusqu’au printemps."
+      },
+      "chamomile": {
+        "name": "Camomille matricaire",
+        "description": "Plante à tisane annuelle aux fleurs parfumées. Germe à la lumière; cueillir les fleurs en plusieurs passages et les sécher."
+      },
+      "annual_mallow": {
+        "name": "Lavatère annuelle",
+        "description": "Mauve annuelle aux grandes fleurs en entonnoir de juillet à octobre. À semer en place, supporte mal le repiquage."
+      },
+      "mauritanian_mallow": {
+        "name": "Mauve de Mauritanie",
+        "description": "Mauve robuste à courte durée de vie, aux fleurs violet foncé de juin à octobre. Fleurs et feuilles comestibles, utiles en tisane."
+      },
+      "land_cress": {
+        "name": "Barbarée",
+        "description": "Salade-feuille rustique au goût de cresson, semée en août. Fournit du vert frais tout l'hiver."
+      },
+      "herb_fennel": {
+        "name": "Fenouil aromatique",
+        "description": "Grande aromatique au feuillage fin et aux graines parfumées. Aime un sol profond; à éloigner de la coriandre, de la marjolaine et de l'hysope."
+      },
+      "garden_cress": {
+        "name": "Cresson alénois",
+        "description": "Cresson piquant très rapide, récoltable en une à deux semaines. Ressemez tous les sept à dix jours."
+      },
+      "sage": {
+        "name": "Sauge officinale",
+        "description": "Sous-arbrisseau vivace pour un coin ensoleillé et plutôt sec. Taillez légèrement après le départ de la végétation."
+      },
+      "clary_sage": {
+        "name": "Sauge sclarée",
+        "description": "Sauge bisannuelle très aromatique aux grandes inflorescences. Fleurit la deuxième année et se ressème facilement."
+      },
+      "asian_greens": {
+        "name": "Salades asiatiques",
+        "description": "Entrée collective pour les salades asiatiques piquantes (moutardes, mizuna). Croissance rapide, récolte en jeunes feuilles ou en coupe."
+      },
+      "borage": {
+        "name": "Bourrache",
+        "description": "Annuelle mellifère aux fleurs bleues comestibles. Se ressème seule et aime un sol humifère et frais."
+      },
+      "nettle": {
+        "name": "Grande ortie",
+        "description": "Vivace sauvage pour les feuilles et le purin. Se propage par rhizomes, mieux vaut la contenir."
+      },
+      "california_poppy": {
+        "name": "Pavot de Californie",
+        "description": "Fleur peu exigeante aux corolles orange vif. Germe à la lumière, à semer en place; résiste à la sécheresse et se ressème."
+      },
+      "cornflower": {
+        "name": "Bleuet",
+        "description": "Fleur sauvage indigène aux fleurs d'un bleu vif. Se ressème seule et attire les abeilles; pétales comestibles en décoration."
+      },
+      "rhubarb": {
+        "name": "Rhubarbe",
+        "description": "Vivace vigoureuse qui reste en place de nombreuses années. On ne récolte que les tiges, jusqu'à la Saint-Jean."
+      },
+      "melon": {
+        "name": "Melon",
+        "description": "Melon sucré thermophile. À semer au chaud, puis planter sous serre ou à un emplacement chaud et abrité."
+      },
+      "marigold": {
+        "name": "Œillet d'Inde",
+        "description": "Fleur très sensible au gel, plantée après les dernières gelées. Lutte contre les nématodes des racines et attire les auxiliaires."
+      },
+      "calendula": {
+        "name": "Souci des jardins",
+        "description": "Fleur d'été facile aux fleurs orange jusqu'à l'automne. Pétales comestibles; aime les endroits ensoleillés."
+      },
+      "palm_kale": {
+        "name": "Chou palmier",
+        "description": "Chou noir aromatique aux feuilles sombres et cloquées. Pousse vite et se récolte feuille à feuille jusqu'en hiver."
+      },
+      "leaf_lettuce": {
+        "name": "Laitue à couper",
+        "description": "Ne pomme pas : on cueille les feuilles extérieures à mesure. Prête tôt et productive jusqu'à la montaison."
       }
     },
     "customIcon": "Icône",

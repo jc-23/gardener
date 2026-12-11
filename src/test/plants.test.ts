@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
+import { readFileSync } from "node:fs";
+import { plantFamilyMap } from "@/data/plantFamilies";
 
 const plants = plantsData as Plant[];
 
@@ -59,5 +61,41 @@ describe("Plant database", () => {
       expect(p.spacingCm).toBeGreaterThan(0);
       expect(p.rowSpacingCm).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("new catalogue plants", () => {
+  const families: Record<string, string> = { chamomile: "asteraceae", annual_mallow: "malvaceae", mauritanian_mallow: "malvaceae", land_cress: "brassicaceae", herb_fennel: "apiaceae", garden_cress: "brassicaceae", sage: "lamiaceae", clary_sage: "lamiaceae", asian_greens: "brassicaceae", borage: "boraginaceae", nettle: "urticaceae", california_poppy: "papaveraceae", cornflower: "asteraceae", rhubarb: "polygonaceae", melon: "cucurbitaceae", marigold: "asteraceae", calendula: "asteraceae", palm_kale: "brassicaceae", leaf_lettuce: "asteraceae" };
+  const added = ["chamomile", "annual_mallow", "mauritanian_mallow", "land_cress", "herb_fennel", "garden_cress", "sage",
+    "clary_sage", "asian_greens", "borage", "nettle", "california_poppy", "cornflower", "rhubarb", "melon", "marigold",
+    "calendula", "palm_kale", "leaf_lettuce"];
+  const byId = new Map(plants.map((p) => [p.id, p]));
+  const locales = Object.fromEntries((["de", "en", "fr", "es"] as const).map((l) => [l, JSON.parse(readFileSync(`public/locales/${l}/translation.json`, "utf8"))]));
+
+  it("all 19 exist with their family and texts in four languages", () => {
+    for (const id of added) {
+      expect(byId.has(id), id).toBe(true);
+      expect(plantFamilyMap[id], id).toBe(families[id]);
+      for (const [lang, t] of Object.entries(locales)) {
+        expect(t.plants.catalog[id]?.name, `${id} ${lang}`).toBeTruthy();
+        expect(t.plants.catalog[id]?.description, `${id} ${lang}`).toBeTruthy();
+      }
+    }
+  });
+
+  it("takes the approved values (sample)", () => {
+    expect(byId.get("rhubarb")).toMatchObject({ transplantWeeks: -4, harvestDaysMin: 365, harvestDaysMax: 430, spacingCm: 100, rowSpacingCm: 100 });
+    expect(byId.get("melon")).toMatchObject({ sowIndoorsWeeks: -6, transplantWeeks: 2, spacingCm: 100, rowSpacingCm: 150 });
+    expect(byId.get("leaf_lettuce")).toMatchObject({ sowIndoorsWeeks: -8, sowOutdoorsWeeks: -4, transplantWeeks: -3, spacingCm: 20, rowSpacingCm: 25 });
+    expect(byId.get("clary_sage")).toMatchObject({ sowIndoorsWeeks: -8, sowOutdoorsWeeks: -3, transplantWeeks: 0 });
+    expect(byId.get("land_cress")?.sowOutdoorsWeeks).toBe(-8);
+  });
+
+  it("mint is peppermint: planted only, no seed saving", () => {
+    const mint = byId.get("mint")!;
+    expect(mint).toMatchObject({ sowIndoorsWeeks: null, sowOutdoorsWeeks: null });
+    expect(mint.seedSaving).toBeUndefined();
+    expect(locales.de.plants.catalog.mint.name).toBe("Pfefferminze");
+    expect(locales.en.plants.catalog.mint.name).toBe("Peppermint");
   });
 });

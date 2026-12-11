@@ -68,6 +68,25 @@ export const plantFamilyMap: Record<string, PlantFamily> = {
   winter_purslane: "other", // Winterportulak: Quellkrautgewächse (Montiaceae), fruchtfolgeneutral
   pak_choi: "brassicaceae",
   endive: "asteraceae",
+  chamomile: "asteraceae",
+  annual_mallow: "malvaceae",
+  mauritanian_mallow: "malvaceae",
+  land_cress: "brassicaceae",
+  herb_fennel: "apiaceae",
+  garden_cress: "brassicaceae",
+  sage: "lamiaceae",
+  clary_sage: "lamiaceae",
+  asian_greens: "brassicaceae",
+  borage: "boraginaceae",
+  nettle: "urticaceae",
+  california_poppy: "papaveraceae",
+  cornflower: "asteraceae",
+  rhubarb: "polygonaceae",
+  melon: "cucurbitaceae",
+  marigold: "asteraceae",
+  calendula: "asteraceae",
+  palm_kale: "brassicaceae",
+  leaf_lettuce: "asteraceae",
 };
 
 /**

@@ -82,6 +82,7 @@ const AUTUMN_WINDOWS: Record<string, AutumnWindow[]> = {
   ],
   pak_choi: [{ action: "sow_autumn", from: [8, 1], to: [8, 31], protectedTo: [10, 31] }],
   endive: [{ action: "sow_autumn", from: [7, 1], to: [7, 31], protectedTo: [9, 30] }],
+  land_cress: [{ action: "sow_autumn", from: [7, 1], to: [9, 30] }],
 };
 
 /** Covered structures where open-ground-only autumn windows do not apply. */

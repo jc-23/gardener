@@ -700,8 +700,8 @@
         "description": "Quick-growing root vegetable. Both roots and greens are edible."
       },
       "mint": {
-        "name": "Mint",
-        "description": "Vigorous perennial herb. Best grown in containers to prevent spreading."
+        "name": "Peppermint",
+        "description": "Perennial herb that is propagated only by division, runners or cuttings. Spreads vigorously, best grown with a root barrier."
       },
       "rosemary": {
         "name": "Rosemary",
@@ -750,6 +750,82 @@
       "winter_purslane": {
         "name": "Winter purslane",
         "description": "Hardy salad green with succulent leaves. Sow in August and September, under glass until the end of October; harvest into spring."
+      },
+      "chamomile": {
+        "name": "German chamomile",
+        "description": "Annual tea herb with fragrant flowers. Light germinator; pick the flower heads several times and dry them."
+      },
+      "annual_mallow": {
+        "name": "Annual mallow",
+        "description": "Annual mallow with large funnel-shaped flowers from July to October. Best direct sown; dislikes transplanting."
+      },
+      "mauritanian_mallow": {
+        "name": "Mauritanian mallow",
+        "description": "Vigorous short-lived mallow with dark purple flowers from June to October. Flowers and leaves are edible and good for tea."
+      },
+      "land_cress": {
+        "name": "Land cress",
+        "description": "Hardy, peppery leaf salad sown in late summer. Gives fresh greens all through winter."
+      },
+      "herb_fennel": {
+        "name": "Herb fennel",
+        "description": "Tall herb with feathery leaves and aromatic seeds. Needs deep soil; keep away from coriander, marjoram and hyssop."
+      },
+      "garden_cress": {
+        "name": "Garden cress",
+        "description": "Very fast, peppery cress ready in one to two weeks. Re-sow every seven to ten days."
+      },
+      "sage": {
+        "name": "Sage",
+        "description": "Hardy evergreen sub-shrub for a sunny, fairly dry spot. Prune lightly after spring growth."
+      },
+      "clary_sage": {
+        "name": "Clary sage",
+        "description": "Aromatic biennial sage with tall flower spikes. Flowers in its second year and self-sows readily."
+      },
+      "asian_greens": {
+        "name": "Asian greens",
+        "description": "Collective entry for spicy Asian leaf greens such as mustards or mizuna. Fast growing, picked as baby leaf or cut-and-come-again."
+      },
+      "borage": {
+        "name": "Borage",
+        "description": "Annual bee magnet with edible blue flowers. Self-sows and likes moist, humus-rich soil."
+      },
+      "nettle": {
+        "name": "Stinging nettle",
+        "description": "Perennial wild green for leaves and liquid manure. Spreads by runners, so keep it contained."
+      },
+      "california_poppy": {
+        "name": "California poppy",
+        "description": "Undemanding flower with bright orange blooms. Light germinator, sow in place; tolerates drought and self-seeds."
+      },
+      "cornflower": {
+        "name": "Cornflower",
+        "description": "Native wildflower with bright blue flowers. Self-seeds and is good for bees; petals are edible as garnish."
+      },
+      "rhubarb": {
+        "name": "Rhubarb",
+        "description": "Vigorous perennial that stays in place for many years. Harvest only the stalks, and stop around midsummer."
+      },
+      "melon": {
+        "name": "Melon",
+        "description": "Heat-loving sweet melon. Start indoors and plant in a greenhouse or a warm, sheltered spot."
+      },
+      "marigold": {
+        "name": "Marigold",
+        "description": "Very frost-tender flower planted out after the last frost. Helps against root nematodes and attracts beneficial insects."
+      },
+      "calendula": {
+        "name": "Calendula",
+        "description": "Easy summer flower with orange blooms until autumn. Petals are edible; likes a sunny spot."
+      },
+      "palm_kale": {
+        "name": "Lacinato kale",
+        "description": "Aromatic black kale with dark, puckered leaves. Grows fast and can be picked leaf by leaf into winter."
+      },
+      "leaf_lettuce": {
+        "name": "Leaf lettuce",
+        "description": "Forms no head; outer leaves are picked again and again. Ready early and productive until it bolts."
       }
     },
     "customIcon": "Icon",
