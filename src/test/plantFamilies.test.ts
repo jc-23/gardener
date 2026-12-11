@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import { familyColors, familyNameKeys, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import type { Plant } from "@/types/plant";
+import { readFileSync } from "node:fs";
 
 const plants = plantsData as Plant[];
 
@@ -35,5 +36,15 @@ describe("families of the new catalogue plants", () => {
   it("every family has its own colour", () => {
     const colours = Object.values(familyColors);
     expect(new Set(colours).size).toBe(colours.length);
+  });
+});
+
+describe("family names in every language", () => {
+  it("planner.families has a name for every family in de, en, fr and es", () => {
+    for (const lang of ["de", "en", "fr", "es"]) {
+      const t = JSON.parse(readFileSync(`public/locales/${lang}/translation.json`, "utf8"));
+      const missing = (Object.keys(familyNameKeys) as string[]).filter((f) => !t.planner?.families?.[f]);
+      expect(missing, lang).toEqual([]);
+    }
   });
 });
