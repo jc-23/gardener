@@ -831,7 +831,14 @@
       "depthError": "0–50 cm",
       "viabilityYears": "Viabilidad de la semilla (años)",
       "viabilityHint": "Cuánto tiempo germina bien la semilla. Vacío = valor estándar.",
-      "viabilityError": "Años enteros de 1 a 15"
+      "viabilityError": "Años enteros de 1 a 15",
+      "propagation": "Propagación",
+      "propagationKinds": {
+        "seed": "Semillas",
+        "tubers": "Tubérculos",
+        "cloves": "Dientes",
+        "other": "Otro material de plantación"
+      }
     },
     "detail": {
       "today": "Hoy",

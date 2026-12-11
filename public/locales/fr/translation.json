@@ -831,7 +831,14 @@
       "depthError": "0–50 cm",
       "viabilityYears": "Faculté germinative (années)",
       "viabilityHint": "Durée pendant laquelle la graine germe bien. Vide = valeur par défaut.",
-      "viabilityError": "Années entières de 1 à 15"
+      "viabilityError": "Années entières de 1 à 15",
+      "propagation": "Multiplication",
+      "propagationKinds": {
+        "seed": "Graines",
+        "tubers": "Tubercules",
+        "cloves": "Caïeux",
+        "other": "Autre plant"
+      }
     },
     "detail": {
       "today": "Aujourd’hui",

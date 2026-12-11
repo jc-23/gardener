@@ -808,7 +808,14 @@
       "depthError": "0–50 cm",
       "viabilityYears": "Seed viability (years)",
       "viabilityHint": "How long the seed germinates well. Empty = default.",
-      "viabilityError": "Whole years from 1 to 15"
+      "viabilityError": "Whole years from 1 to 15",
+      "propagation": "Propagation",
+      "propagationKinds": {
+        "seed": "Seed",
+        "tubers": "Tubers",
+        "cloves": "Cloves",
+        "other": "Other planting stock"
+      }
     },
     "detail": {
       "today": "Today",

@@ -13,7 +13,8 @@ import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants } from "@/hooks/usePlants";
-import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
+import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
+import { propagationKind } from "@/lib/seedViability";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, type PlantFamily } from "@/data/plantFamilies";
 import { useFormat } from "@/hooks/useFormat";
@@ -63,13 +64,16 @@ interface Draft {
   viability: string;
   /** Viability that counts while the field is empty (catalogue/template value, else 3): its placeholder. */
   viabilityDefault: number;
+  propagation: PropagationKind;
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0,
-  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS,
+  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed",
 };
+
+const PROPAGATION_KINDS: readonly PropagationKind[] = ["seed", "tubers", "cloves", "other"];
 
 const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
 
@@ -87,18 +91,27 @@ function toDraft(p: Plant | undefined, num: (n: number) => string): Draft {
     sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
     viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
     viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
+    propagation: propagationKind(p),
   };
 }
 
+/**
+ * Viability as stored: what was typed for seed; for planting stock the field is hidden,
+ * so the value the plant had (`initial`) stays and counts again when switched back to seed.
+ */
+function viabilityOf(d: Draft, initial: Draft): number | null {
+  return parsed(parseViabilityInput(d.propagation === "seed" ? d.viability : initial.viability));
+}
+
 /** The draft as the stored fields it edits, for comparing what changed. */
-function valuesOf(d: Draft): PlantFormValues {
+function valuesOf(d: Draft, initial: Draft): PlantFormValues {
   return {
     name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
     spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
     family: d.family || undefined, ...sowingFields(d.sowing),
     sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
-    seedViabilityYears: parsed(parseViabilityInput(d.viability)),
+    seedViabilityYears: viabilityOf(d, initial), propagation: d.propagation,
   };
 }
 
@@ -141,7 +154,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
   const sowDepthError = parseDepthInput(draft.sowDepth) === "invalid" ? t("plants.form.depthError") : undefined;
   const plantDepthError = parseDepthInput(draft.plantDepth) === "invalid" ? t("plants.form.depthError") : undefined;
-  const viabilityError = parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
+  const viabilityError = draft.propagation === "seed" && parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
   const valid = name.length > 0 && !harvestError && !sowDepthError && !plantDepthError && !viabilityError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
     && draft.category !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
@@ -174,11 +187,12 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       ...sowingFields(draft.sowing),
       sowDepthCm: parsed(parseDepthInput(draft.sowDepth)),
       plantDepthCm: parsed(parseDepthInput(draft.plantDepth)),
-      seedViabilityYears: parsed(parseViabilityInput(draft.viability)),
+      seedViabilityYears: viabilityOf(draft, initial),
+      propagation: draft.propagation,
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
-      const edited = applyEdits(base, valuesOf(initial), valuesOf(draft));
+      const edited = applyEdits(base, valuesOf(initial, initial), valuesOf(draft, initial));
       if (override) updateCustomPlant(builtin.id, edited);
       else addCustomPlant(edited);
       toast(t("plants.saved", { name }), "success");
@@ -350,7 +364,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             </div>
           )}
         </div>
-        {/* Depths and seed viability: optional; an empty viability falls back to the catalogue (or 3 years). */}
+        {/* Depths, propagation and seed viability: an empty viability falls back to the catalogue (or 3 years); planting stock has none. */}
         <div className="grid gap-4">
           <div className="grid grid-cols-2 items-start gap-4">
             <Input
@@ -373,7 +387,13 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
               onChange={(e) => patch({ plantDepth: e.target.value })}
             />
           </div>
-          <Input
+          <Select
+            label={t("plants.form.propagation")}
+            value={draft.propagation}
+            onChange={(e) => patch({ propagation: e.target.value as PropagationKind })}
+            options={PROPAGATION_KINDS.map((k) => ({ value: k, label: t(`plants.form.propagationKinds.${k}`) }))}
+          />
+          {draft.propagation === "seed" && <Input
             label={t("plants.form.viabilityYears")}
             optional
             inputMode="numeric"
@@ -382,7 +402,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             error={viabilityError}
             hint={viabilityError ? undefined : t("plants.form.viabilityHint")}
             onChange={(e) => patch({ viability: e.target.value.replace(/\s/g, "") })}
-          />
+          />}
         </div>
         {/* The two harvest days form a pair with their shared hint; spacing and row
             spacing are the second pair. */}
