@@ -35,6 +35,8 @@ export interface Plant {
   expectedYieldKgPerM2?: number;
   preservationMethods?: PreservationMethod[];
   seedSaving?: SeedSavingInfo;
+  /** Own description; shown instead of the catalogue text, "" = none. Read through `plantDescription`. */
+  description?: string;
   /** Own seed viability in years (1–15); overrides `seedSaving.seedViabilityYears`. Read through `viabilityYearsOf`. */
   seedViabilityYears?: number | null;
   /** How the plant is propagated; missing = built-in list. Read through `propagationKind` (lib/seedViability). */
