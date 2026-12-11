@@ -1870,7 +1870,7 @@
     "quantity": "Menge",
     "unit": "Einheit",
     "year": "Saatgutjahr",
-    "yearHint": "Abfülljahr auf der Tüte, sonst Kaufjahr",
+    "yearHint": "Abfüll- oder Wirtschaftsjahr auf der Tüte, sonst Kaufjahr",
     "source": "Quelle",
     "expired": "Abgelaufen",
     "yearsLeft_one": "noch {{count}} Jahr",

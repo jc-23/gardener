@@ -1961,7 +1961,7 @@
     "quantity": "Quantité",
     "unit": "Unité",
     "year": "Année des semences",
-    "yearHint": "Année de conditionnement du sachet, sinon d'achat",
+    "yearHint": "Année de conditionnement ou de campagne du sachet, sinon d'achat",
     "source": "Source",
     "expired": "Expiré",
     "yearsLeft_one": "encore {{count}} an",

@@ -1961,7 +1961,7 @@
     "quantity": "Cantidad",
     "unit": "Unidad",
     "year": "Año de la semilla",
-    "yearHint": "Año de envasado del sobre; si no, el de compra",
+    "yearHint": "Año de envasado o de campaña del sobre; si no, el de compra",
     "source": "Origen",
     "expired": "Vencidas",
     "yearsLeft_one": "queda {{count}} año",
