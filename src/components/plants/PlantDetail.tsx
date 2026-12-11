@@ -43,6 +43,7 @@ import { plantDescription } from "@/lib/plantEdit";
 import { EditButton } from "./edit/EditButton";
 import { DescriptionDialog } from "./edit/DescriptionDialog";
 import { PartnersDialog } from "./edit/PartnersDialog";
+import { YieldDialog } from "./edit/YieldDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -415,6 +416,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
           icon={Scale}
           tone="neutral"
           label={t("plants.detail.yield")}
+          action={advanced ? <EditButton section={t("plants.edit.yield")} onClick={() => setEditing("yield")} /> : undefined}
           value={plant.expectedYieldKgPerM2 ? formatNumber(plant.expectedYieldKgPerM2) : "–"}
           unit={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldUnit") : undefined}
           hint={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldPerPlant", { value: formatWeight(plantYieldKg(plant, gridCellSizeCm) * 1000) }) : undefined}
@@ -622,6 +624,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
       </div>
       {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
       {editing === "partners" && <PartnersDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "yield" && <YieldDialog plant={plant} open onClose={closeEdit} />}
     </div>
   );
 }

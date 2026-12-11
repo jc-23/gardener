@@ -954,7 +954,14 @@
       "addBad": "Ungünstigen Nachbarn suchen",
       "fromOther": "von {{name}}",
       "blocked": "steht schon bei {{side}}",
-      "removePartner": "{{name}} entfernen"
+      "removePartner": "{{name}} entfernen",
+      "yield": "Ertrag und Nährwerte",
+      "yieldKg": "Ertrag (kg/m²)",
+      "kcal": "Energie je 100 g (kcal)",
+      "protein": "Eiweiß je 100 g (g)",
+      "vitaminC": "Vitamin C je 100 g (mg)",
+      "fiber": "Ballaststoffe je 100 g (g)",
+      "rangeError": "Bitte eine Zahl von {{min}} bis {{max}}"
     }
   },
   "weather": {

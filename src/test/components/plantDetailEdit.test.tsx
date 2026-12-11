@@ -7,6 +7,9 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { useStore } from "@/store";
 import { usePlant } from "@/hooks/usePlants";
 import type { Plant } from "@/types/plant";
+import plantsData from "@/data/plants.json";
+
+const catalogPlant = (id: string) => (plantsData as Plant[]).find((p) => p.id === id)!;
 
 const own: Plant = {
   id: "custom-t", displayName: "Tagetes", category: "flower", icon: "🌱",
@@ -139,5 +142,41 @@ describe("PlantDetail editing: neighbours", () => {
     const dialog = await openPartners(user);
     await user.type(within(dialog).getByLabelText("plants.edit.addGood"), "asparagus");
     expect(within(dialog).getByRole("button", { name: new RegExp(name("asparagus")) })).toBeDisabled();
+  });
+});
+
+describe("PlantDetail editing: yield and nutrition", () => {
+  it("stores a yield with a decimal comma and leaves nutrition alone", async () => {
+    const user = userEvent.setup();
+    renderDetail("garlic");
+    await user.click(editButton("plants.edit.yield"));
+    const field = screen.getByLabelText(/plants.edit.yieldKg/);
+    await user.clear(field);
+    await user.type(field, "1,2");
+    await user.click(save());
+    const saved = stored("garlic")!;
+    expect(saved.expectedYieldKgPerM2).toBe(1.2);
+    expect(Object.keys(saved)).toContain("caloriesPer100g");
+  });
+
+  it("an emptied field means no value", async () => {
+    const user = userEvent.setup();
+    renderDetail("garlic");
+    await user.click(editButton("plants.edit.yield"));
+    await user.clear(screen.getByLabelText(/plants.edit.kcal/));
+    await user.click(save());
+    expect(stored("garlic")!.caloriesPer100g).toBeUndefined();
+  });
+
+  it("an imported value out of range opens with an error and catalogue values help", async () => {
+    const user = userEvent.setup();
+    const garlicOverride = { ...catalogPlant("garlic"), expectedYieldKgPerM2: 80 };
+    useStore.setState({ customPlants: [garlicOverride] });
+    renderDetail("garlic");
+    await user.click(editButton("plants.edit.yield"));
+    expect(screen.getByLabelText(/plants.edit.yieldKg/)).toHaveValue("80");
+    expect(save()).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "plants.edit.catalogValues" }));
+    expect(save()).toBeEnabled();
   });
 });

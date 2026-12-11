@@ -987,7 +987,14 @@
       "addBad": "Buscar un vecino desfavorable",
       "fromOther": "de {{name}}",
       "blocked": "ya está en {{side}}",
-      "removePartner": "Quitar {{name}}"
+      "removePartner": "Quitar {{name}}",
+      "yield": "Rendimiento y nutrientes",
+      "yieldKg": "Rendimiento (kg/m²)",
+      "kcal": "Energía por 100 g (kcal)",
+      "protein": "Proteínas por 100 g (g)",
+      "vitaminC": "Vitamina C por 100 g (mg)",
+      "fiber": "Fibra por 100 g (g)",
+      "rangeError": "Introduce un número de {{min}} a {{max}}"
     }
   },
   "weather": {
