@@ -353,8 +353,8 @@ export function SeedInventory() {
           </div>
           {/* Same columns as the row above, so both gutters line up; the wide one
               keeps "Quelle wählen …" whole on phones. */}
-          <div className="grid grid-cols-[3fr_2fr] items-end gap-4">
-            {/* Source first: the year means "bought" or "harvested" depending on it. */}
+          <div className="grid grid-cols-[3fr_2fr] items-start gap-4">
+            {/* Source first: the year means "harvested" or, for any other source, the seed's own year (packing year, else when it came). */}
             <Select
               label={t("seeds.source")}
               value={draft.source}
@@ -362,7 +362,7 @@ export function SeedInventory() {
               onChange={(e) => patch({ source: e.target.value as SeedSource })}
               options={SOURCES.map((s) => ({ value: s, label: t(`seeds.sources.${s}`) }))}
             />
-            <Input label={draft.source === "saved" ? t("seeds.yearHarvested") : t("seeds.year")} inputMode="numeric" value={draft.year} onChange={(e) => patch({ year: e.target.value })} error={errors.year} />
+            <Input label={draft.source === "saved" ? t("seeds.yearHarvested") : t("seeds.year")} hint={draft.source === "saved" ? undefined : t("seeds.yearHint")} inputMode="numeric" value={draft.year} onChange={(e) => patch({ year: e.target.value })} error={errors.year} />
           </div>
           {/* Shop and price only matter for bought seed. */}
           {draft.source === "shop" && (
