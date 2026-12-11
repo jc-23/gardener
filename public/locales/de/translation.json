@@ -975,6 +975,15 @@
         "tubers": "Knollen",
         "cloves": "Zehen",
         "other": "Anderes Pflanzgut"
+      },
+      "feeder": "Nährstoffbedarf",
+      "feederFromFamily": "Aus der Familie ({{feeder}})",
+      "feeders": {
+        "heavy": "Starkzehrer",
+        "medium": "Mittelzehrer",
+        "light": "Schwachzehrer",
+        "improver": "Bodenverbesserer",
+        "none": "Zählt nicht (Begleitpflanze)"
       }
     },
     "detail": {
@@ -1030,7 +1039,13 @@
       "sameBedConflict": "Im selben Beet · {{plants}}",
       "sowDepth": "Saattiefe {{value}} cm",
       "plantDepth": "Pflanztiefe {{value}} cm",
-      "lightGerminator": "Lichtkeimer – nicht bedecken"
+      "lightGerminator": "Lichtkeimer – nicht bedecken",
+      "feeder": "Nährstoffbedarf: {{feeder}}",
+      "feederNone": "Zählt nicht für die Fruchtfolge",
+      "pause_one": "Anbaupause {{count}} Jahr ({{family}})",
+      "pause_other": "Anbaupause {{count}} Jahre ({{family}})",
+      "noPause": "keine Anbaupause",
+      "perennialNoRotation": "Mehrjährig, keine Fruchtfolge"
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",

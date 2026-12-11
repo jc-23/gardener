@@ -32,3 +32,18 @@ describe("catalogue depths for edited catalogue plants", () => {
     expect(renderHook(() => usePlant("custom-x")).result.current?.sowDepthCm).toBeUndefined();
   });
 });
+
+describe("catalogue feeder for edited catalogue plants", () => {
+  it("an edit saved before the feeder existed gets the catalogue value (kale stays heavy)", () => {
+    const kale = (plantsData as Plant[]).find((p) => p.id === "kale")!;
+    const { feeder: _f, ...oldKale } = { ...kale, spacingCm: 40 };
+    useStore.setState({ customPlants: [oldKale as Plant] });
+    expect(renderHook(() => usePlantMap()).result.current.get("kale")).toMatchObject({ spacingCm: 40, feeder: "heavy" });
+  });
+
+  it("keeps an own feeder", () => {
+    const kale = (plantsData as Plant[]).find((p) => p.id === "kale")!;
+    useStore.setState({ customPlants: [{ ...kale, feeder: "medium" }] });
+    expect(renderHook(() => usePlant("kale")).result.current?.feeder).toBe("medium");
+  });
+});

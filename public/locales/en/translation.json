@@ -975,6 +975,15 @@
         "tubers": "Tubers",
         "cloves": "Cloves",
         "other": "Other planting stock"
+      },
+      "feeder": "Nutrient demand",
+      "feederFromFamily": "From the family ({{feeder}})",
+      "feeders": {
+        "heavy": "Heavy feeder",
+        "medium": "Medium feeder",
+        "light": "Light feeder",
+        "improver": "Soil improver",
+        "none": "Does not count (companion plant)"
       }
     },
     "detail": {
@@ -1030,7 +1039,13 @@
       "sameBedConflict": "Same bed · {{plants}}",
       "sowDepth": "Sowing depth {{value}} cm",
       "plantDepth": "Planting depth {{value}} cm",
-      "lightGerminator": "Needs light – do not cover"
+      "lightGerminator": "Needs light – do not cover",
+      "feeder": "Nutrient demand: {{feeder}}",
+      "feederNone": "Does not count for crop rotation",
+      "pause_one": "Rotation break {{count}} year ({{family}})",
+      "pause_other": "Rotation break {{count}} years ({{family}})",
+      "noPause": "no rotation break",
+      "perennialNoRotation": "Perennial, no crop rotation"
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",

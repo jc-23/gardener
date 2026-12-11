@@ -1004,6 +1004,15 @@
         "tubers": "Tubérculos",
         "cloves": "Dientes",
         "other": "Otro material de plantación"
+      },
+      "feeder": "Demanda de nutrientes",
+      "feederFromFamily": "Según la familia ({{feeder}})",
+      "feeders": {
+        "heavy": "Muy exigente",
+        "medium": "Exigencia media",
+        "light": "Poco exigente",
+        "improver": "Mejorador del suelo",
+        "none": "No cuenta (planta acompañante)"
       }
     },
     "detail": {
@@ -1063,7 +1072,14 @@
       "sameBedConflict": "Mismo bancal · {{plants}}",
       "sowDepth": "Profundidad de siembra {{value}} cm",
       "plantDepth": "Profundidad de plantación {{value}} cm",
-      "lightGerminator": "Necesita luz – no cubrir"
+      "lightGerminator": "Necesita luz – no cubrir",
+      "feeder": "Demanda de nutrientes: {{feeder}}",
+      "feederNone": "No cuenta para la rotación",
+      "pause_one": "Pausa de cultivo {{count}} año ({{family}})",
+      "pause_other": "Pausa de cultivo {{count}} años ({{family}})",
+      "pause_many": "Pausa de cultivo {{count}} años ({{family}})",
+      "noPause": "sin pausa de cultivo",
+      "perennialNoRotation": "Perenne, sin rotación"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",

@@ -1004,6 +1004,15 @@
         "tubers": "Tubercules",
         "cloves": "Caïeux",
         "other": "Autre plant"
+      },
+      "feeder": "Besoin en nutriments",
+      "feederFromFamily": "Selon la famille ({{feeder}})",
+      "feeders": {
+        "heavy": "Gourmand",
+        "medium": "Moyennement exigeant",
+        "light": "Peu exigeant",
+        "improver": "Améliorant du sol",
+        "none": "Ne compte pas (plante compagne)"
       }
     },
     "detail": {
@@ -1063,7 +1072,14 @@
       "sameBedConflict": "Même planche · {{plants}}",
       "sowDepth": "Profondeur de semis {{value}} cm",
       "plantDepth": "Profondeur de plantation {{value}} cm",
-      "lightGerminator": "Besoin de lumière – ne pas couvrir"
+      "lightGerminator": "Besoin de lumière – ne pas couvrir",
+      "feeder": "Besoin en nutriments : {{feeder}}",
+      "feederNone": "Ne compte pas pour la rotation",
+      "pause_one": "Pause de culture {{count}} an ({{family}})",
+      "pause_other": "Pause de culture {{count}} ans ({{family}})",
+      "pause_many": "Pause de culture {{count}} ans ({{family}})",
+      "noPause": "pas de pause de culture",
+      "perennialNoRotation": "Vivace, pas de rotation"
     },
     "sowNowFilter": "Semer et planter maintenant",
     "waterCaption": "Eau : {{level}}",
