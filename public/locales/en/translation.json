@@ -1939,7 +1939,12 @@
     "itemsCrops_one": "{{count}} crop",
     "itemsCrops_other": "{{count}} crops",
     "sourceChoose": "Choose a source…",
-    "yearHarvested": "Harvest year"
+    "yearHarvested": "Harvest year",
+    "search": "Search seeds…",
+    "searchLabel": "Search seeds",
+    "noMatchTitle": "Nothing found",
+    "noMatchText": "No seeds match your search.",
+    "resetSearch": "Reset search"
   },
   "soil": {
     "title": "Soil",
