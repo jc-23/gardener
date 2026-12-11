@@ -4,6 +4,8 @@ import type { Plant } from "@/types/plant";
 import { readFileSync } from "node:fs";
 import { plantFamilyMap } from "@/data/plantFamilies";
 import { hasPlantSvg } from "@/components/ui/PlantIcon";
+import { isPerennial as isPerennialSeed, needsNewStock, propagation } from "@/lib/seedViability";
+import { isContinuousCropper, isPerennial } from "@/lib/season";
 
 const plants = plantsData as Plant[];
 
@@ -104,5 +106,22 @@ describe("new catalogue plants", () => {
 describe("catalogue icons", () => {
   it("every catalogue plant has an SVG icon", () => {
     expect(plants.filter((p) => !hasPlantSvg(p.id)).map((p) => p.id)).toEqual([]);
+  });
+});
+
+describe("seed and season lists know the new catalogue plants", () => {
+  const byId = new Map(plants.map((p) => [p.id, p]));
+  it("propagation, perennials, continuous cropping", () => {
+    for (const id of ["rhubarb", "nettle", "mint"]) expect(propagation(byId.get(id)), id).toBe("vegetative");
+    for (const id of ["sage", "herb_fennel", "nettle", "rhubarb"]) {
+      expect(isPerennialSeed(byId.get(id)), id).toBe(true);
+      expect(isPerennial(byId.get(id)!), id).toBe(true);
+    }
+    for (const id of ["annual_mallow", "california_poppy", "marigold", "borage"]) expect(isContinuousCropper(byId.get(id)!), id).toBe(true);
+  });
+
+  it("melon is an annual fruit: new seed every year", () => {
+    expect(needsNewStock(byId.get("melon"))).toBe(true);
+    expect(needsNewStock(byId.get("strawberry"))).toBe(false);
   });
 });

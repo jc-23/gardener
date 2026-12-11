@@ -8,11 +8,15 @@ import type { Plant } from "@/types/plant";
 /** Grown from tubers, cloves, crowns, runners or cuttings — not from seed. */
 const VEGETATIVE = new Set([
   "potato", "garlic", "strawberry", "raspberry", "blueberry", "currant", "gooseberry", "asparagus", "mint", "rosemary",
+  "rhubarb", "nettle",
 ]);
+
+/** Fruit that is sown every year (all other fruit stays for years). */
+const ANNUAL_FRUIT = new Set(["melon"]);
 
 /** Plants that stay in the bed for years once established. */
 const PERENNIAL = new Set([
-  "strawberry", "raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "mint", "chives",
+  "strawberry", "raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "mint", "chives", "sage", "herb_fennel", "nettle", "rhubarb",
 ]);
 
 export type Propagation = "seed" | "vegetative";
@@ -23,7 +27,7 @@ export function propagation(plant: Pick<Plant, "id"> | undefined): Propagation {
 
 export function isPerennial(plant: Pick<Plant, "id" | "category"> | undefined): boolean {
   if (!plant) return false;
-  return plant.category === "fruit" || plant.category === "berry" || PERENNIAL.has(plant.id);
+  return (plant.category === "fruit" && !ANNUAL_FRUIT.has(plant.id)) || plant.category === "berry" || PERENNIAL.has(plant.id);
 }
 
 /**

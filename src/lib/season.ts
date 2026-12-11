@@ -42,10 +42,12 @@ export function estimateFirstFrost(lastFrost: Date): Date {
 const CONTINUOUS = new Set([
   "tomato", "pepper", "eggplant", "cucumber", "zucchini", "chard", "kale", "leek",
   "basil", "parsley", "chives", "mint", "thyme", "rosemary", "pumpkin", "squash", "celery", "endive",
+  "annual_mallow", "california_poppy", "marigold", "borage",
 ]);
 
 /** Perennials and shrubs: they stay for years, so no crop rotation and no greenhouse space. */
-const PERENNIAL = new Set(["raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "chives", "mint", "strawberry"]);
+const PERENNIAL = new Set(["raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "chives", "mint", "strawberry",
+  "sage", "herb_fennel", "nettle", "rhubarb"]);
 const WOODY = new Set(["raspberry", "blueberry", "currant", "gooseberry", "rosemary"]);
 
 export function isContinuousCropper(plant: Plant): boolean {
