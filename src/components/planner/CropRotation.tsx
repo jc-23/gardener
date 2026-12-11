@@ -1,13 +1,14 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Garden } from "@/types/garden";
-import { familyColors, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
+import { familyColors, type PlantFamily } from "@/data/plantFamilies";
 import { classifyBed } from "@/lib/cropRotation";
+import { FEEDER_ORDER } from "@/lib/feeder";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { usePlantMap } from "@/hooks/usePlants";
 import { useToday } from "@/hooks/useToday";
 
-const GROUP_KEYS = ["heavy", "medium", "light", "improver"] as const;
+const GROUP_KEYS = FEEDER_ORDER;
 
 /**
  * Crop rotation for the active garden: what each bed holds by plant family
@@ -44,15 +45,15 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm 
       {/* A read-only sequence: numbered steps on a flat tint (no borders, so nothing looks like a button), equal width. */}
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("planner.rotation.order")}</p>
       <ol className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("planner.rotation.order")}>
-        {rotationGroups.map((g, i) => (
-          <li key={GROUP_KEYS[i]} className="flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5">
+        {GROUP_KEYS.map((key, i) => (
+          <li key={key} className="flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5">
             <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold text-gray-700 tabular-nums ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-200 dark:ring-white/10" aria-hidden="true">
               {i + 1}
             </span>
             {/* Long compounds ("Nachtschattengewächse") must wrap inside the tile, never run past its edge. */}
             <span className="min-w-0 break-words hyphens-auto">
               <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{group(i)}</span>
-              <span className="block text-xs text-gray-500 dark:text-gray-400">{g.families.map(family).join(", ")}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400">{t(`planner.rotation.examples.${key}`)}</span>
             </span>
           </li>
         ))}
@@ -70,7 +71,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm 
                 ) : (
                   <span className="text-xs text-gray-500 dark:text-gray-400">
                     {t("planner.rotation.next", { year: nextYear })}{" "}
-                    <span className="font-medium text-gray-900 dark:text-gray-100">{group(next)}</span>
+                    <span className="font-medium text-gray-900 dark:text-gray-100">{next >= 0 ? group(next) : t("planner.rotation.free")}</span>
                   </span>
                 )}
               </div>

@@ -551,7 +551,14 @@
       "fixed": {
         "container": "Kübel: Erde jährlich erneuern statt Fruchtfolge",
         "perennial": "Dauerkultur – keine Fruchtfolge"
-      }
+      },
+      "examples": {
+        "heavy": "z. B. Tomate, Kartoffel, Kohl, Lauch, Kürbis, Mais",
+        "medium": "z. B. Möhre, Rote Bete, Salat, Zwiebel, Kohlrabi",
+        "light": "z. B. Radieschen, Feldsalat, Rucola, Kräuter",
+        "improver": "Bohne, Erbse"
+      },
+      "free": "freie Wahl"
     },
     "families": {
       "solanaceae": "Nachtschattengewächse",

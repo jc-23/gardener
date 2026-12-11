@@ -576,7 +576,14 @@
       "fixed": {
         "container": "Maceta: renueva el sustrato cada año en lugar de rotar",
         "perennial": "Cultivo perenne: sin rotación"
-      }
+      },
+      "examples": {
+        "heavy": "p. ej. tomate, patata, col, puerro, calabaza, maíz",
+        "medium": "p. ej. zanahoria, remolacha, lechuga, cebolla, colinabo",
+        "light": "p. ej. rábano, canónigos, rúcula, hierbas",
+        "improver": "judía, guisante"
+      },
+      "free": "libre elección"
     },
     "families": {
       "solanaceae": "Solanáceas",

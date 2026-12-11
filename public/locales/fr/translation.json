@@ -576,7 +576,14 @@
       "fixed": {
         "container": "Pot : renouvelez le terreau chaque année plutôt que de faire une rotation",
         "perennial": "Culture vivace – pas de rotation"
-      }
+      },
+      "examples": {
+        "heavy": "p. ex. tomate, pomme de terre, chou, poireau, courge, maïs",
+        "medium": "p. ex. carotte, betterave, laitue, oignon, chou-rave",
+        "light": "p. ex. radis, mâche, roquette, aromatiques",
+        "improver": "haricot, pois"
+      },
+      "free": "libre choix"
     },
     "families": {
       "solanaceae": "Solanacées",

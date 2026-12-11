@@ -551,7 +551,14 @@
       "fixed": {
         "container": "Pot: renew the soil each year instead of rotating",
         "perennial": "Perennial crop – no rotation"
-      }
+      },
+      "examples": {
+        "heavy": "e.g. tomato, potato, cabbage, leek, squash, corn",
+        "medium": "e.g. carrot, beetroot, lettuce, onion, kohlrabi",
+        "light": "e.g. radish, lamb's lettuce, rocket, herbs",
+        "improver": "bean, pea"
+      },
+      "free": "free choice"
     },
     "families": {
       "solanaceae": "Nightshades",
