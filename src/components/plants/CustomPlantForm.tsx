@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { parseISO } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
 import { useStore } from "@/store";
@@ -15,6 +16,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, sowingDraftOf, sowingFields, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, type PlantFamily } from "@/data/plantFamilies";
+import { dateFromWeeks, formatDayMonth, parseDayMonth, weeksFromDate } from "@/lib/sowDate";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -51,11 +53,24 @@ interface Draft {
   spacingCm: number;
   harvestMin: number;
   harvestMax: number;
+  /** Per timing list: the typed date while "Eigenes Datum …" is chosen, else null. */
+  customDates: Record<TimingKey, string | null>;
 }
+
+type TimingKey = "sow" | "indoors" | "transplant";
+/** Which sowing week each timing list edits, and the weeks it offers. */
+const TIMING: Record<TimingKey, { field: "sowWeeks" | "indoorsWeeks" | "transplantWeeks"; from: number; to: number }> = {
+  sow: { field: "sowWeeks", from: -8, to: 8 },
+  indoors: { field: "indoorsWeeks", from: -12, to: -1 },
+  transplant: { field: "transplantWeeks", from: -4, to: 6 },
+};
+const NO_CUSTOM_DATES: Record<TimingKey, string | null> = { sow: null, indoors: null, transplant: null };
+const CUSTOM = "custom";
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, harvestMin: 0, harvestMax: 0,
+  customDates: NO_CUSTOM_DATES,
 };
 
 const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
@@ -63,9 +78,22 @@ const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f 
 /** Weeks relative to the last frost, as the timing selects offer them. */
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-function toDraft(p?: Plant): Draft {
+/** A stored week outside its list opens as a typed date (frost + weeks). */
+function customDatesOf(sowing: SowingDraft, frost: string): Record<TimingKey, string | null> {
+  const out = { ...NO_CUSTOM_DATES };
+  for (const key of Object.keys(TIMING) as TimingKey[]) {
+    const { field, from, to } = TIMING[key];
+    const weeks = sowing[field];
+    if (weeks < from || weeks > to) out[key] = formatDayMonth(dateFromWeeks(weeks, frost));
+  }
+  return out;
+}
+
+function toDraft(p: Plant | undefined, frost: string): Draft {
   if (!p) return EMPTY;
+  const sowing = sowingDraftOf(p);
   return {
+    customDates: customDatesOf(sowing, frost),
     name: p.displayName ?? "", category: p.category, family: p.family ?? "", sowing: sowingDraftOf(p),
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
@@ -77,10 +105,10 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   const { t } = useTranslation();
   const { toast, confirm } = useToast();
   const getPlantName = usePlantName();
-  const { addCustomPlant, updateCustomPlant, deleteCustomPlant } = useStore(
-    useShallow((s) => ({ addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant })),
+  const { addCustomPlant, updateCustomPlant, deleteCustomPlant, lastFrostDate } = useStore(
+    useShallow((s) => ({ addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant, lastFrostDate: s.lastFrostDate })),
   );
-  const [draft, setDraft] = useState<Draft>(() => toDraft(plant));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(plant, lastFrostDate));
   // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more".
   const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', draft.icon);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
@@ -89,11 +117,67 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   const relOptions = (from: number, to: number) => range(from, to).map((w) => ({ value: String(w), label: relLabel(w) }));
   const patchSowing = (p: Partial<SowingDraft>) => setDraft((d) => ({ ...d, sowing: { ...d.sowing, ...p } }));
 
+  const frostYear = parseISO(lastFrostDate).getFullYear();
+  const customDateError = (key: TimingKey) => {
+    const text = draft.customDates[key];
+    return text !== null && text.trim() !== "" && !parseDayMonth(text, frostYear) ? t("plants.form.customDateError") : undefined;
+  };
+  const visibleTimings: TimingKey[] = !draft.sowModeSet ? [] : draft.sowing.mode === "direct" ? ["sow"] : ["indoors", "transplant"];
+  const dateError = visibleTimings.some((k) => customDateError(k));
+
+  /** One timing list with its "Eigenes Datum …" option and the date field under it. */
+  const timingSelect = (key: TimingKey, label: string) => {
+    const { field, from, to } = TIMING[key];
+    const text = draft.customDates[key];
+    const isSet = draft.sowTimingSet[key];
+    const weeks = draft.sowing[field];
+    const setTiming = (set: boolean, p: Partial<Draft> = {}) =>
+      setDraft((d) => ({ ...d, ...p, sowTimingSet: { ...d.sowTimingSet, [key]: set } }));
+    const setText = (value: string | null) => setDraft((d) => ({ ...d, customDates: { ...d.customDates, [key]: value } }));
+    const error = customDateError(key);
+    return (
+      <div className="space-y-2">
+        <Select
+          label={label}
+          value={text !== null ? CUSTOM : isSet ? String(weeks) : ""}
+          placeholder={t("plants.form.timingChoose")}
+          onChange={(e) => {
+            if (e.target.value === CUSTOM) {
+              setText(isSet ? formatDayMonth(dateFromWeeks(weeks, lastFrostDate)) : "");
+              return;
+            }
+            setText(null);
+            setTiming(true);
+            patchSowing({ [field]: Number(e.target.value) });
+          }}
+          options={[...relOptions(from, to), { value: CUSTOM, label: t("plants.form.customDate") }]}
+        />
+        {text !== null && (
+          <Input
+            label={t("plants.form.customDateLabel")}
+            inputMode="numeric"
+            placeholder={t("common.examplePlaceholder", { value: "10.03." })}
+            value={text}
+            error={error}
+            hint={!error && isSet ? t("plants.form.customDateHint", { weeks: relLabel(weeks), frost: formatDayMonth(parseISO(lastFrostDate)) }) : undefined}
+            onChange={(e) => {
+              const value = e.target.value;
+              setText(value);
+              const date = parseDayMonth(value, frostYear);
+              setTiming(!!date);
+              if (date) patchSowing({ [field]: weeksFromDate(date, lastFrostDate) });
+            }}
+          />
+        )}
+      </div>
+    );
+  };
+
   const name = draft.name.trim();
   // Only once both are filled: typing "ab" before "bis" is not an error yet.
   const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
-  const valid = name.length > 0 && !harvestError && draft.spacingCm > 0 && draft.harvestMin > 0
+  const valid = name.length > 0 && !harvestError && !dateError && draft.spacingCm > 0 && draft.harvestMin > 0
     && draft.category !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
   // Save stays disabled until every required field is set: name what is still open.
@@ -237,29 +321,11 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             />
           </div>
           {!draft.sowModeSet ? null : draft.sowing.mode === "direct" ? (
-            <Select
-              label={t("plants.form.sowWhen")}
-              value={draft.sowTimingSet.sow ? String(draft.sowing.sowWeeks) : ""}
-              placeholder={t("plants.form.timingChoose")}
-              onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, sow: true } }); patchSowing({ sowWeeks: Number(e.target.value) }); }}
-              options={relOptions(-8, 8)}
-            />
+            timingSelect("sow", t("plants.form.sowWhen"))
           ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <Select
-                label={t("plants.form.indoorsWhen")}
-                value={draft.sowTimingSet.indoors ? String(draft.sowing.indoorsWeeks) : ""}
-                placeholder={t("plants.form.timingChoose")}
-                onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, indoors: true } }); patchSowing({ indoorsWeeks: Number(e.target.value) }); }}
-                options={relOptions(-12, -1)}
-              />
-              <Select
-                label={t("plants.form.transplantWhen")}
-                value={draft.sowTimingSet.transplant ? String(draft.sowing.transplantWeeks) : ""}
-                placeholder={t("plants.form.timingChoose")}
-                onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, transplant: true } }); patchSowing({ transplantWeeks: Number(e.target.value) }); }}
-                options={relOptions(-4, 6)}
-              />
+            <div className="grid grid-cols-2 items-start gap-4">
+              {timingSelect("indoors", t("plants.form.indoorsWhen"))}
+              {timingSelect("transplant", t("plants.form.transplantWhen"))}
             </div>
           )}
         </div>

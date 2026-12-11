@@ -817,6 +817,10 @@
       "weeksAfter_many": "{{count}} semaines après la dernière gelée",
       "categoryChoose": "Choisir une catégorie…",
       "timingChoose": "Choisir le moment…",
+      "customDate": "Date personnalisée …",
+      "customDateLabel": "Date (JJ.MM.)",
+      "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",
+      "customDateError": "Saisissez une date comme 10.03.",
       "iconNeutral": "Neutre"
     },
     "detail": {

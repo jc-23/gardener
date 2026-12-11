@@ -794,6 +794,10 @@
       "weeksAfter_other": "{{count}} weeks after the last frost",
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
+      "customDate": "Custom date …",
+      "customDateLabel": "Date (DD.MM.)",
+      "customDateHint": "= {{weeks}} (last frost {{frost}})",
+      "customDateError": "Enter a date like 10.03.",
       "iconNeutral": "Neutral"
     },
     "detail": {
