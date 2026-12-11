@@ -7,7 +7,7 @@ import { useStore } from "@/store";
 import type { Plant } from "@/types/plant";
 
 const melon: Plant = {
-  id: "custom-m", displayName: "Melone", category: "fruit", icon: "🌱",
+  id: "custom-m", displayName: "Melone", category: "fruit", family: "cucurbitaceae", icon: "🌱",
   sowIndoorsWeeks: null, sowOutdoorsWeeks: 0, transplantWeeks: null,
   harvestDaysMin: 60, harvestDaysMax: 90, spacingCm: 80, rowSpacingCm: 90,
   sunRequirement: "full", waterNeed: "medium", companions: [], antagonists: [], color: "#6b7280",

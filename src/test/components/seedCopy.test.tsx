@@ -13,7 +13,8 @@ const template: SeedItem = {
 
 const renderPage = () => render(<MemoryRouter><SeedInventory /></MemoryRouter>);
 const dialog = () => screen.getByRole("dialog");
-const field = (name: string) => within(dialog()).getByRole("textbox", { name: new RegExp(name) }) as HTMLInputElement;
+// "Gekauft bei" offers earlier shops (datalist), so it is a combobox rather than a textbox.
+const field = (name: string) => within(dialog()).getByLabelText(new RegExp(name)) as HTMLInputElement;
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });

@@ -413,8 +413,9 @@ describe("CustomPlantForm propagation", () => {
 
   it("stores the chosen kind of a custom plant and hides the viability field for planting stock", async () => {
     const user = userEvent.setup();
-    useStore.setState({ customPlants: [rhubarb] });
-    renderForm({ plant: rhubarb });
+    const own: Plant = { ...rhubarb, family: "other" };
+    useStore.setState({ customPlants: [own] });
+    renderForm({ plant: own });
     expect(viability()).not.toBeNull();
     await user.selectOptions(kind(), "tubers");
     expect(viability()).toBeNull();
@@ -424,7 +425,7 @@ describe("CustomPlantForm propagation", () => {
 
   it("an invalid viability does not block saving once planting stock is chosen", async () => {
     const user = userEvent.setup();
-    const own = { ...rhubarb, seedViabilityYears: 4 };
+    const own: Plant = { ...rhubarb, family: "other", seedViabilityYears: 4 };
     useStore.setState({ customPlants: [own] });
     renderForm({ plant: own });
     await user.clear(viability()!);
@@ -457,7 +458,7 @@ describe("CustomPlantForm propagation", () => {
   });
 
   it("an unknown stored kind starts as the built-in value", () => {
-    const odd = { ...rhubarb, propagation: "bulbs" as never };
+    const odd: Plant = { ...rhubarb, family: "other", propagation: "bulbs" as never };
     useStore.setState({ customPlants: [odd] });
     renderForm({ plant: odd });
     expect(kind()).toHaveValue("seed");
