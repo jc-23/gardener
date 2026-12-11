@@ -43,20 +43,24 @@ export function adviseThisYear(
   lastFrostDate: string,
   now: Date,
 ): YearAdvice {
-  const parsed = Number(garden.season);
-  const valid = garden.season.trim() !== "" && Number.isInteger(parsed);
+  // Old or hand-made data may lack the season: never throw in render.
+  const seasonText = String(garden.season ?? "").trim();
+  const parsed = Number(seasonText);
+  const valid = seasonText !== "" && Number.isInteger(parsed);
   const year = valid ? parsed : now.getFullYear();
   const empty: YearAdvice = { year, previousYear: year - 1, state: "noArchive", previous: [], previousFamilies: [], recommended: null, planned: null, matches: null };
   const env = bed.environmentType ?? "outdoor_bed";
-  if (env === "container" || env === "windowsill") return { ...empty, state: "container" };
   const archive = valid ? archiveOf(archives, garden.id, year - 1) : undefined;
+  // Without last year's archive everything stays as before, pots included.
   if (!archive) return empty;
+  if (env === "container" || env === "windowsill") return { ...empty, state: "container" };
   const before = archive.beds.find((b) => b.id === bed.id);
   if (!before) return { ...empty, state: "notInArchive" };
 
-  const spans = (b: Bed) => (hasSuccession(b) ? seasonSpanOf(b, plantMap, lastFrostDate, now) : undefined);
-  const prev = classifyBed(before, plantMap, gridCellSizeCm, spans(before), year - 1);
-  const cur = classifyBed(bed, plantMap, gridCellSizeCm, spans(bed), year);
+  // Frost-dependent ends use the frost of the year being weighed, not of today's calendar year.
+  const spans = (b: Bed, y: number) => (hasSuccession(b) ? seasonSpanOf(b, plantMap, lastFrostDate, new Date(y, 6, 1)) : undefined);
+  const prev = classifyBed(before, plantMap, gridCellSizeCm, spans(before, year - 1), year - 1);
+  const cur = classifyBed(bed, plantMap, gridCellSizeCm, spans(bed, year), year);
   const base = { ...empty, previous: prev.feeders, previousFamilies: prev.families };
   // Judged on last year only: right after archiving the bed holds just its perennials (rhubarb), not its plan.
   if (prev.fixed === "perennial") return { ...base, state: "perennial" };

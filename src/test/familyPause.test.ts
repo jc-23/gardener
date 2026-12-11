@@ -97,3 +97,22 @@ describe("bedPauseHits and plantingRectCm", () => {
     expect(plantingRectCm(carrot, freeBed([]), 30)).toEqual({ x: 0, y: 150, w: 120, h: 100 });
   });
 });
+
+describe("review fixes", () => {
+  it("a planting carried over the winter (garlic) does not warn against itself", () => {
+    const garlic = { ...block("garlic", 0, 0, 12, 10), plantedDate: "2026-10-10" } as CellPlanting;
+    const today = freeBed([garlic]);
+    expect(bedPauseHits(today, garden, [archive("2026", [freeBed([garlic])])], plantMap, 30).size).toBe(0);
+    // Last year's onions further down (not carried over) still count for a new onion there.
+    const onion2026 = { ...block("onion", 0, 12, 12, 10), plantedDate: "2026-04-01" } as CellPlanting;
+    const onion = { ...block("onion", 0, 12, 12, 10), plantedDate: "2027-04-01" } as CellPlanting;
+    const hits = bedPauseHits(freeBed([garlic, onion]), garden, [archive("2026", [freeBed([garlic, onion2026])])], plantMap, 30);
+    expect(hits.get(onion)?.year).toBe(2026);
+    expect(hits.has(garlic)).toBe(false);
+  });
+
+  it("a garden without a season does not throw", () => {
+    const g = { id: "g" } as unknown as { id: string; season: string };
+    expect(pauseHitAt(freeBed([]), cm(0, 0, 120, 100), "kale", g, [], plantMap, 30)).toBeNull();
+  });
+});

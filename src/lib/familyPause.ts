@@ -63,7 +63,7 @@ function countsArchived(c: CellPlanting, plantMap: Map<string, Plant>): boolean 
  * corner, clipped to today's bed. Returns the newest such year.
  */
 export function pauseHitAt(
-  bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm">,
+  bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm"> & { cells?: CellPlanting[] },
   rectCm: RectCm,
   plantId: string,
   garden: Pick<Garden, "id" | "season">,
@@ -71,8 +71,9 @@ export function pauseHitAt(
   plantMap: Map<string, Plant>,
   gridCellSizeCm: number,
 ): PauseHit | null {
-  const season = Number(garden.season);
-  if (garden.season.trim() === "" || !Number.isInteger(season)) return null;
+  const seasonText = String(garden.season ?? "").trim();
+  const season = Number(seasonText);
+  if (seasonText === "" || !Number.isInteger(season)) return null;
   const plant = plantMap.get(plantId);
   if (plant && isPerennial(plant)) return null;
   const years = pauseYearsOf(plantId, plant);
@@ -84,7 +85,8 @@ export function pauseHitAt(
   for (let year = season - 1; year > season - years; year--) {
     const before = archiveOf(archives, garden.id, year)?.beds.find((b) => b.id === bed.id);
     if (!before) continue;
-    const same = before.cells.filter((c) => countsArchived(c, plantMap) && familyOf(c.plantId, plantMap.get(c.plantId)) === family);
+    const same = before.cells.filter((c) => countsArchived(c, plantMap) && !carriedOver(c, bed.cells)
+      && familyOf(c.plantId, plantMap.get(c.plantId)) === family);
     const pieces: RectCm[] = [];
     const ids = new Set<string>();
     for (const c of same) {
@@ -96,6 +98,16 @@ export function pauseHitAt(
     }
   }
   return null;
+}
+
+/**
+ * Archiving keeps dated plantings that stand into the new year (garlic, overwintering kale) in today's bed too: the
+ * same planting is this year's, never last year's predecessor of itself.
+ */
+function carriedOver(archived: CellPlanting, today: CellPlanting[] | undefined): boolean {
+  if (!archived.plantedDate || !today) return false;
+  return today.some((c) => c.plantId === archived.plantId && c.plantedDate === archived.plantedDate
+    && c.cellX === archived.cellX && c.cellY === archived.cellY);
 }
 
 /** The plantings of today's bed that stand where their family stood within its break. */

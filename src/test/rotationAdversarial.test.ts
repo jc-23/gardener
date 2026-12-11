@@ -320,9 +320,10 @@ describe("adviseThisYear", () => {
     expect(a.planned).toBeNull();
     expect(a.matches).toBeNull();
   });
-  it("container and windowsill beds never advise, even without an archive", () => {
+  it("container and windowsill beds never advise; without an archive they stay in the old display", () => {
     for (const env of ["container", "windowsill"] as const) {
-      expect(advise({ ...grid([]), environmentType: env }, []).state).toBe("container");
+      expect(advise({ ...grid([]), environmentType: env }, []).state).toBe("noArchive");
+      expect(advise({ ...grid([]), environmentType: env }, [potatoes()]).state).toBe("container");
     }
   });
   it("greenhouse beds rotate like outdoor beds", () => {
