@@ -52,6 +52,12 @@ function movedId(id: string, moves: Map<string, string>, leafAmbiguous: boolean)
   return undefined;
 }
 
+/**
+ * Values the own-plant form writes on every save, even untouched: an own plant without the field reads
+ * like this. They say nothing about Tobi's choice, so the catalogue value counts.
+ */
+const FORM_DEFAULTS: Partial<Record<keyof Plant, unknown>> = { propagation: "seed", harvestEndsAtFrost: true, harvestContinuous: false };
+
 /** Tobi's values over the catalogue plant: what he left empty comes from the catalogue. */
 function asOverride(own: Plant, base: Plant): Plant | undefined {
   const mine: Partial<Plant> = {};
@@ -59,6 +65,7 @@ function asOverride(own: Plant, base: Plant): Plant | undefined {
     // The catalogue's new symbol and colour replace the stand-ins (emoji) of the own plant.
     if (key === "id" || key === "displayName" || key === "icon" || key === "color" || value === undefined) continue;
     if (Array.isArray(value) && value.length === 0) continue;
+    if (key in FORM_DEFAULTS && FORM_DEFAULTS[key] === value) continue;
     (mine as Record<string, unknown>)[key] = value;
   }
   const catalogue: Plant = { ...base, family: base.family ?? familyOf(base.id) };
@@ -74,7 +81,7 @@ function asOverride(own: Plant, base: Plant): Plant | undefined {
  */
 export function migrateCatalogIds<T extends CatalogMigratable>(state: T, catalog: Plant[] = CATALOG): T {
   const moves = movesFor(state.customPlants);
-  const leafAmbiguous = (state.customPlants ?? []).filter((p) => p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME).length > 1;
+  const leafAmbiguous = (state.customPlants ?? []).filter((p) => p.id.startsWith("custom-") && p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME).length > 1;
   let changed = false;
   const to = (id: string | undefined) => (id === undefined ? undefined : movedId(id, moves, leafAmbiguous));
 

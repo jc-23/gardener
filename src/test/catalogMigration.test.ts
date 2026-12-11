@@ -79,6 +79,29 @@ describe("migrateCatalogIds", () => {
     expect(out.customPlants![0]).toMatchObject({ id: "rhubarb", family: "polygonaceae", icon: "rhubarb" });
   });
 
+  it("form defaults written without a choice (seed, ends at frost, not continuous) do not override the catalogue", () => {
+    const rhubarb: Plant = { ...tagetes, id: "custom-rhabarber", displayName: "Rhabarber", category: "vegetable",
+      propagation: "seed", harvestEndsAtFrost: true, harvestContinuous: false };
+    const out = migrateCatalogIds(state({ customPlants: [rhubarb] }), catalog);
+    const override = out.customPlants![0];
+    expect(override.id).toBe("rhubarb");
+    expect(override.propagation).toBeUndefined();
+    expect(override.harvestEndsAtFrost).toBe(false);
+    expect(override.harvestContinuous).toBeUndefined();
+  });
+
+  it("a real choice in those fields stays", () => {
+    const melon: Plant = { ...tagetes, id: "custom-zuckermelone", displayName: "Zuckermelone", category: "fruit", harvestContinuous: true };
+    const out = migrateCatalogIds(state({ customPlants: [melon] }), catalog);
+    expect(out.customPlants![0]).toMatchObject({ id: "melon", harvestContinuous: true });
+  });
+
+  it("an override named Pflücksalat does not make the old own Pflücksalat ambiguous", () => {
+    const leaf = (id: string): Plant => ({ ...tagetes, id, displayName: "Pflücksalat", category: "vegetable" });
+    const out = migrateCatalogIds({ customPlants: [leaf("leaf_lettuce"), leaf("custom-pflücksalat-9")], gardens: [garden("custom-pflücksalat-9")] }, catalog);
+    expect(out.gardens![0].beds[0].cells[0].plantId).toBe("leaf_lettuce");
+  });
+
   it("a missing family is taken from the catalogue", () => {
     const palm: Plant = { ...tagetes, id: "custom-palmkohl", displayName: "Palmkohl", category: "vegetable" };
     const out = migrateCatalogIds(state({ customPlants: [palm] }), catalog);
