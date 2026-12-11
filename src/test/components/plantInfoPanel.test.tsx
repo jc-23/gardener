@@ -46,9 +46,10 @@ describe("PlantInfoPanel planting date", () => {
   });
 
   it("a continuous cropper ends with the autumn frost", () => {
-    // Chard: 50 days min -> 9 Jul; first frost = last frost 18 May + 150 days = 15 Oct (not planting + 60 days).
-    render(<PlantInfoPanel plant={byId("chard")} plantedDate="2026-05-20" />);
-    expect(screen.getByText(range(new Date(2026, 6, 9), new Date(2026, 9, 15)))).toBeInTheDocument();
+    // Tomato (harvest ends with the first frost): 60 days min -> 19 Jul; first frost = 18 May + 150 days = 15 Oct.
+    // (With harvest-until-frost chard has harvestEndsAtFrost false and ends with its own days.)
+    render(<PlantInfoPanel plant={byId("tomato")} plantedDate="2026-05-20" />);
+    expect(screen.getByText(range(new Date(2026, 6, 19), new Date(2026, 9, 15)))).toBeInTheDocument();
   });
 
   it("a clearing date before the end ends the harvest range (crop sequence)", () => {

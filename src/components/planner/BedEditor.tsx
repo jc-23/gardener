@@ -376,9 +376,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         </section>
       )}
 
+      {rotationLine && (
+        <p data-testid="bed-rotation" className="border-t border-gray-100 px-3 pt-3 text-sm text-gray-700 sm:px-4 dark:border-white/5 dark:text-gray-300">{rotationLine}</p>
+      )}
       {bed.cells.length > 0 ? (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
-          {rotationLine && <p data-testid="bed-rotation" className="mb-2 text-sm text-gray-700 dark:text-gray-300">{rotationLine}</p>}
           <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} visible={sectionVisible} />
         </div>
       ) : free ? null : (
