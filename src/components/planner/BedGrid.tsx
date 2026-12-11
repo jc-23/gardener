@@ -896,7 +896,8 @@ export const BlockCard = memo(function BlockCard({
         // A narrow single with an upright tag: the icon sits at the bottom, below the tag's end.
         singleTag === "upright" ? "justify-end" : "justify-center",
         badgeRoom ? "pb-[18px]" : singleTag === "upright" && "pb-0.5",
-        single
+        // A plant group has no tiles of its own: it is filled like a single, so the bed grid does not show through.
+        single || isGroup(cell)
           ? cn("border-(--tint)/60 dark:border-[color-mix(in_oklab,var(--tint)_55%,transparent)]", TILE_FILL)
           // A row: a faint frame, the tiles carry the colour.
           : "border-(--tint)/45 bg-(--tint)/5 dark:border-[color-mix(in_oklab,var(--tint)_40%,transparent)] dark:bg-white/[0.02]",
