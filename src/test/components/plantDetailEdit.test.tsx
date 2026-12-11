@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PlantDetail } from "@/components/plants/PlantDetail";
@@ -31,8 +31,8 @@ vi.mock("react-i18next", async (orig) => {
   const actual = await orig<typeof import("react-i18next")>();
   // Keys as text, plus the section of "editSection" so each ✎ has its own name.
   // A custom plant has no catalogue text: i18next would return the default value.
-  const t = (key: string, opts?: { section?: string; defaultValue?: string }) =>
-    opts?.section ? `${key}:${opts.section}` : key.startsWith("plants.catalog.custom-") ? (opts?.defaultValue ?? key) : key;
+  const t = (key: string, opts?: { section?: string; name?: string; defaultValue?: string }) =>
+    opts?.section ? `${key}:${opts.section}` : opts?.name ? `${key}:${opts.name}` : key.startsWith("plants.catalog.custom-") ? (opts?.defaultValue ?? key) : key;
   return { ...actual, useTranslation: () => ({ t, i18n: { language: "de", resolvedLanguage: "de" } }) };
 });
 
@@ -94,5 +94,50 @@ describe("PlantDetail editing: description", () => {
     await user.click(editButton("plants.edit.description"));
     expect(screen.getByText("plants.edit.descriptionTooLong")).toBeInTheDocument();
     expect(save()).toBeDisabled();
+  });
+});
+
+describe("PlantDetail editing: neighbours", () => {
+  // usePlantName falls back to the id when the key is not translated (as in these tests).
+  const name = (id: string) => id;
+  const openPartners = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderDetail("garlic");
+    await user.click(editButton("plants.edit.partners"));
+    return screen.getByRole("dialog");
+  };
+
+  it("shows a pair named only by the other plant as locked", async () => {
+    const user = userEvent.setup();
+    const dialog = await openPartners(user);
+    expect(within(dialog).getByText(`plants.edit.fromOther:${name("asparagus")}`)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: `plants.edit.removePartner:${name("asparagus")}` })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: `plants.edit.removePartner:${name("tomato")}` })).toBeInTheDocument();
+  });
+
+  it("adds a bad neighbour by search and saves only own entries", async () => {
+    const user = userEvent.setup();
+    const dialog = await openPartners(user);
+    await user.type(within(dialog).getByLabelText("plants.edit.addBad"), "lambs");
+    await user.click(within(dialog).getByRole("button", { name: name("lambs_lettuce") }));
+    await user.click(save());
+    const saved = stored("garlic")!;
+    expect(saved.antagonists).toContain("lambs_lettuce");
+    expect(saved.antagonists).not.toContain("asparagus");
+    expect(saved.companions).not.toContain("potato");
+  });
+
+  it("removes an own entry", async () => {
+    const user = userEvent.setup();
+    const dialog = await openPartners(user);
+    await user.click(within(dialog).getByRole("button", { name: `plants.edit.removePartner:${name("tomato")}` }));
+    await user.click(save());
+    expect(stored("garlic")!.companions).not.toContain("tomato");
+  });
+
+  it("offers a plant from the other side only as blocked", async () => {
+    const user = userEvent.setup();
+    const dialog = await openPartners(user);
+    await user.type(within(dialog).getByLabelText("plants.edit.addGood"), "asparagus");
+    expect(within(dialog).getByRole("button", { name: new RegExp(name("asparagus")) })).toBeDisabled();
   });
 });

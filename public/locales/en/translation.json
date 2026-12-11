@@ -946,7 +946,15 @@
       "editSection": "Edit {{section}}",
       "description": "Description",
       "addDescription": "Add description",
-      "descriptionTooLong": "At most 2000 characters"
+      "descriptionTooLong": "At most 2000 characters",
+      "partners": "Companions",
+      "goodPartners": "Good neighbours",
+      "badPartners": "Unfavourable neighbours",
+      "addGood": "Find a good neighbour",
+      "addBad": "Find an unfavourable neighbour",
+      "fromOther": "from {{name}}",
+      "blocked": "already under {{side}}",
+      "removePartner": "Remove {{name}}"
     }
   },
   "weather": {

@@ -979,7 +979,15 @@
       "editSection": "Modifier : {{section}}",
       "description": "Description",
       "addDescription": "Ajouter une description",
-      "descriptionTooLong": "2000 caractères au maximum"
+      "descriptionTooLong": "2000 caractères au maximum",
+      "partners": "Associations",
+      "goodPartners": "Bons voisins",
+      "badPartners": "Voisins défavorables",
+      "addGood": "Chercher un bon voisin",
+      "addBad": "Chercher un voisin défavorable",
+      "fromOther": "de {{name}}",
+      "blocked": "déjà dans {{side}}",
+      "removePartner": "Retirer {{name}}"
     }
   },
   "weather": {

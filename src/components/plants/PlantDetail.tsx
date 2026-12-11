@@ -42,6 +42,7 @@ import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
 import { plantDescription } from "@/lib/plantEdit";
 import { EditButton } from "./edit/EditButton";
 import { DescriptionDialog } from "./edit/DescriptionDialog";
+import { PartnersDialog } from "./edit/PartnersDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -469,10 +470,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
             <CardHeader
               title={t("plants.detail.partners")}
               actions={
-                <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
-                  <Network size={16} aria-hidden="true" />
-                  {t("plants.detail.allPartners")}
-                </Button>
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
+                    <Network size={16} aria-hidden="true" />
+                    {t("plants.detail.allPartners")}
+                  </Button>
+                  {advanced && <EditButton section={t("plants.edit.partners")} onClick={() => setEditing("partners")} />}
+                </>
               }
             />
             {good.length === 0 && bad.length === 0 ? (
@@ -617,6 +621,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
         </div>
       </div>
       {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "partners" && <PartnersDialog plant={plant} open onClose={closeEdit} />}
     </div>
   );
 }
