@@ -1,6 +1,7 @@
 [
   {
     "id": "tomato",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -8,
     "sowOutdoorsWeeks": null,
@@ -44,6 +45,7 @@
   },
   {
     "id": "zucchini",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": 2,
@@ -83,6 +85,7 @@
   },
   {
     "id": "carrot",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -125,6 +128,7 @@
   },
   {
     "id": "lettuce",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": -4,
@@ -162,6 +166,7 @@
   },
   {
     "id": "bean",
+    "feeder": "improver",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": 2,
@@ -209,6 +214,7 @@
   },
   {
     "id": "pea",
+    "feeder": "improver",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -6,
@@ -252,6 +258,7 @@
   },
   {
     "id": "radish",
+    "feeder": "light",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -6,
@@ -292,6 +299,7 @@
   },
   {
     "id": "cucumber",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": 2,
@@ -333,6 +341,7 @@
   },
   {
     "id": "pepper",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -10,
     "sowOutdoorsWeeks": null,
@@ -373,6 +382,7 @@
   },
   {
     "id": "onion",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -10,
     "sowOutdoorsWeeks": -4,
@@ -418,6 +428,7 @@
   },
   {
     "id": "garlic",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": null,
@@ -458,6 +469,7 @@
   },
   {
     "id": "potato",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -2,
@@ -596,6 +608,7 @@
   },
   {
     "id": "basil",
+    "feeder": "medium",
     "category": "herb",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": 2,
@@ -637,6 +650,7 @@
   },
   {
     "id": "parsley",
+    "feeder": "light",
     "category": "herb",
     "sowIndoorsWeeks": -8,
     "sowOutdoorsWeeks": -4,
@@ -678,6 +692,7 @@
   },
   {
     "id": "dill",
+    "feeder": "light",
     "category": "herb",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -2,
@@ -759,6 +774,7 @@
   },
   {
     "id": "kale",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": -4,
@@ -801,6 +817,7 @@
   },
   {
     "id": "spinach",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -6,
@@ -840,6 +857,7 @@
   },
   {
     "id": "beetroot",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -883,6 +901,7 @@
   },
   {
     "id": "leek",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -10,
     "sowOutdoorsWeeks": null,
@@ -925,6 +944,7 @@
   },
   {
     "id": "pumpkin",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": 2,
@@ -964,6 +984,7 @@
   },
   {
     "id": "chard",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": -2,
@@ -1007,6 +1028,7 @@
   },
   {
     "id": "kohlrabi",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": -4,
@@ -1046,6 +1068,7 @@
   },
   {
     "id": "fennel",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": 0,
@@ -1088,6 +1111,7 @@
   },
   {
     "id": "corn",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": 2,
@@ -1126,6 +1150,7 @@
   },
   {
     "id": "sunflower",
+    "feeder": "heavy",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": 0,
@@ -1163,6 +1188,7 @@
   },
   {
     "id": "cabbage",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": null,
@@ -1203,6 +1229,7 @@
   },
   {
     "id": "broccoli",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": null,
@@ -1242,6 +1269,7 @@
   },
   {
     "id": "cauliflower",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": null,
@@ -1281,6 +1309,7 @@
   },
   {
     "id": "celery",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -10,
     "sowOutdoorsWeeks": null,
@@ -1321,6 +1350,7 @@
   },
   {
     "id": "turnip",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -1529,6 +1559,7 @@
   },
   {
     "id": "eggplant",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -10,
     "sowOutdoorsWeeks": null,
@@ -1569,6 +1600,7 @@
   },
   {
     "id": "arugula",
+    "feeder": "light",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -1609,6 +1641,7 @@
   },
   {
     "id": "squash",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": 2,
@@ -1689,6 +1722,7 @@
   },
   {
     "id": "pak_choi",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": -2,
@@ -1729,6 +1763,7 @@
   },
   {
     "id": "endive",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": -2,
@@ -1765,6 +1800,7 @@
   },
   {
     "id": "lambs_lettuce",
+    "feeder": "light",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -6,
@@ -1799,6 +1835,7 @@
   },
   {
     "id": "winter_purslane",
+    "feeder": "light",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -6,
@@ -1833,6 +1870,7 @@
   },
   {
     "id": "chamomile",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -1869,6 +1907,7 @@
   },
   {
     "id": "annual_mallow",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -3,
@@ -1901,6 +1940,7 @@
   },
   {
     "id": "mauritanian_mallow",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -2,
@@ -1933,6 +1973,7 @@
   },
   {
     "id": "land_cress",
+    "feeder": "light",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -8,
@@ -1995,6 +2036,7 @@
   },
   {
     "id": "garden_cress",
+    "feeder": "light",
     "category": "herb",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -2067,6 +2109,7 @@
   },
   {
     "id": "clary_sage",
+    "feeder": "light",
     "category": "herb",
     "sowIndoorsWeeks": -8,
     "sowOutdoorsWeeks": -3,
@@ -2099,6 +2142,7 @@
   },
   {
     "id": "asian_greens",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -2131,6 +2175,7 @@
   },
   {
     "id": "borage",
+    "feeder": "none",
     "category": "herb",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -3,
@@ -2194,6 +2239,7 @@
   },
   {
     "id": "california_poppy",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -2224,6 +2270,7 @@
   },
   {
     "id": "cornflower",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": null,
     "sowOutdoorsWeeks": -4,
@@ -2290,6 +2337,7 @@
   },
   {
     "id": "melon",
+    "feeder": "heavy",
     "category": "fruit",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": null,
@@ -2325,6 +2373,7 @@
   },
   {
     "id": "marigold",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": -8,
     "sowOutdoorsWeeks": null,
@@ -2360,6 +2409,7 @@
   },
   {
     "id": "calendula",
+    "feeder": "none",
     "category": "flower",
     "sowIndoorsWeeks": -6,
     "sowOutdoorsWeeks": -4,
@@ -2399,6 +2449,7 @@
   },
   {
     "id": "palm_kale",
+    "feeder": "heavy",
     "category": "vegetable",
     "sowIndoorsWeeks": -4,
     "sowOutdoorsWeeks": 0,
@@ -2435,6 +2486,7 @@
   },
   {
     "id": "leaf_lettuce",
+    "feeder": "medium",
     "category": "vegetable",
     "sowIndoorsWeeks": -8,
     "sowOutdoorsWeeks": -4,

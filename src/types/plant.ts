@@ -1,6 +1,8 @@
 export type PlantCategory = "vegetable" | "fruit" | "berry" | "herb" | "flower";
 export type SunRequirement = "full" | "partial" | "shade";
 export type WaterNeed = "low" | "medium" | "high";
+/** Nutrient demand for crop rotation; "none" = does not count (companion flowers). Read through `feederOf`. */
+export type Feeder = "heavy" | "medium" | "light" | "improver" | "none";
 export type PreservationMethod = "canning" | "freezing" | "fermenting" | "drying" | "root_cellar";
 
 export interface SeedSavingInfo {
@@ -31,6 +33,8 @@ export interface Plant {
    * plants). Missing: the catalogue default (`isContinuousCropper`), for custom plants no.
    */
   harvestContinuous?: boolean;
+  /** Nutrient demand (Stark-/Mittel-/Schwachzehrer, Bodenverbesserer). Missing: the family's group. Perennials have none. */
+  feeder?: Feeder;
   spacingCm: number;
   rowSpacingCm: number;
   sunRequirement: SunRequirement;
