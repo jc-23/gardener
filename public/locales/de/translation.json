@@ -1944,7 +1944,19 @@
     "searchLabel": "Saatgut durchsuchen",
     "noMatchTitle": "Nichts gefunden",
     "noMatchText": "Kein Saatgut passt zur Suche.",
-    "resetSearch": "Suche zurücksetzen"
+    "resetSearch": "Suche zurücksetzen",
+    "view": {
+      "list": "Liste"
+    },
+    "table": {
+      "plant": "Pflanze",
+      "variety": "Sorte",
+      "quantity": "Menge",
+      "source": "Herkunft",
+      "year": "Saatgutjahr",
+      "viability": "Keimfähigkeit",
+      "cost": "Preis"
+    }
   },
   "soil": {
     "title": "Boden",

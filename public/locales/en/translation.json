@@ -1944,7 +1944,19 @@
     "searchLabel": "Search seeds",
     "noMatchTitle": "Nothing found",
     "noMatchText": "No seeds match your search.",
-    "resetSearch": "Reset search"
+    "resetSearch": "Reset search",
+    "view": {
+      "list": "List"
+    },
+    "table": {
+      "plant": "Plant",
+      "variety": "Variety",
+      "quantity": "Quantity",
+      "source": "Source",
+      "year": "Seed year",
+      "viability": "Viability",
+      "cost": "Price"
+    }
   },
   "soil": {
     "title": "Soil",

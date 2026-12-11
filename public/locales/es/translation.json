@@ -2041,7 +2041,19 @@
     "searchLabel": "Buscar semillas",
     "noMatchTitle": "No se encontró nada",
     "noMatchText": "Ninguna semilla coincide con la búsqueda.",
-    "resetSearch": "Restablecer búsqueda"
+    "resetSearch": "Restablecer búsqueda",
+    "view": {
+      "list": "Lista"
+    },
+    "table": {
+      "plant": "Planta",
+      "variety": "Variedad",
+      "quantity": "Cantidad",
+      "source": "Origen",
+      "year": "Año de la semilla",
+      "viability": "Viabilidad",
+      "cost": "Precio"
+    }
   },
   "soil": {
     "title": "Suelo",
