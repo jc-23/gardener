@@ -55,3 +55,35 @@ describe("standing time", () => {
     expect(standingExpired("2020-05-01", cat("tomato"), 2027)).toBe(false);
   });
 });
+
+describe("standing time: harvest and how long a planting stands", async () => {
+  const { getHarvestReady, plantedHarvestWindow } = await import("@/lib/season");
+  const { standing } = await import("@/lib/sequence");
+  const season = { lastFrostDate: "2026-05-18", now: new Date(2026, 5, 15), protectionWeeks: 0 };
+  const plantMap = new Map(catalog);
+  const garden = (cells: { plantId: string; plantedDate: string }[]) => [{
+    id: "g", name: "G", season: "2026", createdAt: "", updatedAt: "",
+    beds: [{ id: "b", name: "B", x: 0, y: 0, width: 4, height: 1, environmentType: "outdoor_bed" as const, cells: cells.map((c, i) => ({ ...c, cellX: i, cellY: 0 })) }],
+  }];
+
+  it("no harvest window from the planting date before the first harvest year", () => {
+    expect(plantedHarvestWindow(cat("strawberry"), ["2026-04-01"], season)).toBeNull();
+    expect(plantedHarvestWindow({ ...cat("rhubarb"), harvestDaysMin: 60, harvestDaysMax: 90 }, ["2026-04-01"], season)).toBeNull();
+    expect(plantedHarvestWindow(cat("palm_kale"), ["2026-05-30"], season)).not.toBeNull();
+  });
+
+  it("'ready to harvest' leaves out a strawberry in its planting year, lists palm kale", () => {
+    expect(getHarvestReady(garden([{ plantId: "strawberry", plantedDate: "2026-04-01" }]), plantMap, new Date(2026, 5, 15), "2026-05-18")).toEqual([]);
+    const kale = getHarvestReady(garden([{ plantId: "palm_kale", plantedDate: "2026-05-30" }]), plantMap, new Date(2026, 8, 1), "2026-05-18");
+    expect(kale.map((h) => h.plantId)).toEqual(["palm_kale"]);
+  });
+
+  it("stands until the end of its last standing year; permanent crops have no end; a clearing date wins", () => {
+    const at = (plantId: string, plantedDate: string, clearedDate?: string) =>
+      standing({ cellX: 0, cellY: 0, plantId, plantedDate, clearedDate }, cat(plantId), season).end;
+    expect(at("strawberry", "2025-06-01")).toEqual(new Date(2027, 11, 31));
+    expect(at("palm_kale", "2026-05-30")).toEqual(new Date(2027, 11, 31));
+    expect(at("rhubarb", "2025-10-03")).toBeNull();
+    expect(at("strawberry", "2025-06-01", "2026-08-01")).toEqual(new Date(2026, 7, 1));
+  });
+});

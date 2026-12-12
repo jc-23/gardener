@@ -3,6 +3,7 @@ import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/ga
 import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
 import { plantedHarvestWindow } from "@/lib/season";
+import { standingOf } from "@/lib/standing";
 import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
@@ -16,9 +17,16 @@ export type SeasonCtx = { lastFrostDate: string; now: Date; protectionWeeks: num
 export type Span = { start: Date | null; end: Date | null };
 export type Window = { start: Date; end: Date };
 
-/** The end the plant's culture time gives (same rule as the harvest window); null without a date or for perennials. */
+/**
+ * The end the plant gives: with a standing time of N years the last day of its N-th standing year, none for a
+ * permanent crop, else the end of the culture time (same rule as the harvest window). Null without a date.
+ */
 export function computedEnd(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Date | null {
   if (!plant || !c.plantedDate) return null;
+  const years = standingOf(plant);
+  if (years === "permanent") return null;
+  const planted = toDate(c.plantedDate);
+  if (years >= 2) return planted ? new Date(planted.getFullYear() + years - 1, 11, 31) : null;
   return plantedHarvestWindow(plant, [c.plantedDate], season)?.end ?? null;
 }
 

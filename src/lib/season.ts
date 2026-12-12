@@ -1,5 +1,5 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
-import { fixedInBed } from "@/lib/standing";
+import { firstHarvestYearOf, fixedInBed, staysOverWinter } from "@/lib/standing";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -153,7 +153,7 @@ export function plantedHarvestWindow(
   plantedDates: string[],
   season?: { lastFrostDate: string; now: Date; protectionWeeks: number },
 ): { start: Date; end: Date } | null {
-  if (plant.harvestDaysMax >= 365) return null;
+  if (!harvestsFromPlanting(plant)) return null;
   const times = plantedDates.flatMap((d) => toDate(d)?.getTime() ?? []);
   if (times.length === 0) return null;
   const start = addDays(Math.min(...times), plant.harvestDaysMin);
@@ -163,6 +163,14 @@ export function plantedHarvestWindow(
     end = harvestEnd(plant, start, end, addWeeks(estimateFirstFrost(seasonFrost(season.lastFrostDate, season.now)), season.protectionWeeks));
   }
   return { start, end };
+}
+
+/**
+ * The harvest follows from the planting date (+ days to maturity): not for 365 days or more, and not when a plant
+ * that stays over the winter is first harvested in a later standing year (rhubarb, strawberry).
+ */
+export function harvestsFromPlanting(plant: Plant): boolean {
+  return plant.harvestDaysMax < 365 && !(staysOverWinter(plant) && firstHarvestYearOf(plant) > 1);
 }
 
 /**
@@ -187,7 +195,7 @@ export function getHarvestReady(
       for (const c of b.cells) {
         const planted = c.plantedDate ? toDate(c.plantedDate) : null;
         const plant = plantMap.get(c.plantId);
-        if (!planted || !plant || plant.harvestDaysMax >= 365) continue;
+        if (!planted || !plant || !harvestsFromPlanting(plant)) continue;
         // Crop sequences: a crop cleared already is gone (its ground has the next one).
         if (c.clearedDate && toDate(c.clearedDate)! <= day) continue;
         const from = addDays(planted, plant.harvestDaysMin);
