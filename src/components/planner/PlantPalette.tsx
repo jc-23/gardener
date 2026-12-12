@@ -26,6 +26,8 @@ interface Props {
   bedFitIds: string[];
   /** A plant group to place (free beds with advanced features): its entry on top, chosen or not. */
   group?: { selected: boolean; onSelect: () => void };
+  /** Crop rotation: the nutrient demand due on this bed (label) and the suggested plants that have it. */
+  due?: { label: string; ids: Set<string> } | null;
   className?: string;
 }
 
@@ -96,7 +98,7 @@ const PaletteItem = memo(function PaletteItem({ plant, name, reason, isSelected,
  * placement mode; the default tab lists what can go into the ground now, with
  * the reason ("Direktsaat bis 19. Okt.").
  */
-export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bedFitIds, group, className = "" }: Props) {
+export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bedFitIds, group, due = null, className = "" }: Props) {
   const { t } = useTranslation();
   const { formatDate, formatDateRange } = useFormat();
   const { lastFrostNight, holds } = useFrostHold();
@@ -157,8 +159,8 @@ export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bed
     return bedFitIds
       .map((id) => plantById.get(id))
       .filter((p): p is Plant => !!p)
-      .map((plant) => ({ plant, reason: t("palette.reason.fitsBed") }));
-  }, [plantableNow, bedFitIds, plantById, t, formatDate, formatDateRange, lastFrostNight, holds]);
+      .map((plant) => ({ plant, reason: due?.ids.has(plant.id) ? `${t("palette.reason.fitsBed")} · ${t("palette.reason.due", { feeder: due.label })}` : t("palette.reason.fitsBed") }));
+  }, [plantableNow, bedFitIds, due, plantById, t, formatDate, formatDateRange, lastFrostNight, holds]);
 
   const items = useMemo(() => {
     let list: Array<{ plant: Plant; reason?: string }>;

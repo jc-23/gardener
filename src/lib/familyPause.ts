@@ -62,9 +62,61 @@ function countsArchived(c: CellPlanting, plantMap: Map<string, Plant>): boolean 
 }
 
 /**
- * Did the new planting's family stand on (≥ 10 % of) this spot within its break? Looks at the archives of the
- * years `season − N + 1 … season − 1` (N = the new plant's break), the bed found by id, in cm from the top left
- * corner, clipped to today's bed. Returns the newest such year.
+ * Breaks this long hold for the whole bed (Tobi 12.12.2026): brassicas (clubroot) and peas (fusarium wilt) leave
+ * spores in the soil that spread through the bed, so their family anywhere in it counts, not only on the spot.
+ */
+export const WHOLE_BED_PAUSE_YEARS = 4;
+
+export function wholeBedPause(plantId: string, plant?: Plant): boolean {
+  return pauseYearsOf(plantId, plant) >= WHOLE_BED_PAUSE_YEARS;
+}
+
+interface PauseYear { year: number; pieces: Array<{ rect: RectCm; plantId: string }> }
+
+/**
+ * Where the family of `plantId` stood within its break, by year (newest first): the archived plantings of the bed
+ * (found by id) in cm, clipped to today's bed. Null when the plant has no break to check.
+ */
+function pauseYears(
+  bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm"> & { cells?: CellPlanting[] },
+  plantId: string,
+  garden: Pick<Garden, "id" | "season">,
+  archives: SeasonArchive[],
+  plantMap: Map<string, Plant>,
+  gridCellSizeCm: number,
+): { family: PlantFamily; years: number; found: PauseYear[] } | null {
+  const seasonText = String(garden.season ?? "").trim();
+  const season = Number(seasonText);
+  if (seasonText === "" || !Number.isInteger(season)) return null;
+  const plant = plantMap.get(plantId);
+  if (plant && isPerennial(plant)) return null;
+  const years = pauseYearsOf(plantId, plant);
+  if (years <= 1) return null;
+  const family = familyOf(plantId, plant);
+  const size = cellSizeOf(bed, gridCellSizeCm);
+  const bedRect = { x: 0, y: 0, w: bed.width * size, h: bed.height * size };
+  const found: PauseYear[] = [];
+  const todayCells = bed.cells && expandGroups({ cells: bed.cells, cellSizeCm: bed.cellSizeCm }, plantMap, gridCellSizeCm).cells;
+  for (let year = season - 1; year > season - years; year--) {
+    const before = archiveOf(archives, garden.id, year)?.beds.find((b) => b.id === bed.id);
+    if (!before) continue;
+    const pieces: PauseYear["pieces"] = [];
+    // Plant groups count as their crops, on both sides (lib/groupMembers).
+    for (const c of expandGroups(before, plantMap, gridCellSizeCm).cells) {
+      if (!countsArchived(c, plantMap) || carriedOver(c, todayCells) || familyOf(c.plantId, plantMap.get(c.plantId)) !== family) continue;
+      const rect = intersect(plantingRectCm(c, before, gridCellSizeCm), bedRect);
+      if (rect) pieces.push({ rect, plantId: c.plantId });
+    }
+    if (pieces.length > 0) found.push({ year, pieces });
+  }
+  return { family, years, found };
+}
+
+/**
+ * Did the new planting's family stand within its break where it would go? Looks at the archives of the years
+ * `season − N + 1 … season − 1` (N = the new plant's break), the bed found by id, in cm from the top left corner,
+ * clipped to today's bed. A whole-bed break (`wholeBedPause`) counts any trace in the bed; otherwise the family
+ * must have covered ≥ 10 % of `rectCm`. Returns the newest such year.
  */
 export function pauseHitAt(
   bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm"> & { cells?: CellPlanting[] },
@@ -75,35 +127,51 @@ export function pauseHitAt(
   plantMap: Map<string, Plant>,
   gridCellSizeCm: number,
 ): PauseHit | null {
-  const seasonText = String(garden.season ?? "").trim();
-  const season = Number(seasonText);
-  if (seasonText === "" || !Number.isInteger(season)) return null;
-  const plant = plantMap.get(plantId);
-  if (plant && isPerennial(plant)) return null;
-  const years = pauseYearsOf(plantId, plant);
-  if (years <= 1) return null;
-  const family = familyOf(plantId, plant);
+  const got = pauseYears(bed, plantId, garden, archives, plantMap, gridCellSizeCm);
+  if (!got) return null;
   const size = cellSizeOf(bed, gridCellSizeCm);
   const target = intersect(rectCm, { x: 0, y: 0, w: bed.width * size, h: bed.height * size });
   if (!target) return null;
-  const todayCells = bed.cells && expandGroups({ cells: bed.cells, cellSizeCm: bed.cellSizeCm }, plantMap, gridCellSizeCm).cells;
-  for (let year = season - 1; year > season - years; year--) {
-    const before = archiveOf(archives, garden.id, year)?.beds.find((b) => b.id === bed.id);
-    if (!before) continue;
-    // Plant groups count as their crops, on both sides (lib/groupMembers).
-    const same = expandGroups(before, plantMap, gridCellSizeCm).cells.filter((c) => countsArchived(c, plantMap) && !carriedOver(c, todayCells)
-      && familyOf(c.plantId, plantMap.get(c.plantId)) === family);
-    const pieces: RectCm[] = [];
-    const ids = new Set<string>();
-    for (const c of same) {
-      const piece = intersect(plantingRectCm(c, before, gridCellSizeCm), target);
-      if (piece) { pieces.push(piece); ids.add(c.plantId); }
-    }
-    if (pieces.length > 0 && unionArea(pieces) >= PAUSE_OVERLAP_SHARE * rectCm.w * rectCm.h - 1e-9) {
-      return { family, year, until: year + years, plantIds: [...ids] };
-    }
+  const whole = wholeBedPause(plantId, plantMap.get(plantId));
+  for (const { year, pieces } of got.found) {
+    const hit = (ps: PauseYear["pieces"]) => ({ family: got.family, year, until: year + got.years, plantIds: [...new Set(ps.map((p) => p.plantId))] });
+    if (whole) return hit(pieces);
+    const onSpot = pieces.flatMap((p) => { const rect = intersect(p.rect, target); return rect ? [{ rect, plantId: p.plantId }] : []; });
+    if (onSpot.length > 0 && unionArea(onSpot.map((p) => p.rect)) >= PAUSE_OVERLAP_SHARE * rectCm.w * rectCm.h - 1e-9) return hit(onSpot);
   }
   return null;
+}
+
+/** The break of `plantId` on the bed as a whole (palette): any trace for a whole-bed break, else 10 % of the bed. */
+export function bedPauseFor(
+  bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm"> & { cells?: CellPlanting[] },
+  plantId: string,
+  garden: Pick<Garden, "id" | "season">,
+  archives: SeasonArchive[],
+  plantMap: Map<string, Plant>,
+  gridCellSizeCm: number,
+): PauseHit | null {
+  const size = cellSizeOf(bed, gridCellSizeCm);
+  return pauseHitAt(bed, { x: 0, y: 0, w: bed.width * size, h: bed.height * size }, plantId, garden, archives, plantMap, gridCellSizeCm);
+}
+
+/**
+ * What to mark while placing `plantId`: the whole bed (a whole-bed break that holds), else the ground in cm where
+ * its family stood within the break (all those years).
+ */
+export function pauseAreas(
+  bed: Pick<Bed, "id" | "width" | "height" | "cellSizeCm"> & { cells?: CellPlanting[] },
+  plantId: string,
+  garden: Pick<Garden, "id" | "season">,
+  archives: SeasonArchive[],
+  plantMap: Map<string, Plant>,
+  gridCellSizeCm: number,
+): { wholeBed: PauseHit | null; rects: RectCm[] } {
+  if (wholeBedPause(plantId, plantMap.get(plantId))) {
+    return { wholeBed: bedPauseFor(bed, plantId, garden, archives, plantMap, gridCellSizeCm), rects: [] };
+  }
+  const got = pauseYears(bed, plantId, garden, archives, plantMap, gridCellSizeCm);
+  return { wholeBed: null, rects: got ? got.found.flatMap((f) => f.pieces.map((p) => p.rect)) : [] };
 }
 
 /**

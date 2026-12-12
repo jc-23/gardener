@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting, SeasonArchive } from "@/types/garden";
-import { bedPauseHits, pauseHitAt, plantingRectCm } from "@/lib/familyPause";
+import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm } from "@/lib/familyPause";
 import { newMilpaGroup } from "@/lib/plantGroup";
 
 const plantMap = new Map((plantsData as Plant[]).map((p) => [p.id, p]));
@@ -24,19 +24,37 @@ const hit = (bed: Bed, rect: ReturnType<typeof cm>, plantId: string, archives: S
 describe("pauseHitAt", () => {
   const kale2026 = archive("2026", [freeBed([block("kale", 0, 0, 12, 10)])]); // 0–100 cm from the top
 
-  it("kale on top last year: the bottom is free for brassicas", () => {
-    expect(hit(freeBed([]), cm(0, 150, 120, 100), "cabbage", [kale2026])).toBeNull();
+  it("kale on top last year: brassicas wait in the whole bed (clubroot, Tobi 12.12.2026)", () => {
+    expect(hit(freeBed([]), cm(0, 150, 120, 100), "cabbage", [kale2026])).toEqual({ family: "brassicaceae", year: 2026, until: 2030, plantIds: ["kale"] });
+  });
+
+  it("a tiny brassica corner anywhere in the bed is enough (no 10 % rule for a whole-bed break)", () => {
+    const corner = archive("2026", [freeBed([block("cabbage", 11, 29, 1, 1)])]);
+    expect(hit(freeBed([]), cm(0, 0, 40, 40), "kale", [corner])).toMatchObject({ until: 2030 });
+  });
+
+  it("peas wait four years in the whole bed after legumes", () => {
+    const beans = archive("2026", [freeBed([block("bean", 0, 0, 12, 5)])]);
+    expect(hit(freeBed([]), cm(0, 200, 120, 100), "pea", [beans])).toMatchObject({ family: "fabaceae", year: 2026, until: 2030 });
+    // Beans themselves keep the area rule (break 2): the bottom is free.
+    expect(hit(freeBed([]), cm(0, 200, 120, 100), "bean", [beans])).toBeNull();
+  });
+
+  it("other families keep the area rule: potatoes on top, tomatoes at the bottom are fine", () => {
+    const potato = archive("2026", [freeBed([block("potato", 0, 0, 12, 10)])]);
+    expect(hit(freeBed([]), cm(0, 150, 120, 100), "tomato", [potato])).toBeNull();
   });
 
   it("kale on the same spot: break until 2030", () => {
     expect(hit(freeBed([]), cm(0, 0, 120, 100), "cabbage", [kale2026])).toEqual({ family: "brassicaceae", year: 2026, until: 2030, plantIds: ["kale"] });
   });
 
-  it("10 % overlap warns, less does not", () => {
+  it("10 % overlap warns, less does not (area rule)", () => {
+    const potato2026 = archive("2026", [freeBed([block("potato", 0, 0, 12, 10)])]);
     // new planting 0–120 × 90–190: overlap 0–120 × 90–100 = 10 %
-    expect(hit(freeBed([]), cm(0, 90, 120, 100), "cabbage", [kale2026])).not.toBeNull();
+    expect(hit(freeBed([]), cm(0, 90, 120, 100), "tomato", [potato2026])).not.toBeNull();
     // 0–120 × 90–200: the same 10 cm strip is 9 % of a longer planting
-    expect(hit(freeBed([]), cm(0, 90, 120, 110), "cabbage", [kale2026])).toBeNull();
+    expect(hit(freeBed([]), cm(0, 90, 120, 110), "tomato", [potato2026])).toBeNull();
   });
 
   it("older archives within the break count, the newest hit is named", () => {
@@ -62,17 +80,19 @@ describe("pauseHitAt", () => {
   });
 
   it("an archived grid bed (30-cm cells) compares in cm", () => {
-    const grid: Bed = { id: "beet-7", name: "Beet 7", x: 0, y: 0, width: 4, height: 8, cells: [{ plantId: "kale", cellX: 1, cellY: 0 } as CellPlanting], environmentType: "outdoor_bed" };
+    const grid: Bed = { id: "beet-7", name: "Beet 7", x: 0, y: 0, width: 4, height: 8, cells: [{ plantId: "potato", cellX: 1, cellY: 0 } as CellPlanting], environmentType: "outdoor_bed" };
     const a = [archive("2026", [grid])];
-    expect(hit(freeBed([]), cm(30, 0, 30, 30), "cabbage", a)).not.toBeNull();
-    expect(hit(freeBed([]), cm(0, 0, 30, 30), "cabbage", a)).toBeNull();
+    expect(hit(freeBed([]), cm(30, 0, 30, 30), "tomato", a)).not.toBeNull();
+    expect(hit(freeBed([]), cm(0, 0, 30, 30), "tomato", a)).toBeNull();
   });
 
   it("an archived planting beyond today's smaller bed counts only inside", () => {
-    const wide = archive("2026", [freeBed([block("kale", 12, 0, 6, 10)], 18)]); // 120–180 cm
-    expect(() => hit(freeBed([], 14), cm(120, 0, 20, 100), "cabbage", [wide])).not.toThrow();
-    expect(hit(freeBed([], 14), cm(120, 0, 20, 100), "cabbage", [wide])).not.toBeNull();
-    expect(hit(freeBed([], 12), cm(100, 0, 20, 100), "cabbage", [wide])).toBeNull();
+    const wide = archive("2026", [freeBed([block("potato", 12, 0, 6, 10)], 18)]); // 120–180 cm
+    expect(() => hit(freeBed([], 14), cm(120, 0, 20, 100), "tomato", [wide])).not.toThrow();
+    expect(hit(freeBed([], 14), cm(120, 0, 20, 100), "tomato", [wide])).not.toBeNull();
+    expect(hit(freeBed([], 12), cm(100, 0, 20, 100), "tomato", [wide])).toBeNull();
+    // A whole-bed break also counts only what lies inside today's bed.
+    expect(hit(freeBed([], 12), cm(0, 0, 20, 100), "cabbage", [archive("2026", [freeBed([block("kale", 12, 0, 6, 10)], 18)])])).toBeNull();
   });
 
   it("two archives of a year: the newer counts", () => {
@@ -83,8 +103,8 @@ describe("pauseHitAt", () => {
 
   it("overlapping archived plantings are not counted twice", () => {
     // two 5 % strips on the same ground stay 5 %
-    const a = archive("2026", [freeBed([block("kale", 0, 0, 6, 1), block("radish", 0, 0, 6, 1)])]);
-    expect(hit(freeBed([]), cm(0, 0, 120, 100), "cabbage", [a])).toBeNull();
+    const a = archive("2026", [freeBed([block("potato", 0, 0, 6, 1), block("pepper", 0, 0, 6, 1)])]);
+    expect(hit(freeBed([]), cm(0, 0, 120, 100), "tomato", [a])).toBeNull();
   });
 });
 
@@ -138,5 +158,24 @@ describe("plant groups count as their crops (Milpa)", () => {
   it("a Milpa standing into the new year is not its own predecessor", () => {
     const m = milpa("2026-05-04");
     expect(bedPauseHits(freeBed([m]), garden, [archive("2026", [freeBed([{ ...m }])])], plantMap, 30).size).toBe(0);
+  });
+});
+
+describe("whole bed and areas, for the palette and the placing preview", () => {
+  const potato = archive("2026", [freeBed([block("potato", 0, 0, 12, 10)])]); // a third of 120 × 300
+  const kale = archive("2026", [freeBed([block("kale", 0, 0, 2, 2)])]);
+
+  it("bedPauseFor: a whole-bed break hits on any trace, the area rule on 10 % of the bed", () => {
+    expect(bedPauseFor(freeBed([]), "cabbage", garden, [kale], plantMap, 30)).toMatchObject({ until: 2030 });
+    expect(bedPauseFor(freeBed([]), "tomato", garden, [potato], plantMap, 30)).toMatchObject({ until: 2028 });
+    const strip = archive("2026", [freeBed([block("potato", 0, 0, 12, 2)])]); // 7 % of the bed
+    expect(bedPauseFor(freeBed([]), "tomato", garden, [strip], plantMap, 30)).toBeNull();
+    expect(bedPauseFor(freeBed([]), "carrot", garden, [potato], plantMap, 30)).toBeNull();
+  });
+
+  it("pauseAreas: whole bed for brassicas, the archived ground for the rest", () => {
+    expect(pauseAreas(freeBed([]), "cabbage", garden, [kale], plantMap, 30)).toEqual({ wholeBed: expect.objectContaining({ until: 2030 }), rects: [] });
+    expect(pauseAreas(freeBed([]), "tomato", garden, [potato], plantMap, 30)).toEqual({ wholeBed: null, rects: [{ x: 0, y: 0, w: 120, h: 100 }] });
+    expect(pauseAreas(freeBed([]), "carrot", garden, [potato], plantMap, 30)).toEqual({ wholeBed: null, rects: [] });
   });
 });

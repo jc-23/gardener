@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { GardenPlanner } from "@/components/planner/GardenPlanner";
@@ -62,5 +62,51 @@ describe("crop rotation in the bed editor", () => {
     expect(screen.queryByTestId("bed-rotation")).toBeNull();
     await userEvent.click(cell(0, 0));
     expect(screen.queryByText(/planner\.rotation\.pauseHint/)).toBeNull();
+  });
+});
+
+describe("the break shows before placing (Tobi 12.12.2026)", () => {
+  const free = (cells: CellPlanting[]): Bed => ({ id: "b1", name: "Beet 1", x: 0, y: 0, width: 12, height: 30, layout: "free", cellSizeCm: 10, cells, environmentType: "outdoor_bed" });
+  const block = (plantId: string, x: number, y: number, w: number, h: number) => ({ plantId, cellX: x, cellY: y, spanX: w, spanY: h, kind: "single" }) as CellPlanting;
+  function seedFree() {
+    const garden: Garden = { id: "g1", name: "Garten", beds: [free([])], season: "2027", createdAt: "", updatedAt: "" };
+    const archive: SeasonArchive = {
+      season: "2026", gardenId: "g1", gardenName: "Garten", archivedAt: "2027-01-02T10:00:00Z",
+      // potatoes on top, one small kale in the bottom corner
+      beds: [free([block("potato", 0, 0, 12, 10), block("kale", 10, 28, 2, 2)])],
+    };
+    useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, seasonArchives: [archive], advancedFeatures: true, lastFrostDate: "2026-05-18" });
+  }
+  const pick = async (name: string) => {
+    await userEvent.type(screen.getAllByLabelText("plants.search")[0], name);
+    const list = screen.getAllByLabelText("palette.listLabel")[0];
+    await userEvent.click((await within(list).findAllByRole("button", { name: new RegExp(name, "i") }))[0]);
+  };
+
+  it("choosing a brassica warns at once: its break holds for the whole bed", async () => {
+    seedFree();
+    const { container } = renderPlanner();
+    await pick("cabbage");
+    expect(screen.getAllByText(/planner\.rotation\.pauseHint/).length).toBeGreaterThan(0);
+    expect(container.querySelectorAll("[data-pause-mark]")).toHaveLength(0);
+  });
+
+  it("choosing a tomato hatches last year's potato ground, no warning yet", async () => {
+    seedFree();
+    const { container } = renderPlanner();
+    await pick("tomato");
+    expect(container.querySelectorAll("[data-pause-mark]")).toHaveLength(1);
+    expect(screen.getByText("planner.legendPause")).toBeInTheDocument();
+    expect(screen.queryByText(/planner\.rotation\.pauseHint/)).toBeNull();
+  });
+
+  it("the suggestions leave out plants on a break; the search still finds them", async () => {
+    seedFree();
+    renderPlanner();
+    const list = screen.getAllByLabelText("palette.listLabel")[0];
+    expect(within(list).getAllByRole("button").length).toBeGreaterThan(0);
+    expect(within(list).queryAllByRole("button", { name: /kale|cabbage|broccoli|kohlrabi|radish|tomato|potato|pepper|eggplant/i })).toHaveLength(0);
+    await userEvent.type(screen.getAllByLabelText("plants.search")[0], "kale");
+    expect((await within(list).findAllByRole("button", { name: /kale/i })).length).toBeGreaterThan(0);
   });
 });

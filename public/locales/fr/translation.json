@@ -533,6 +533,7 @@
     "spots_other": "{{count}} endroits",
     "legendGood": "Bon voisin à côté",
     "legendBad": "Voisin défavorable – plantation possible",
+    "legendPause": "Pause de la famille",
     "legendConflict": "Bord coloré avec signe d’alerte = voisins défavorables",
     "paletteTitle": "Choisir une plante",
     "sheetPickHint": "Touchez-en une, puis des cases de la planche",
@@ -2616,7 +2617,8 @@
       "transplant": "Repiquer jusqu’au {{date}}",
       "plant_autumn": "Plantation jusqu’au {{date}}",
       "sow_autumn": "Semis d’automne jusqu’au {{date}}",
-      "fitsBed": "Convient bien à cette planche"
+      "fitsBed": "Convient bien à cette planche",
+      "due": "{{feeder}} au tour"
     }
   },
   "bedStats": {

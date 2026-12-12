@@ -44,6 +44,8 @@ test.describe("crop rotation this year", () => {
     const palette = page.locator("aside");
     await palette.getByPlaceholder("Pflanzen suchen …").fill("Grünkohl");
     await palette.getByRole("button", { name: /Grünkohl/ }).first().click();
+    // Brassicas hold the whole bed: the mode bar warns as soon as kale is chosen, before any click.
+    await expect(page.getByText(/Kreuzblütler standen hier 2026 – Grünkohl frühestens wieder 2030/).first()).toBeVisible();
     const target = page.locator('[data-bed-grid] [data-x="8"][data-y="4"]:not([data-block])');
     const box = (await target.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
