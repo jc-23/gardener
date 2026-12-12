@@ -1,0 +1,66 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { GardenPlanner } from "@/components/planner/GardenPlanner";
+import { useStore } from "@/store";
+import type { Bed, CellPlanting, Garden, SeasonArchive } from "@/types/garden";
+
+const bed = (cells: CellPlanting[]): Bed => ({ id: "b1", name: "Beet 1", x: 0, y: 0, width: 4, height: 3, cells, environmentType: "outdoor_bed" });
+const cabbage = { cellX: 0, cellY: 0, plantId: "cabbage" } as CellPlanting;
+
+function seed(advanced: boolean, cells: CellPlanting[] = [cabbage]) {
+  const garden: Garden = { id: "g1", name: "Garten", beds: [bed(cells)], season: "2027", createdAt: "", updatedAt: "" };
+  const archive: SeasonArchive = {
+    season: "2026", gardenId: "g1", gardenName: "Garten", archivedAt: "2027-01-02T10:00:00Z",
+    beds: [bed([{ cellX: 0, cellY: 0, plantId: "kale" } as CellPlanting, { cellX: 3, cellY: 2, plantId: "kale" } as CellPlanting, { cellX: 1, cellY: 0, plantId: "potato" } as CellPlanting])],
+  };
+  useStore.setState({ gardens: [garden], activeGardenId: "g1", gridCellSizeCm: 30, seasonArchives: [archive], advancedFeatures: advanced, lastFrostDate: "2026-05-18" });
+}
+
+beforeEach(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false, media: query, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); });
+});
+
+function renderPlanner() {
+  const view = render(
+    <MemoryRouter initialEntries={["/?bed=b1"]}>
+      <GardenPlanner />
+    </MemoryRouter>,
+  );
+  const cell = (x: number, y: number) => view.container.querySelector<HTMLElement>(`[data-bed-grid] [data-x="${x}"][data-y="${y}"]`)!;
+  return { ...view, cell };
+}
+
+describe("crop rotation in the bed editor", () => {
+  it("shows the bed's rotation line and the break in the inspector (advanced)", async () => {
+    seed(true);
+    const { cell } = renderPlanner();
+    expect(screen.getByTestId("bed-rotation")).toHaveTextContent("planner.rotation.editorLine");
+    await userEvent.click(cell(0, 0));
+    expect(screen.getAllByText(/planner\.rotation\.pauseHint/).length).toBeGreaterThan(0);
+  });
+
+  it("moving cabbage onto last year's kale reports the break", async () => {
+    seed(true, [{ cellX: 2, cellY: 1, plantId: "cabbage" } as CellPlanting]);
+    const { cell } = renderPlanner();
+    await userEvent.click(cell(2, 1));
+    await userEvent.click(screen.getAllByRole("button", { name: "planner.moveCell" })[0]);
+    await userEvent.click(cell(3, 2));
+    expect(useStore.getState().gardens[0].beds[0].cells[0]).toMatchObject({ cellX: 3, cellY: 2 });
+    expect(screen.getAllByText(/planner\.rotation\.pauseHint/).length).toBeGreaterThan(0);
+  });
+
+  it("without advanced features neither line nor break shows", async () => {
+    seed(false);
+    const { cell } = renderPlanner();
+    expect(screen.queryByTestId("bed-rotation")).toBeNull();
+    await userEvent.click(cell(0, 0));
+    expect(screen.queryByText(/planner\.rotation\.pauseHint/)).toBeNull();
+  });
+});

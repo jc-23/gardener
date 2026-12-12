@@ -16,6 +16,8 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { FREE_CELL_CM, atNeedSize, bedPlantTotal, canRotate, cellSizeOf, needRect, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
+import { adviseThisYear } from "@/lib/rotationYear";
+import { bedPauseHits, plantingPauseHit, type PauseHit } from "@/lib/familyPause";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
@@ -381,6 +383,36 @@ export function GardenPlanner() {
   }, [openBed, viewBed, movingCell, placingPlant, plantMap, preview]);
   const tapShown = previewTap && preview ? preview(previewTap) : null;
 
+  // Crop rotation (advanced features): the family break of a planting, as text for the mode bar and the inspector.
+  const pauseText = useCallback((hit: PauseHit | null, plantId: string) => hit
+    ? t("planner.rotation.pauseHint", { plant: getPlantName(hit.crop ?? plantId), family: t(`planner.families.${hit.family}`), year: hit.year, until: hit.until })
+    : null, [t, getPlantName]);
+  const pauseOf = useCallback((bed: Bed, c: CellPlanting) => (advancedFeatures && activeGarden
+    ? plantingPauseHit(bed, c, activeGarden, seasonArchives, plantMap, gridCellSizeCm)
+    : null), [advancedFeatures, activeGarden, seasonArchives, plantMap, gridCellSizeCm]);
+  /** After placing or moving: the break of the planting of `plantId` that now covers (x, y), if any. */
+  const pauseNoteAt = useCallback((gid: string, bedId: string, plantId: string, x: number, y: number) => {
+    const now = bedNow(gid, bedId);
+    const c = now?.cells.find((p) => { const r = rectOf(p); return p.plantId === plantId && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+    return now && c ? pauseText(pauseOf(now, c), plantId) : null;
+  }, [pauseText, pauseOf]);
+  const rotationLine = useMemo(() => {
+    if (!advancedFeatures || !openBed || !activeGarden) return null;
+    const advice = adviseThisYear(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today);
+    if (advice.state === "noArchive" || advice.state === "notInArchive") return null;
+    const head = advice.state === "perennial" || advice.state === "container"
+      ? t(`planner.rotation.fixed.${advice.state}`)
+      : t("planner.rotation.editorLine", {
+          year: advice.year,
+          feeder: advice.recommended ? t(`planner.rotation.groups.${advice.recommended}`) : t("planner.rotation.free"),
+          previous: advice.previous[0] ? t(`planner.rotation.groups.${advice.previous[0][0]}`) : "–",
+          previousYear: advice.previousYear,
+        }) + (advice.matches === true ? " ✓" : advice.matches === false && advice.planned ? ` ⚠ ${t("planner.rotation.mismatch", { feeder: t(`planner.rotation.groups.${advice.planned}`) })}` : "");
+    const pauses = bedPauseHits(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm).size;
+    return pauses > 0 ? `${head} · ⚠ ${t("planner.rotation.editorPauses", { count: pauses })}` : head;
+  }, [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today, t]);
+  const previewPause = tapShown?.fits && openBed ? pauseText(pauseOf(openBed, tapShown.planting), tapShown.planting.plantId) : null;
+
   /**
    * Free beds, touch: a tap inside the green preview commits it (at the tap that made it);
    * any other tap, or one into a red preview, shows the preview there instead.
@@ -535,10 +567,10 @@ export function GardenPlanner() {
       toast(t(neighbour.messageKey, resolveParams(neighbour.messageParams)), "warning", { action: { label: t("common.undo"), onClick: revert } });
       setFeedback(null);
     } else {
-      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
+      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : pauseNoteAt(gid, bed.id, plantId, x, y));
     }
     return true;
-  }, [staleUndo, activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today]);
+  }, [staleUndo, activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today, pauseNoteAt]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
@@ -621,10 +653,10 @@ export function GardenPlanner() {
       toast(t(neighbour.messageKey, resolveParams(neighbour.messageParams)), "warning", { action: { label: t("common.undo"), onClick: revert } });
       setFeedback(null);
     } else {
-      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
+      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : pauseNoteAt(gid, bed.id, source.plantId, to.x, to.y));
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, pauseNoteAt]);
 
   /**
    * Free beds, tap or click: moves `source` to the tapped cell as the preview shows it (turned on
@@ -660,10 +692,10 @@ export function GardenPlanner() {
       toast(t(neighbour.messageKey, resolveParams(neighbour.messageParams)), "warning", { action: { label: t("common.undo"), onClick: revert } });
       setFeedback(null);
     } else {
-      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
+      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : pauseNoteAt(gid, bed.id, moved.plantId, moved.cellX, moved.cellY));
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, turned]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, turned, pauseNoteAt]);
 
   /** Free beds, mouse: a handle drag ends; the rect is already clamped to what fits. */
   const handleResizeBlock = useCallback((at: CellPos, rect: Rect) => {
@@ -1594,6 +1626,7 @@ export function GardenPlanner() {
         plant={inspectedPlant}
         frostProtectionWeeks={frostWeeks}
         conflictPartners={conflictMap.get(inspectKey!)?.partners ?? []}
+        pauseNote={pauseText(pauseOf(openBed, inspectedCell), inspectedCell.plantId)}
         onClose={() => setInspectKey(null)}
         // A plant group: more of the same group (its default members), not plain corn.
         onPlantMore={isGroup(inspectedCell) ? (p) => { plantMore(p); setPlacingGroup(true); } : plantMore}
@@ -1719,6 +1752,8 @@ export function GardenPlanner() {
                 preview={preview}
                 previewAt={dragFromBed ? blockDragTap : previewTap}
                 previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
+                pauseHint={previewPause}
+                rotationLine={rotationLine}
                 onTurn={pathMode ? undefined : toggleTurn}
                 turned={turned}
                 onBack={closeBed}
@@ -1871,7 +1906,7 @@ export function GardenPlanner() {
               </section>
             )}
 
-            <CropRotation garden={activeGarden} gridCellSizeCm={gridCellSizeCm} />
+            <CropRotation garden={activeGarden} gridCellSizeCm={gridCellSizeCm} archives={seasonArchives} advanced={advancedFeatures} />
 
             {archives.length > 0 && (
               <List header={t("season.archives")}>

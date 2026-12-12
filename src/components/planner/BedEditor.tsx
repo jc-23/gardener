@@ -76,6 +76,10 @@ interface Props {
   previewAt?: CellPos | null;
   /** Free beds, touch: what the shown preview means ("tap again" / "does not fit here"). */
   previewHint?: "again" | "tight" | "noFit" | null;
+  /** Crop rotation: the previewed planting stands where its family stood within its break (text). */
+  pauseHint?: string | null;
+  /** Crop rotation line for the summary ("Fruchtfolge 2027: …"), advanced features only. */
+  rotationLine?: string | null;
   /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
   onTurn?: () => void;
   turned?: boolean;
@@ -179,7 +183,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -228,9 +232,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const splitMax = clampBedSplit(100, splitPx);
   const splitShare = share !== null ? clampBedSplit(share, splitPx) : null;
   const splitValue = splitShare ?? (splitPx > 0 ? clampBedSplit(Math.min(60, (bedColPx / splitPx) * 100), splitPx) : 60);
-  const hintText = previewHint === "again" ? t("planner.tapAgain")
+  const baseHint = previewHint === "again" ? t("planner.tapAgain")
     : previewHint === "tight" ? `${t("planner.previewTight")} ${t("planner.tapAgain")}`
       : previewHint === "noFit" ? t("planner.previewNoFit") : null;
+  const hintText = pauseHint && baseHint ? `⚠ ${pauseHint} · ${baseHint}` : baseHint;
   // Free beds: ↻ turns what is placed, pasted or moved (the R key does the same).
   const turnButton = onTurn && isFreeBed(bed) ? (
     <IconButton icon={RotateCw} label={t("planner.rotatePreview")} aria-pressed={turned} aria-keyshortcuts="R" onClick={onTurn}
@@ -505,6 +510,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         </section>
       )}
 
+      {rotationLine && (
+        <p data-testid="bed-rotation" className="border-t border-gray-100 px-3 pt-3 text-sm text-gray-700 sm:px-4 dark:border-white/5 dark:text-gray-300">{rotationLine}</p>
+      )}
       {bed.cells.length > 0 ? (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
           <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} visible={sectionVisible} />

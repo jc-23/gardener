@@ -597,7 +597,19 @@
         "light": "z. B. Radieschen, Feldsalat, Rucola, Kräuter",
         "improver": "Bohne, Erbse"
       },
-      "free": "freie Wahl"
+      "free": "freie Wahl",
+      "thisYear": "{{year}} dran:",
+      "match": "passt",
+      "mismatch": "geplant: {{feeder}}",
+      "previousYear": "{{year}}",
+      "planned": "{{year}} geplant",
+      "notInArchive": "Nicht im Archiv {{year}}",
+      "pauseLine": "{{plant}}: {{family}} standen hier {{year}} – frühestens wieder {{until}}",
+      "descriptionThisYear": "Was dieses Jahr auf jedes Beet gehört, aus der Saison {{year}}.",
+      "pauseHint": "{{family}} standen hier {{year}} – {{plant}} frühestens wieder {{until}}",
+      "editorLine": "Fruchtfolge {{year}}: {{feeder}} (nach {{previous}} {{previousYear}})",
+      "editorPauses_one": "{{count}} Anbaupause verletzt",
+      "editorPauses_other": "{{count}} Anbaupausen verletzt"
     },
     "families": {
       "solanaceae": "Nachtschattengewächse",
