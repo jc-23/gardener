@@ -646,6 +646,13 @@
       "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen",
       "moreCrops_one": "{{count}} weitere Kultur",
       "moreCrops_other": "{{count}} weitere Kulturen"
+    },
+    "standing": {
+      "expired": "Standzeit {{years}} Jahre abgelaufen (gepflanzt {{year}}) – umsetzen oder räumen",
+      "expiredLine": "{{plant}}: Standzeit {{years}} Jahre abgelaufen (gepflanzt {{year}})",
+      "year": "{{n}}. Standjahr von {{years}}",
+      "yearPermanent": "{{n}}. Standjahr · Dauerkultur",
+      "firstHarvest": "erste Ernte {{year}}"
     }
   },
   "plants": {

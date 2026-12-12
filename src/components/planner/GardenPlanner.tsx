@@ -17,7 +17,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { adviseThisYear } from "@/lib/rotationYear";
 import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
 import { feederOf } from "@/lib/feeder";
-import { fixedInBed } from "@/lib/standing";
+import { expiredPlantings, firstHarvestYearOf, fixedInBed, standingExpired, standingOf, standingYear } from "@/lib/standing";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
@@ -385,9 +385,31 @@ export function GardenPlanner() {
   const pauseCells = useMemo(() => {
     if (!advancedFeatures || !openBed || !activeGarden) return null;
     const hits = bedPauseHits(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm);
-    if (hits.size === 0) return null;
-    return new Map([...hits].map(([c, hit]) => [`${c.cellX}-${c.cellY}`, `⚠ ${pauseText(hit, c.plantId)}`]));
-  }, [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, pauseText]);
+    const out = new Map<string, string>([...hits].map(([c, hit]) => [`${c.cellX}-${c.cellY}`, `⚠ ${pauseText(hit, c.plantId)}`]));
+    // Standing time run out (strawberries after 3 years): the same ⚠, the gardener decides whether to clear.
+    for (const { cell, years } of expiredPlantings(openBed, plantMap, Number(activeGarden.season) || today.getFullYear())) {
+      const key = `${cell.cellX}-${cell.cellY}`;
+      const text = `⚠ ${t("planner.standing.expired", { years, year: cell.plantedDate!.slice(0, 4) })}`;
+      out.set(key, out.has(key) ? `${out.get(key)} · ${text}` : text);
+    }
+    return out.size > 0 ? out : null;
+  }, [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, pauseText, t, today]);
+  /** Inspector (advanced): the standing year of a planting that stays for years ("3. Standjahr von 3"), ⚠ once run out. */
+  const standingLineOf = useCallback((c: CellPlanting): { text: string; expired: boolean } | null => {
+    if (!advancedFeatures || !activeGarden) return null;
+    const plant = plantMap.get(c.plantId);
+    const years = standingOf(plant);
+    const season = Number(activeGarden.season) || today.getFullYear();
+    const n = standingYear(c.plantedDate, season);
+    if (n === null || n < 1 || years === 1) return null;
+    if (standingExpired(c.plantedDate, plant, season)) {
+      return { text: t("planner.standing.expired", { years, year: c.plantedDate!.slice(0, 4) }), expired: true };
+    }
+    const first = firstHarvestYearOf(plant);
+    const base = years === "permanent" ? t("planner.standing.yearPermanent", { n }) : t("planner.standing.year", { n, years });
+    const harvest = n < first ? ` · ${t("planner.standing.firstHarvest", { year: season + first - n })}` : "";
+    return { text: base + harvest, expired: false };
+  }, [advancedFeatures, activeGarden, plantMap, today, t]);
   const bedAdvice = useMemo(() => (advancedFeatures && openBed && activeGarden
     ? adviseThisYear(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today)
     : null), [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today]);
@@ -1498,6 +1520,7 @@ export function GardenPlanner() {
         frostProtectionWeeks={frostWeeks}
         conflictPartners={conflictMap.get(inspectKey!)?.partners ?? []}
         pauseNote={pauseText(pauseOf(openBed, inspectedCell), inspectedCell.plantId)}
+        standingLine={standingLineOf(inspectedCell)}
         onClose={() => setInspectKey(null)}
         onPlantMore={plantMore}
         onRemove={handleRemoveCell}

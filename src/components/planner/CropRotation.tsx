@@ -6,6 +6,7 @@ import { classifyBed } from "@/lib/cropRotation";
 import { FEEDER_ORDER, type RotationFeeder } from "@/lib/feeder";
 import { adviseThisYear } from "@/lib/rotationYear";
 import { bedPauseHits } from "@/lib/familyPause";
+import { expiredPlantings } from "@/lib/standing";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
@@ -45,7 +46,8 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
           );
           const advice = adviseThisYear(bed, garden, archives, plantMap, gridCellSizeCm, lastFrostDate, now);
           const pauses = advanced ? [...bedPauseHits(bed, garden, archives, plantMap, gridCellSizeCm)] : [];
-          return { bed, families, current, next, fixed, advice, pauses };
+          const expired = advanced ? expiredPlantings(bed, plantMap, Number(garden.season) || now.getFullYear()) : [];
+          return { bed, families, current, next, fixed, advice, pauses, expired };
         })
         // Without last year's archive an empty bed has nothing to say (as before).
         .filter(({ bed, advice }) => bed.cells.length > 0 || (advice.state !== "noArchive" && advice.state !== "notInArchive")),
@@ -82,7 +84,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
       </ol>
 
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {beds.map(({ bed, families, next, fixed, advice, pauses }) => {
+        {beds.map(({ bed, families, next, fixed, advice, pauses, expired }) => {
           const thisYear = advice.state !== "noArchive" && advice.state !== "notInArchive";
           return (
             <li key={bed.id} data-testid={`rotation-${bed.id}`} className="py-3 first:pt-0 last:pb-0">
@@ -126,6 +128,15 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
                   {pauses.map(([c, hit]) => (
                     <li key={`${c.cellX}-${c.cellY}-${c.plantId}`}>
                       ⚠ {t("planner.rotation.pauseLine", { plant: getPlantName(c.plantId), family: family(hit.family), year: hit.year, until: hit.until })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {expired.length > 0 && (
+                <ul className="mt-2 space-y-0.5 text-xs text-amber-800 dark:text-amber-200">
+                  {expired.map(({ cell, years }) => (
+                    <li key={`standing-${cell.cellX}-${cell.cellY}-${cell.plantId}`}>
+                      ⚠ {t("planner.standing.expiredLine", { plant: getPlantName(cell.plantId), years, year: cell.plantedDate!.slice(0, 4) })}
                     </li>
                   ))}
                 </ul>

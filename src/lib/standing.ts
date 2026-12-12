@@ -1,5 +1,6 @@
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
+import type { Bed, CellPlanting } from "@/types/garden";
 
 /**
  * Standing time (Standzeit): how long a planting stays on its spot. 1 = annual, 2–20 years, or a permanent crop
@@ -56,4 +57,13 @@ export function standingExpired(plantedDate: string | undefined, plant: Standing
   const s = standingOf(plant);
   const year = standingYear(plantedDate, season);
   return typeof s === "number" && s >= 2 && year !== null && year > s;
+}
+
+/** Plantings of a bed past their standing time in `season`, with their standing time in years. */
+export function expiredPlantings(bed: Pick<Bed, "cells">, plantMap: Map<string, Plant>, season: number): { cell: CellPlanting; years: number }[] {
+  return bed.cells.flatMap((cell) => {
+    const plant = plantMap.get(cell.plantId);
+    const years = standingOf(plant);
+    return typeof years === "number" && standingExpired(cell.plantedDate, plant, season) ? [{ cell, years }] : [];
+  });
 }

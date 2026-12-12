@@ -646,6 +646,13 @@
       "dateOrder": "The date does not fit the order of the crops",
       "moreCrops_one": "{{count}} more crop",
       "moreCrops_other": "{{count}} more crops"
+    },
+    "standing": {
+      "expired": "Standing time of {{years}} years over (planted {{year}}) – move or clear",
+      "expiredLine": "{{plant}}: standing time of {{years}} years over (planted {{year}})",
+      "year": "Standing year {{n}} of {{years}}",
+      "yearPermanent": "Standing year {{n}} · permanent crop",
+      "firstHarvest": "first harvest {{year}}"
     }
   },
   "plants": {

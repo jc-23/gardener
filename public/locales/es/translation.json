@@ -675,6 +675,13 @@
       "moreCrops_one": "{{count}} cultivo más",
       "moreCrops_many": "{{count}} cultivos más",
       "moreCrops_other": "{{count}} cultivos más"
+    },
+    "standing": {
+      "expired": "Permanencia de {{years}} años cumplida (plantado en {{year}}) – trasplantar o retirar",
+      "expiredLine": "{{plant}}: permanencia de {{years}} años cumplida (plantado en {{year}})",
+      "year": "Año de cultivo {{n}} de {{years}}",
+      "yearPermanent": "Año de cultivo {{n}} · cultivo permanente",
+      "firstHarvest": "primera cosecha {{year}}"
     }
   },
   "plants": {

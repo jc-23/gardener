@@ -675,6 +675,13 @@
       "moreCrops_one": "{{count}} autre culture",
       "moreCrops_many": "{{count}} autres cultures",
       "moreCrops_other": "{{count}} autres cultures"
+    },
+    "standing": {
+      "expired": "Durée en place de {{years}} ans dépassée (planté en {{year}}) – déplacer ou arracher",
+      "expiredLine": "{{plant}} : durée en place de {{years}} ans dépassée (planté en {{year}})",
+      "year": "{{n}}e année en place sur {{years}}",
+      "yearPermanent": "{{n}}e année en place · culture permanente",
+      "firstHarvest": "première récolte {{year}}"
     }
   },
   "plants": {
