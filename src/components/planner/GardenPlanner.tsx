@@ -15,7 +15,7 @@ import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { FREE_CELL_CM, bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { adviseThisYear } from "@/lib/rotationYear";
-import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
+import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit, standsSinceEarlierYear } from "@/lib/familyPause";
 import { feederOf } from "@/lib/feeder";
 import { isPerennial } from "@/lib/season";
 import { useFormat } from "@/hooks/useFormat";
@@ -372,7 +372,7 @@ export function GardenPlanner() {
   const pauseText = useCallback((hit: PauseHit | null, plantId: string) => hit
     ? t("planner.rotation.pauseHint", { plant: getPlantName(plantId), family: t(`planner.families.${hit.family}`), year: hit.year, until: hit.until })
     : null, [t, getPlantName]);
-  const pauseOf = useCallback((bed: Bed, c: CellPlanting) => (advancedFeatures && activeGarden
+  const pauseOf = useCallback((bed: Bed, c: CellPlanting) => (advancedFeatures && activeGarden && !standsSinceEarlierYear(c, activeGarden)
     ? pauseHitAt(bed, plantingRectCm(c, bed, gridCellSizeCm), c.plantId, activeGarden, seasonArchives, plantMap, gridCellSizeCm)
     : null), [advancedFeatures, activeGarden, seasonArchives, plantMap, gridCellSizeCm]);
   /** After placing or moving: the break of the planting of `plantId` that now covers (x, y), if any. */

@@ -179,6 +179,15 @@ function carriedOver(archived: CellPlanting, today: CellPlanting[] | undefined):
 }
 
 /** The plantings of today's bed that stand where their family stood within its break. */
+/**
+ * Planted in an earlier year and still standing (palm kale over the winter): not planted again, so no family break
+ * applies to it (Tobi 12.12.2026). Other plants of its family in last year's bed would otherwise warn against it.
+ */
+export function standsSinceEarlierYear(c: Pick<CellPlanting, "plantedDate">, garden: Pick<Garden, "season">): boolean {
+  const year = c.plantedDate ? Number(c.plantedDate.slice(0, 4)) : NaN;
+  return Number.isFinite(year) && year < Number(garden.season);
+}
+
 export function bedPauseHits(
   bed: Bed,
   garden: Pick<Garden, "id" | "season">,
@@ -188,6 +197,7 @@ export function bedPauseHits(
 ): Map<CellPlanting, PauseHit> {
   const hits = new Map<CellPlanting, PauseHit>();
   for (const c of bed.cells) {
+    if (standsSinceEarlierYear(c, garden)) continue;
     const hit = pauseHitAt(bed, plantingRectCm(c, bed, gridCellSizeCm), c.plantId, garden, archives, plantMap, gridCellSizeCm);
     if (hit) hits.set(c, hit);
   }
