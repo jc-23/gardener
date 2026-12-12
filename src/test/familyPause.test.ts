@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting, SeasonArchive } from "@/types/garden";
-import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm } from "@/lib/familyPause";
+import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, standsSinceEarlierYear } from "@/lib/familyPause";
 import { newMilpaGroup } from "@/lib/plantGroup";
 
 const plantMap = new Map((plantsData as Plant[]).map((p) => [p.id, p]));
@@ -116,6 +116,19 @@ describe("bedPauseHits and plantingRectCm", () => {
     expect(hits.get(cabbage)?.year).toBe(2026);
     expect(hits.has(carrot)).toBe(false);
     expect(plantingRectCm(carrot, freeBed([]), 30)).toEqual({ x: 0, y: 150, w: 120, h: 100 });
+  });
+});
+
+describe("plantings standing since an earlier year (Tobi 12.12.2026)", () => {
+  it("palm kale planted 2026 is not warned in 2027 although kale stood in the bed in 2026; new kale is", () => {
+    const palm = { ...block("palm_kale", 0, 0, 7, 5), plantedDate: "2026-05-30" } as CellPlanting;
+    const fresh = { ...block("kale", 0, 15, 4, 4), plantedDate: "2027-04-01" } as CellPlanting;
+    const before = archive("2026", [freeBed([palm, block("kale", 4, 7, 4, 4)])]);
+    const hits = bedPauseHits(freeBed([palm, fresh]), garden, [before], plantMap, 30);
+    expect(hits.has(palm)).toBe(false);
+    expect(hits.has(fresh)).toBe(true);
+    expect(standsSinceEarlierYear(palm, garden)).toBe(true);
+    expect(standsSinceEarlierYear(fresh, garden)).toBe(false);
   });
 });
 
