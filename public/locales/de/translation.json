@@ -590,7 +590,14 @@
       "fixed": {
         "container": "Kübel: Erde jährlich erneuern statt Fruchtfolge",
         "perennial": "Dauerkultur – keine Fruchtfolge"
-      }
+      },
+      "examples": {
+        "heavy": "z. B. Tomate, Kartoffel, Kohl, Lauch, Kürbis, Mais",
+        "medium": "z. B. Möhre, Rote Bete, Salat, Zwiebel, Kohlrabi",
+        "light": "z. B. Radieschen, Feldsalat, Rucola, Kräuter",
+        "improver": "Bohne, Erbse"
+      },
+      "free": "freie Wahl"
     },
     "families": {
       "solanaceae": "Nachtschattengewächse",
@@ -1082,7 +1089,16 @@
       "customDate": "Eigenes Datum …",
       "customDateLabel": "Datum (TT.MM.)",
       "customDateHint": "= {{weeks}} (letzter Frost {{frost}})",
-      "customDateError": "Bitte ein Datum wie 10.03. eingeben"
+      "customDateError": "Bitte ein Datum wie 10.03. eingeben",
+      "feeder": "Nährstoffbedarf",
+      "feederFromFamily": "Aus der Familie ({{feeder}})",
+      "feeders": {
+        "heavy": "Starkzehrer",
+        "medium": "Mittelzehrer",
+        "light": "Schwachzehrer",
+        "improver": "Bodenverbesserer",
+        "none": "Zählt nicht (Begleitpflanze)"
+      }
     },
     "detail": {
       "today": "Heute",
@@ -1137,7 +1153,13 @@
       "sameBedConflict": "Im selben Beet · {{plants}}",
       "sowDepth": "Saattiefe {{value}} cm",
       "plantDepth": "Pflanztiefe {{value}} cm",
-      "lightGerminator": "Lichtkeimer – nicht bedecken"
+      "lightGerminator": "Lichtkeimer – nicht bedecken",
+      "feeder": "Nährstoffbedarf: {{feeder}}",
+      "feederNone": "Zählt nicht für die Fruchtfolge",
+      "pause_one": "Anbaupause {{count}} Jahr ({{family}})",
+      "pause_other": "Anbaupause {{count}} Jahre ({{family}})",
+      "noPause": "keine Anbaupause",
+      "perennialNoRotation": "Mehrjährig, keine Fruchtfolge"
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",

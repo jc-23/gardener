@@ -10,7 +10,8 @@ const builtinById = new Map(builtinPlants.map((p) => [p.id, p]));
 /**
  * A catalogue override is a full copy of the catalogue plant, so one saved before
  * a field existed lacks it. Fill such gaps from the catalogue: `harvestEndsAtFrost`
- * (whose absence would otherwise read as "yes") and the sowing/planting depths.
+ * (whose absence would otherwise read as "yes"), the nutrient demand `feeder` (else the family's group)
+ * and the sowing/planting depths.
  */
 function withCatalogDefaults(plant: Plant): Plant {
   const builtin = builtinById.get(plant.id);
@@ -18,7 +19,8 @@ function withCatalogDefaults(plant: Plant): Plant {
   const frost = plant.harvestEndsAtFrost !== undefined || builtin.harvestEndsAtFrost === undefined
     ? plant
     : { ...plant, harvestEndsAtFrost: builtin.harvestEndsAtFrost };
-  return withCatalogDepths(frost, builtin);
+  const feeder = frost.feeder !== undefined || builtin.feeder === undefined ? frost : { ...frost, feeder: builtin.feeder };
+  return withCatalogDepths(feeder, builtin);
 }
 
 export function usePlants(): Plant[] {

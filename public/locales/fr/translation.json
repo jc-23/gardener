@@ -615,7 +615,14 @@
       "fixed": {
         "container": "Pot : renouvelez le terreau chaque année plutôt que de faire une rotation",
         "perennial": "Culture vivace – pas de rotation"
-      }
+      },
+      "examples": {
+        "heavy": "p. ex. tomate, pomme de terre, chou, poireau, courge, maïs",
+        "medium": "p. ex. carotte, betterave, laitue, oignon, chou-rave",
+        "light": "p. ex. radis, mâche, roquette, aromatiques",
+        "improver": "haricot, pois"
+      },
+      "free": "libre choix"
     },
     "families": {
       "solanaceae": "Solanacées",
@@ -1113,7 +1120,16 @@
       "customDate": "Date personnalisée …",
       "customDateLabel": "Date (JJ.MM.)",
       "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",
-      "customDateError": "Saisissez une date comme 10.03."
+      "customDateError": "Saisissez une date comme 10.03.",
+      "feeder": "Besoin en nutriments",
+      "feederFromFamily": "Selon la famille ({{feeder}})",
+      "feeders": {
+        "heavy": "Gourmand",
+        "medium": "Moyennement exigeant",
+        "light": "Peu exigeant",
+        "improver": "Améliorant du sol",
+        "none": "Ne compte pas (plante compagne)"
+      }
     },
     "detail": {
       "today": "Aujourd’hui",
@@ -1172,7 +1188,14 @@
       "sameBedConflict": "Même planche · {{plants}}",
       "sowDepth": "Profondeur de semis {{value}} cm",
       "plantDepth": "Profondeur de plantation {{value}} cm",
-      "lightGerminator": "Besoin de lumière – ne pas couvrir"
+      "lightGerminator": "Besoin de lumière – ne pas couvrir",
+      "feeder": "Besoin en nutriments : {{feeder}}",
+      "feederNone": "Ne compte pas pour la rotation",
+      "pause_one": "Pause de culture {{count}} an ({{family}})",
+      "pause_other": "Pause de culture {{count}} ans ({{family}})",
+      "pause_many": "Pause de culture {{count}} ans ({{family}})",
+      "noPause": "pas de pause de culture",
+      "perennialNoRotation": "Vivace, pas de rotation"
     },
     "sowNowFilter": "Semer et planter maintenant",
     "waterCaption": "Eau : {{level}}",

@@ -615,7 +615,14 @@
       "fixed": {
         "container": "Maceta: renueva el sustrato cada año en lugar de rotar",
         "perennial": "Cultivo perenne: sin rotación"
-      }
+      },
+      "examples": {
+        "heavy": "p. ej. tomate, patata, col, puerro, calabaza, maíz",
+        "medium": "p. ej. zanahoria, remolacha, lechuga, cebolla, colinabo",
+        "light": "p. ej. rábano, canónigos, rúcula, hierbas",
+        "improver": "judía, guisante"
+      },
+      "free": "libre elección"
     },
     "families": {
       "solanaceae": "Solanáceas",
@@ -1113,7 +1120,16 @@
       "customDate": "Fecha propia …",
       "customDateLabel": "Fecha (DD.MM.)",
       "customDateHint": "= {{weeks}} (última helada {{frost}})",
-      "customDateError": "Introduce una fecha como 10.03."
+      "customDateError": "Introduce una fecha como 10.03.",
+      "feeder": "Demanda de nutrientes",
+      "feederFromFamily": "Según la familia ({{feeder}})",
+      "feeders": {
+        "heavy": "Muy exigente",
+        "medium": "Exigencia media",
+        "light": "Poco exigente",
+        "improver": "Mejorador del suelo",
+        "none": "No cuenta (planta acompañante)"
+      }
     },
     "detail": {
       "today": "Hoy",
@@ -1172,7 +1188,14 @@
       "sameBedConflict": "Mismo bancal · {{plants}}",
       "sowDepth": "Profundidad de siembra {{value}} cm",
       "plantDepth": "Profundidad de plantación {{value}} cm",
-      "lightGerminator": "Necesita luz – no cubrir"
+      "lightGerminator": "Necesita luz – no cubrir",
+      "feeder": "Demanda de nutrientes: {{feeder}}",
+      "feederNone": "No cuenta para la rotación",
+      "pause_one": "Pausa de cultivo {{count}} año ({{family}})",
+      "pause_other": "Pausa de cultivo {{count}} años ({{family}})",
+      "pause_many": "Pausa de cultivo {{count}} años ({{family}})",
+      "noPause": "sin pausa de cultivo",
+      "perennialNoRotation": "Perenne, sin rotación"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",

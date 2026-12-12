@@ -590,7 +590,14 @@
       "fixed": {
         "container": "Pot: renew the soil each year instead of rotating",
         "perennial": "Perennial crop – no rotation"
-      }
+      },
+      "examples": {
+        "heavy": "e.g. tomato, potato, cabbage, leek, squash, corn",
+        "medium": "e.g. carrot, beetroot, lettuce, onion, kohlrabi",
+        "light": "e.g. radish, lamb's lettuce, rocket, herbs",
+        "improver": "bean, pea"
+      },
+      "free": "free choice"
     },
     "families": {
       "solanaceae": "Nightshades",
@@ -1082,7 +1089,16 @@
       "customDate": "Custom date …",
       "customDateLabel": "Date (DD.MM.)",
       "customDateHint": "= {{weeks}} (last frost {{frost}})",
-      "customDateError": "Enter a date like 10.03."
+      "customDateError": "Enter a date like 10.03.",
+      "feeder": "Nutrient demand",
+      "feederFromFamily": "From the family ({{feeder}})",
+      "feeders": {
+        "heavy": "Heavy feeder",
+        "medium": "Medium feeder",
+        "light": "Light feeder",
+        "improver": "Soil improver",
+        "none": "Does not count (companion plant)"
+      }
     },
     "detail": {
       "today": "Today",
@@ -1137,7 +1153,13 @@
       "sameBedConflict": "Same bed · {{plants}}",
       "sowDepth": "Sowing depth {{value}} cm",
       "plantDepth": "Planting depth {{value}} cm",
-      "lightGerminator": "Needs light – do not cover"
+      "lightGerminator": "Needs light – do not cover",
+      "feeder": "Nutrient demand: {{feeder}}",
+      "feederNone": "Does not count for crop rotation",
+      "pause_one": "Rotation break {{count}} year ({{family}})",
+      "pause_other": "Rotation break {{count}} years ({{family}})",
+      "noPause": "no rotation break",
+      "perennialNoRotation": "Perennial, no crop rotation"
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",
