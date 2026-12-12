@@ -17,6 +17,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { adviseThisYear } from "@/lib/rotationYear";
 import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
 import { feederOf } from "@/lib/feeder";
+import { isPerennial } from "@/lib/season";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
@@ -447,13 +448,18 @@ export function GardenPlanner() {
   );
   // The demand due this year on the open bed: its plants first (stable sort), named in the reason.
   const dueFeeder = bedAdvice && bedAdvice.state !== "noArchive" && bedAdvice.state !== "notInArchive" ? bedAdvice.recommended ?? null : null;
+  // With a demand due: the plants that have it, ranked by the usual score but without its threshold (off season
+  // it drops nearly every vegetable); without one, the plain recommendation.
   const bedFitIds = useMemo(() => {
     if (!openBed) return [];
-    const ids = getRecommendedPlants(openBed, pausedIds ? plants.filter((p) => !pausedIds.has(p.id)) : plants, { gridCellSizeCm, lastFrostDate }).map((r) => r.plant.id);
-    if (!dueFeeder) return ids;
-    const due = (id: string) => feederOf(id, plantMap.get(id)) === dueFeeder;
-    return [...ids.filter(due), ...ids.filter((id) => !due(id))];
-  }, [openBed, plants, plantMap, pausedIds, dueFeeder, gridCellSizeCm, lastFrostDate]);
+    const open = pausedIds ? plants.filter((p) => !pausedIds.has(p.id)) : plants;
+    if (dueFeeder) {
+      const due = open.filter((p) => !isPerennial(p) && feederOf(p.id, p) === dueFeeder);
+      const ids = getRecommendedPlants(openBed, due, { gridCellSizeCm, lastFrostDate, minScore: -Infinity }).map((r) => r.plant.id);
+      if (ids.length > 0) return ids;
+    }
+    return getRecommendedPlants(openBed, open, { gridCellSizeCm, lastFrostDate }).map((r) => r.plant.id);
+  }, [openBed, plants, pausedIds, dueFeeder, gridCellSizeCm, lastFrostDate]);
   const paletteDue = useMemo(() => (dueFeeder
     ? { label: t(`planner.rotation.groups.${dueFeeder}`), ids: new Set(bedFitIds.filter((id) => feederOf(id, plantMap.get(id)) === dueFeeder)) }
     : null), [dueFeeder, bedFitIds, plantMap, t]);
