@@ -19,6 +19,7 @@ import type { Feeder, Plant, PlantCategory, PropagationKind, SunRequirement, Wat
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { feederOf } from "@/lib/feeder";
+import { firstHarvestYearOf, standingOf, type Standing } from "@/lib/standing";
 import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { endsAtFrost, isContinuousCropper } from "@/lib/season";
@@ -83,6 +84,9 @@ interface Draft {
   viabilityDefault: number;
   /** Nutrient demand; "" = follows the family. */
   feeder: Feeder | "";
+  /** Standing time: "1" annual, "2"…"20" years, "permanent"; first harvest year as typed (only when not annual). */
+  standing: string;
+  firstHarvest: string;
   /** Harvest end: own days (winter-hardy), own days but the first frost at the latest, or bears until the frost. */
   harvestEnd: HarvestEnd;
   /** The plant's own continuous value: winter-hardy keeps it, so an unchanged form stores nothing. */
@@ -116,7 +120,7 @@ const CUSTOM = "custom";
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
-  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false,
+  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false, standing: "1", firstHarvest: "1",
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
   sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed", feeder: "",
   customDates: NO_CUSTOM_DATES,
@@ -158,6 +162,7 @@ function toDraft(p: Plant | undefined, num: (n: number) => string, frost: string
     viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
     propagation: propagationKind(p),
     feeder: p.feeder ?? "",
+    standing: String(standingOf(p)), firstHarvest: String(firstHarvestYearOf(p)),
   };
 }
 
@@ -200,7 +205,24 @@ function valuesOf(d: Draft, initial: Draft): PlantFormValues {
     family: d.family || undefined, ...sowingFields(d.sowing), ...multisowFields(d),
     sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
     seedViabilityYears: viabilityOf(d, initial), propagation: d.propagation, feeder: d.feeder || undefined,
+    ...standingFields(d),
   };
+}
+
+/** The standing time as stored; the first harvest year (1–5) only for plants that stay over the winter. */
+function standingFields(d: Draft): Pick<Plant, "standingYears" | "firstHarvestYear"> {
+  const standingYears: Standing = d.standing === "permanent" ? "permanent" : Math.min(20, Math.max(1, Number(d.standing) || 1));
+  // Never after the standing time (2 years, first harvest in year 5 would never be harvested).
+  const latest = standingYears === "permanent" ? 5 : Math.min(5, standingYears);
+  const firstHarvestYear = standingYears === 1 ? undefined : Math.min(latest, Math.max(1, Number(d.firstHarvest) || 1));
+  return { standingYears, firstHarvestYear };
+}
+
+/** Standing times offered: annual, 2–10 years, a stored longer one, permanent. */
+function standingChoices(current: string): string[] {
+  const years = range(1, 10).map(String);
+  const extra = current !== "permanent" && !years.includes(current) ? [current] : [];
+  return [...years, ...extra, "permanent"];
 }
 
 /** Empty and invalid both store nothing ("invalid" blocks saving before it gets here). */
@@ -366,6 +388,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       seedViabilityYears: viabilityOf(draft, initial),
       propagation: draft.propagation,
       feeder: draft.feeder || undefined,
+      ...standingFields(draft),
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
@@ -620,6 +643,27 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
               onChange={(e) => patch({ harvestEnd: e.target.value as HarvestEnd })}
               options={(Object.keys(HARVEST_END_KEYS) as HarvestEnd[]).map((end) => ({ value: end, label: t(`plants.form.${HARVEST_END_KEYS[end]}`) }))}
             />
+            {/* Standing time: how long a planting stays on its spot (Standzeit), and when it is first harvested. */}
+            <div className="mt-3 grid grid-cols-2 items-start gap-4">
+              <Select
+                label={t("plants.form.standing")}
+                value={draft.standing}
+                onChange={(e) => patch({ standing: e.target.value })}
+                options={standingChoices(draft.standing).map((v) => ({
+                  value: v,
+                  label: v === "permanent" ? t("plants.form.standingPermanent") : v === "1" ? t("plants.form.standingAnnual") : t("plants.form.standingYears", { count: Number(v) }),
+                }))}
+              />
+              {draft.standing !== "1" && (
+                <Input
+                  label={t("plants.form.firstHarvestYear")}
+                  inputMode="numeric"
+                  hint={t("plants.form.firstHarvestYearHint")}
+                  value={draft.firstHarvest}
+                  onChange={(e) => patch({ firstHarvest: e.target.value.replace(/\D/g, "").slice(0, 1) })}
+                />
+              )}
+            </div>
           </div>
           {/* Row spacing follows spacing + 10 cm until set by hand; the link couples it again. */}
           <div className="grid grid-cols-2 items-start gap-4">

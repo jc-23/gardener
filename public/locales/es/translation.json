@@ -741,6 +741,13 @@
         "beansPerCorn": "Judías por maíz",
         "squashCm": "Entre calabazas (cm)"
       }
+    },
+    "standing": {
+      "expired": "Permanencia de {{years}} años cumplida (plantado en {{year}}) – trasplantar o retirar",
+      "expiredLine": "{{plant}}: permanencia de {{years}} años cumplida (plantado en {{year}})",
+      "year": "Año de cultivo {{n}} de {{years}}",
+      "yearPermanent": "Año de cultivo {{n}} · cultivo permanente",
+      "firstHarvest": "primera cosecha {{year}}"
     }
   },
   "plants": {
@@ -1143,7 +1150,15 @@
         "light": "Poco exigente",
         "improver": "Mejorador del suelo",
         "none": "No cuenta (planta acompañante)"
-      }
+      },
+      "standing": "Permanencia",
+      "standingAnnual": "Anual",
+      "standingYears_one": "{{count}} año",
+      "standingYears_many": "{{count}} años",
+      "standingYears_other": "{{count}} años",
+      "standingPermanent": "Cultivo permanente",
+      "firstHarvestYear": "Primera cosecha en el año de cultivo",
+      "firstHarvestYearHint": "1 = en el año de plantación, 2 = al año siguiente"
     },
     "detail": {
       "today": "Hoy",
@@ -1209,7 +1224,12 @@
       "pause_other": "Pausa de cultivo {{count}} años ({{family}})",
       "pause_many": "Pausa de cultivo {{count}} años ({{family}})",
       "noPause": "sin pausa de cultivo",
-      "perennialNoRotation": "Perenne, sin rotación"
+      "perennialNoRotation": "Perenne, sin rotación",
+      "standingYears_one": "Permanencia {{count}} año",
+      "standingYears_many": "Permanencia {{count}} años",
+      "standingYears_other": "Permanencia {{count}} años",
+      "standingPermanent": "Cultivo permanente",
+      "firstHarvest": "cosecha a partir del año {{n}} de cultivo"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",

@@ -139,3 +139,35 @@ describe("the break shows before placing (Tobi 12.12.2026)", () => {
     expect((await within(list).findAllByRole("button", { name: /kale/i })).length).toBeGreaterThan(0);
   });
 });
+
+describe("standing time in the editor (Tobi 12.12.2026)", () => {
+  const strawberry = (plantedDate?: string) => ({ cellX: 1, cellY: 1, plantId: "strawberry", plantedDate }) as CellPlanting;
+
+  it("a strawberry past its standing time carries ⚠ without being chosen; the inspector counts the years", async () => {
+    seed(true, [strawberry("2024-06-01")]);
+    const { cell } = renderPlanner();
+    expect(cell(1, 1).getAttribute("aria-label")).toMatch(/planner\.standing\.expired/);
+    await userEvent.click(cell(1, 1));
+    expect(screen.getAllByText(/planner\.standing\.expired/).length).toBeGreaterThan(0);
+  });
+
+  it("within its standing time: no ⚠, the inspector shows the standing year", async () => {
+    seed(true, [strawberry("2025-06-01")]);
+    const { cell } = renderPlanner();
+    expect(cell(1, 1).getAttribute("aria-label")).not.toMatch(/planner\.standing/);
+    await userEvent.click(cell(1, 1));
+    expect(screen.getAllByTestId("standing-year")[0]).toHaveTextContent("planner.standing.year");
+  });
+
+  it("without a planting date or without advanced features nothing shows", async () => {
+    seed(true, [strawberry()]);
+    const first = renderPlanner();
+    expect(first.cell(1, 1).getAttribute("aria-label")).not.toMatch(/planner\.standing/);
+    await userEvent.click(first.cell(1, 1));
+    expect(screen.queryByTestId("standing-year")).toBeNull();
+    first.unmount();
+    seed(false, [strawberry("2024-06-01")]);
+    const { cell } = renderPlanner();
+    expect(cell(1, 1).getAttribute("aria-label")).not.toMatch(/planner\.standing/);
+  });
+});

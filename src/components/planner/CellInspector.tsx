@@ -33,6 +33,8 @@ interface Props {
   conflictPartners: string[];
   /** Crop rotation: the family stood here within its break (text ready to show), advanced features only. */
   pauseNote?: string | null;
+  /** Advanced: the standing year of a planting that stays for years; `expired` = its standing time ran out (⚠). */
+  standingLine?: { text: string; expired: boolean } | null;
   onClose: () => void;
   onPlantMore: (plant: Plant) => void;
   onRemove: (cell: CellPlanting) => void;
@@ -88,7 +90,7 @@ export interface InspectorSequence {
  * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, pauseNote = null, onClose, onPlantMore, onRemove, onMove, onCopy, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand, sequence,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, pauseNote = null, standingLine = null, onClose, onPlantMore, onRemove, onMove, onCopy, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand, sequence,
 }: Props) {
   const { t } = useTranslation();
   const { formatNumber, formatDate } = useFormat();
@@ -154,6 +156,15 @@ export const CellInspector = memo(function CellInspector({
           <span>{t("planner.tooTightNeeds", { w: formatNumber(tight.w * cellCm), h: formatNumber(tight.h * cellCm) })}</span>
         </p>
       )}
+
+      {standingLine && (standingLine.expired ? (
+        <p role="note" data-testid="standing-year" className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning dark:bg-warning/15">
+          <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <span>{standingLine.text}</span>
+        </p>
+      ) : (
+        <p data-testid="standing-year" className="text-sm text-gray-600 dark:text-gray-400">{standingLine.text}</p>
+      ))}
 
       {pauseNote && (
         <p role="note" className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning dark:bg-warning/15">

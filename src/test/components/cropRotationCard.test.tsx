@@ -49,4 +49,18 @@ describe("crop rotation card for this year", () => {
     render(<CropRotation {...props} advanced={false} />);
     expect(row("b1")).not.toHaveTextContent("planner.rotation.pauseLine");
   });
+
+  it("a planting past its standing time gets a line (advanced), also in a bed held by perennials", () => {
+    const b = bed("b1", [["carrot", 1]]);
+    b.cells.push({ cellX: 5, cellY: 0, plantId: "strawberry", plantedDate: "2024-06-01" } as CellPlanting);
+    const only = bed("b2", []);
+    only.cells.push({ cellX: 0, cellY: 0, plantId: "strawberry", plantedDate: "2023-06-01" } as CellPlanting);
+    const props = { garden: garden([b, only]), gridCellSizeCm: 30, archives: [archive([bed("b1", [["potato", 5]])])] };
+    const { unmount } = render(<CropRotation {...props} advanced />);
+    expect(row("b1")).toHaveTextContent("planner.standing.expiredLine");
+    expect(row("b2")).toHaveTextContent("planner.standing.expiredLine");
+    unmount();
+    render(<CropRotation {...props} advanced={false} />);
+    expect(row("b1")).not.toHaveTextContent("planner.standing.expiredLine");
+  });
 });

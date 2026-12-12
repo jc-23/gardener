@@ -6,6 +6,7 @@ import { plantedHarvestWindow } from "@/lib/season";
 import { clashes, FREE_CELL_CM, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
 import { cropIdsOf, isGroup } from "@/lib/plantGroup";
 import { memberPlantings } from "@/lib/groupMembers";
+import { standingOf } from "@/lib/standing";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
 
@@ -18,9 +19,16 @@ export type SeasonCtx = { lastFrostDate: string; now: Date; protectionWeeks: num
 export type Span = { start: Date | null; end: Date | null };
 export type Window = { start: Date; end: Date };
 
-/** The end the plant's culture time gives (same rule as the harvest window); null without a date or for perennials. */
+/**
+ * The end the plant gives: with a standing time of N years the last day of its N-th standing year, none for a
+ * permanent crop, else the end of the culture time (same rule as the harvest window). Null without a date.
+ */
 export function computedEnd(c: CellPlanting, plant: Plant | undefined, season: SeasonCtx): Date | null {
   if (!plant || !c.plantedDate) return null;
+  const years = standingOf(plant);
+  if (years === "permanent") return null;
+  const planted = toDate(c.plantedDate);
+  if (years >= 2) return planted ? new Date(planted.getFullYear() + years - 1, 11, 31) : null;
   return plantedHarvestWindow(plant, [c.plantedDate], season)?.end ?? null;
 }
 

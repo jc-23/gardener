@@ -64,7 +64,7 @@ describe("plant form: nutrient demand", () => {
 
 describe("plant detail: nutrient demand and break", () => {
   function renderDetail(plant: Plant) {
-    render(
+    return render(
       <MemoryRouter>
         <ToastProvider>
           <PlantDetail plant={plant} onBack={() => {}} onSelectPlant={() => {}} />
@@ -87,5 +87,17 @@ describe("plant detail: nutrient demand and break", () => {
   it("rhubarb takes no part in the rotation", () => {
     renderDetail(byId("rhubarb"));
     expect(screen.getByTestId("plant-rotation")).toHaveTextContent("plants.detail.perennialNoRotation");
+  });
+
+  it("shows the standing time for plants that stay, none for annuals", () => {
+    const { unmount } = renderDetail(byId("strawberry"));
+    expect(screen.getByTestId("plant-standing")).toHaveTextContent("plants.detail.standingYears");
+    expect(screen.getByTestId("plant-standing")).toHaveTextContent("plants.detail.firstHarvest");
+    unmount();
+    const second = renderDetail(byId("rhubarb"));
+    expect(screen.getByTestId("plant-standing")).toHaveTextContent("plants.detail.standingPermanent");
+    second.unmount();
+    renderDetail(byId("kale"));
+    expect(screen.queryByTestId("plant-standing")).toBeNull();
   });
 });

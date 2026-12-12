@@ -741,6 +741,13 @@
         "beansPerCorn": "Haricots par maïs",
         "squashCm": "Entre courges (cm)"
       }
+    },
+    "standing": {
+      "expired": "Durée en place de {{years}} ans dépassée (planté en {{year}}) – déplacer ou arracher",
+      "expiredLine": "{{plant}} : durée en place de {{years}} ans dépassée (planté en {{year}})",
+      "year": "{{n}}e année en place sur {{years}}",
+      "yearPermanent": "{{n}}e année en place · culture permanente",
+      "firstHarvest": "première récolte {{year}}"
     }
   },
   "plants": {
@@ -1143,7 +1150,15 @@
         "light": "Peu exigeant",
         "improver": "Améliorant du sol",
         "none": "Ne compte pas (plante compagne)"
-      }
+      },
+      "standing": "Durée en place",
+      "standingAnnual": "Annuelle",
+      "standingYears_one": "{{count}} an",
+      "standingYears_many": "{{count}} ans",
+      "standingYears_other": "{{count}} ans",
+      "standingPermanent": "Culture permanente",
+      "firstHarvestYear": "Première récolte l’année en place n°",
+      "firstHarvestYearHint": "1 = l’année de plantation, 2 = l’année suivante"
     },
     "detail": {
       "today": "Aujourd’hui",
@@ -1209,7 +1224,12 @@
       "pause_other": "Pause de culture {{count}} ans ({{family}})",
       "pause_many": "Pause de culture {{count}} ans ({{family}})",
       "noPause": "pas de pause de culture",
-      "perennialNoRotation": "Vivace, pas de rotation"
+      "perennialNoRotation": "Vivace, pas de rotation",
+      "standingYears_one": "Durée en place {{count}} an",
+      "standingYears_many": "Durée en place {{count}} ans",
+      "standingYears_other": "Durée en place {{count}} ans",
+      "standingPermanent": "Culture permanente",
+      "firstHarvest": "récolte à partir de la {{n}}e année en place"
     },
     "sowNowFilter": "Semer et planter maintenant",
     "waterCaption": "Eau : {{level}}",

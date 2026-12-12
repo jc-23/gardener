@@ -18,6 +18,8 @@ import { createLivestockSlice, type LivestockSlice } from "./livestockSlice";
 import { createPantrySlice, type PantrySlice } from "./pantrySlice";
 import { getFrostProtectionWeeks, type Bed, type CellPlanting, type Garden, type SeasonArchive } from "@/types/garden";
 import type { Plant } from "@/types/plant";
+import { staysOverWinter } from "@/lib/standing";
+import { toDate } from "@/lib/format";
 import plantsData from "@/data/plants.json";
 import { plantingSpan } from "@/lib/sequence";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
@@ -47,12 +49,16 @@ const PERSISTED_KEYS = [
 
 /**
  * Crop sequences: a dated planting that stands past the season's end (its clearing date, else the end of its
- * culture time; none for perennials) stays in the bed. Everything is archived as well. Undated plantings go, as before.
+ * culture time) stays in the bed. Plants with a standing time of 2 years or more stay unless cleared within the season,
+ * dated or not (`staysOverWinter`; a standing time run out only brings a hint). Everything is archived as well. Other undated
+ * plantings go, as before.
  */
 function standsIntoNextYear(season: string, bed: Bed, plants: Map<string, Plant>, lastFrostDate: string) {
   const yearEnd = new Date(Number(season) + 1, 0, 1).getTime();
   const ctx = { lastFrostDate, now: new Date(), protectionWeeks: getFrostProtectionWeeks(bed) };
   return (c: CellPlanting) => {
+    const plant = plants.get(c.plantId);
+    if (staysOverWinter(plant)) return !c.clearedDate || (toDate(c.clearedDate)?.getTime() ?? Infinity) >= yearEnd;
     if (!c.plantedDate) return false;
     const end = plantingSpan(c, plants, ctx).end;
     return !end || end.getTime() > yearEnd;

@@ -465,3 +465,62 @@ describe("CustomPlantForm propagation", () => {
     expect(save()).toBeEnabled();
   });
 });
+
+describe("CustomPlantForm standing time (Standzeit)", () => {
+  const byId = (id: string) => (plantsData as Plant[]).find((p) => p.id === id)!;
+  const standing = () => screen.getByLabelText("plants.form.standing");
+  const firstHarvest = () => screen.queryByLabelText("plants.form.firstHarvestYear");
+  const save = () => screen.getByRole("button", { name: "common.save" });
+  // The family is required on deploy (feat/plant-form-icons-family).
+  const own: Plant = { ...rhubarb, family: "other" };
+
+  it("a custom plant becomes a permanent crop first harvested in its second standing year", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [own] });
+    renderForm({ plant: own });
+    expect(standing()).toHaveValue("1");
+    expect(firstHarvest()).toBeNull();
+    await user.selectOptions(standing(), "permanent");
+    await user.clear(firstHarvest()!);
+    await user.type(firstHarvest()!, "2");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ standingYears: "permanent", firstHarvestYear: 2 });
+  });
+
+  it("three years are stored as a number, with the first harvest year", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [own] });
+    renderForm({ plant: own });
+    await user.selectOptions(standing(), "3");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ standingYears: 3, firstHarvestYear: 1 });
+  });
+
+  it("shows the catalogue values and stores nothing when a catalogue plant is saved unchanged", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: byId("strawberry") });
+    expect(standing()).toHaveValue("3");
+    expect(firstHarvest()).toHaveValue("2");
+    await user.click(save());
+    expect(useStore.getState().customPlants).toEqual([{ ...byId("strawberry"), family: familyOf("strawberry") }]);
+  });
+
+  it("the first harvest never lies after the standing time", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [own] });
+    renderForm({ plant: own });
+    await user.selectOptions(standing(), "2");
+    await user.clear(firstHarvest()!);
+    await user.type(firstHarvest()!, "5");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ standingYears: 2, firstHarvestYear: 2 });
+  });
+
+  it("a changed standing time of a catalogue plant is stored", async () => {
+    const user = userEvent.setup();
+    renderForm({ plant: byId("palm_kale") });
+    await user.selectOptions(standing(), "1");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ id: "palm_kale", standingYears: 1 });
+  });
+});

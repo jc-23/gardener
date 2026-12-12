@@ -712,6 +712,13 @@
         "beansPerCorn": "Bohnen je Mais",
         "squashCm": "Abstand der Kürbisse (cm)"
       }
+    },
+    "standing": {
+      "expired": "Standzeit {{years}} Jahre abgelaufen (gepflanzt {{year}}) – umsetzen oder räumen",
+      "expiredLine": "{{plant}}: Standzeit {{years}} Jahre abgelaufen (gepflanzt {{year}})",
+      "year": "{{n}}. Standjahr von {{years}}",
+      "yearPermanent": "{{n}}. Standjahr · Dauerkultur",
+      "firstHarvest": "erste Ernte {{year}}"
     }
   },
   "plants": {
@@ -1111,7 +1118,14 @@
         "light": "Schwachzehrer",
         "improver": "Bodenverbesserer",
         "none": "Zählt nicht (Begleitpflanze)"
-      }
+      },
+      "standing": "Standzeit",
+      "standingAnnual": "Einjährig",
+      "standingYears_one": "{{count}} Jahr",
+      "standingYears_other": "{{count}} Jahre",
+      "standingPermanent": "Dauerkultur",
+      "firstHarvestYear": "Erste Ernte im Standjahr",
+      "firstHarvestYearHint": "1 = im Pflanzjahr, 2 = im Jahr danach"
     },
     "detail": {
       "today": "Heute",
@@ -1172,7 +1186,11 @@
       "pause_one": "Anbaupause {{count}} Jahr ({{family}})",
       "pause_other": "Anbaupause {{count}} Jahre ({{family}})",
       "noPause": "keine Anbaupause",
-      "perennialNoRotation": "Mehrjährig, keine Fruchtfolge"
+      "perennialNoRotation": "Mehrjährig, keine Fruchtfolge",
+      "standingYears_one": "Standzeit {{count}} Jahr",
+      "standingYears_other": "Standzeit {{count}} Jahre",
+      "standingPermanent": "Dauerkultur",
+      "firstHarvest": "Ernte ab dem {{n}}. Standjahr"
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",

@@ -3,7 +3,7 @@ import type { Span } from "@/lib/sequence";
 import type { Plant } from "@/types/plant";
 import { familyOf, type PlantFamily } from "@/data/plantFamilies";
 import { FEEDER_ORDER, feederOf, type RotationFeeder } from "@/lib/feeder";
-import { isPerennial } from "@/lib/season";
+import { fixedInBed } from "@/lib/standing";
 import { blockAreaM2, cellSizeOf, isFreeBed } from "@/lib/blocks";
 import { expandGroups } from "@/lib/groupMembers";
 
@@ -51,7 +51,7 @@ export function classifyBed(raw: Bed, plantMap: Map<string, Plant>, gridCellSize
     const f = familyOf(cell.plantId, plant);
     families.set(f, (families.get(f) ?? 0) + weight(cell));
     // Perennials stay; plants without a feeder (companion flowers) do not steer the advice.
-    const feeder = plant && isPerennial(plant) ? null : feederOf(cell.plantId, plant);
+    const feeder = fixedInBed(plant) ? null : feederOf(cell.plantId, plant);
     if (feeder) feeders.set(feeder, (feeders.get(feeder) ?? 0) + weight(cell));
   }
   const sorted = [...families].sort((a, b) => b[1] - a[1]);
@@ -60,7 +60,7 @@ export function classifyBed(raw: Bed, plantMap: Map<string, Plant>, gridCellSize
   const next = current >= 0 ? (current + 1) % FEEDER_ORDER.length : -1;
   // Pots and perennial beds do not rotate: the soil is renewed or the crop stays.
   const env = bed.environmentType ?? "outdoor_bed";
-  const perennialWeight = bed.cells.reduce((s, c) => { const p = plantMap.get(c.plantId); return p && isPerennial(p) ? s + weight(c) : s; }, 0);
+  const perennialWeight = bed.cells.reduce((s, c) => { const p = plantMap.get(c.plantId); return fixedInBed(p) ? s + weight(c) : s; }, 0);
   const totalWeight = bed.cells.reduce((s, c) => s + weight(c), 0);
   const fixed: BedRotation["fixed"] =
     env === "container" || env === "windowsill" ? "container" : totalWeight > 0 && perennialWeight * 2 >= totalWeight ? "perennial" : null;

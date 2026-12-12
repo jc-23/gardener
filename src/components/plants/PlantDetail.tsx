@@ -16,8 +16,9 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useAddBed } from "@/hooks/useAddBed";
 import { useFormat } from "@/hooks/useFormat";
 import { intlLocale } from "@/lib/format";
-import { endsAtFrost, isContinuousCropper, isPerennial, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { endsAtFrost, isContinuousCropper, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
 import { feederOf } from "@/lib/feeder";
+import { firstHarvestYearOf, fixedInBed, standingOf } from "@/lib/standing";
 import { plantYieldKg } from "@/lib/metrics";
 import { PHASE_META, PhaseSwatch, phaseFill } from "@/components/ui/phase";
 import type { Plant } from "@/types/plant";
@@ -216,12 +217,19 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
   // Crop rotation: the plant's nutrient demand and the break its family needs on the same spot.
   const rotationFeeder = feederOf(plant.id, plant);
   const pauseYears = pauseYearsOf(plant.id, plant);
-  const rotationText = isPerennial(plant)
+  const rotationText = fixedInBed(plant)
     ? t("plants.detail.perennialNoRotation")
     : [
         rotationFeeder ? t("plants.detail.feeder", { feeder: t(`planner.rotation.groups.${rotationFeeder}`) }) : t("plants.detail.feederNone"),
         pauseYears > 0 ? t("plants.detail.pause", { count: pauseYears, family: t(`planner.families.${familyOf(plant.id, plant)}`) }) : t("plants.detail.noPause"),
       ].join(" · ");
+  // Standing time (Standzeit) of a plant that stays over the winter, and its first harvest year.
+  const standing = standingOf(plant);
+  const firstHarvest = firstHarvestYearOf(plant);
+  const standingText = standing === 1 ? null : [
+    standing === "permanent" ? t("plants.detail.standingPermanent") : t("plants.detail.standingYears", { count: standing }),
+    firstHarvest > 1 ? t("plants.detail.firstHarvest", { n: firstHarvest }) : null,
+  ].filter(Boolean).join(" · ");
   const depthParts = [
     sowDepth === undefined ? null : sowDepth === 0 ? t("plants.detail.lightGerminator") : t("plants.detail.sowDepth", { value: formatNumber(sowDepth, { maximumFractionDigits: 1 }) }),
     plantDepth === undefined ? null : t("plants.detail.plantDepth", { value: formatNumber(plantDepth, { maximumFractionDigits: 1 }) }),
@@ -466,6 +474,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
                 ))}
               </p>
             )}
+            {standingText && <p data-testid="plant-standing" className="-mt-2 mb-4 text-sm text-gray-700 dark:text-gray-300">{standingText}</p>}
             <p data-testid="plant-rotation" className="-mt-2 mb-4 text-sm text-gray-700 dark:text-gray-300">{rotationText}</p>
             {contexts.length > 1 && (
               <SegmentedControl

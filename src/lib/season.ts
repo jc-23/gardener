@@ -1,6 +1,7 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
 import { expandGroups } from "@/lib/groupMembers";
 import { isMember } from "@/lib/plantGroup";
+import { firstHarvestYearOf, fixedInBed, staysOverWinter } from "@/lib/standing";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -49,9 +50,6 @@ const CONTINUOUS = new Set([
   "annual_mallow", "california_poppy", "marigold", "borage",
 ]);
 
-/** Perennials and shrubs: they stay for years, so no crop rotation and no greenhouse space. */
-const PERENNIAL = new Set(["raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "chives", "mint", "strawberry",
-  "sage", "herb_fennel", "nettle", "rhubarb"]);
 const WOODY = new Set(["raspberry", "blueberry", "currant", "gooseberry", "rosemary"]);
 
 /** Does the plant bear until the first frost? Its own field, else the catalogue list (custom IDs are never in it). */
@@ -78,10 +76,6 @@ function harvestEnd(plant: Plant, start: Date, ownEnd: Date, seasonEnd: Date): D
   return ownEnd < seasonEnd ? ownEnd : seasonEnd;
 }
 
-export function isPerennial(plant: Plant): boolean {
-  return PERENNIAL.has(plant.id) || plant.harvestDaysMax >= 365;
-}
-
 export function isWoody(plant: Plant): boolean {
   return WOODY.has(plant.id) || (plant.category === "berry" && plant.harvestDaysMax >= 365);
 }
@@ -95,7 +89,7 @@ const PROTECTED: EnvironmentType[] = ["greenhouse", "polytunnel", "cold_frame"];
  * that sprawls over 60 cm; raised and vertical beds no shrubs.
  */
 export function suitsEnvironment(plant: Plant, env: EnvironmentType = "outdoor_bed"): boolean {
-  if (PROTECTED.includes(env)) return !isPerennial(plant) && plant.harvestDaysMax < 200;
+  if (PROTECTED.includes(env)) return !fixedInBed(plant) && plant.harvestDaysMax < 200;
   if (env === "windowsill") return !isWoody(plant) && (plant.category === "herb" || plant.spacingCm <= 20);
   if (env === "container") return plant.spacingCm <= 60;
   // Raised and vertical beds are vegetable beds: shrubs belong in the ground.
@@ -168,7 +162,7 @@ export function plantedHarvestWindow(
   plantedDates: string[],
   season?: { lastFrostDate: string; now: Date; protectionWeeks: number },
 ): { start: Date; end: Date } | null {
-  if (plant.harvestDaysMax >= 365) return null;
+  if (!harvestsFromPlanting(plant)) return null;
   const times = plantedDates.flatMap((d) => toDate(d)?.getTime() ?? []);
   if (times.length === 0) return null;
   const start = addDays(Math.min(...times), plant.harvestDaysMin);
@@ -178,6 +172,32 @@ export function plantedHarvestWindow(
     end = harvestEnd(plant, start, end, addWeeks(estimateFirstFrost(seasonFrost(season.lastFrostDate, season.now)), season.protectionWeeks));
   }
   return { start, end };
+}
+
+/**
+ * The harvest follows from the planting date (+ days to maturity): not for 365 days or more, and not when a plant
+ * that stays over the winter is first harvested in a later standing year (rhubarb, strawberry).
+ */
+export function harvestsFromPlanting(plant: Plant): boolean {
+  return plant.harvestDaysMax < 365 && !(staysOverWinter(plant) && firstHarvestYearOf(plant) > 1);
+}
+
+/**
+ * The harvest window that counts on `day`: in the planting year (or for annuals) planting date + days to maturity,
+ * cut at the frost. A plant that stays over the winter, from its first harvest year on, has the season window of
+ * that year (strawberries in their 2nd and 3rd year); before it none.
+ */
+function readyWindow(plant: Plant, planted: Date, day: Date, lastFrostDate: string, protection: number, autumnFrost: Date): { from: Date; ownEnd: Date; to: Date } | null {
+  const standingYear = day.getFullYear() - planted.getFullYear() + 1;
+  if (staysOverWinter(plant) && standingYear > 1) {
+    if (standingYear < firstHarvestYearOf(plant)) return null;
+    const season = getPhaseWindows(plant, seasonFrost(lastFrostDate, day), { frostProtectionWeeks: protection }).find((w) => w.phase === "harvest");
+    return season ? { from: season.start, ownEnd: season.end, to: season.end } : null;
+  }
+  if (!harvestsFromPlanting(plant)) return null;
+  const from = addDays(planted, plant.harvestDaysMin);
+  const ownEnd = addDays(planted, plant.harvestDaysMax);
+  return { from, ownEnd, to: harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection)) };
 }
 
 /**
@@ -202,12 +222,12 @@ export function getHarvestReady(
       for (const c of expandGroups(b, plantMap, gridCellSizeCm).cells) {
         const planted = c.plantedDate ? toDate(c.plantedDate) : null;
         const plant = plantMap.get(c.plantId);
-        if (!planted || !plant || plant.harvestDaysMax >= 365) continue;
+        if (!planted || !plant) continue;
         // Crop sequences: a crop cleared already is gone (its ground has the next one).
         if (c.clearedDate && toDate(c.clearedDate)! <= day) continue;
-        const from = addDays(planted, plant.harvestDaysMin);
-        const ownEnd = addDays(planted, plant.harvestDaysMax);
-        const to = harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection));
+        const window = readyWindow(plant, planted, day, lastFrostDate, protection, autumnFrost);
+        if (!window) continue;
+        const { from, ownEnd, to } = window;
         // Cut off at the frost: never past it; otherwise three weeks' grace as late.
         const grace = to.getTime() !== ownEnd.getTime() ? 0 : HARVEST_GRACE_DAYS;
         // Window open, and at most three weeks past its end.
