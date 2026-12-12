@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
+import plantsData from "@/data/plants.json";
+import type { Plant } from "@/types/plant";
 import { createSettingsSlice, type SettingsSlice } from "@/store/settingsSlice";
 import { createGardenSlice, type GardenSlice } from "@/store/gardenSlice";
 import { createTaskSlice, type TaskSlice } from "@/store/taskSlice";
@@ -181,5 +183,27 @@ describe("archiveSeason with plantings that stand into the next year", () => {
     });
     useStore.getState().archiveSeason("g1");
     expect(useStore.getState().gardens[0].beds[0].cells.map((c) => c.cellX)).toEqual([0, 1]);
+  });
+
+  it("keeps palm kale (two years) and a rhubarb adjustment without the field; kale goes", async () => {
+    const { useStore } = await import("@/store");
+    const bed = {
+      id: "b4", name: "Beet 4", x: 0, y: 0, width: 3, height: 1, environmentType: "outdoor_bed" as const,
+      cells: [
+        { cellX: 0, cellY: 0, plantId: "palm_kale", plantedDate: "2026-05-30" },
+        { cellX: 1, cellY: 0, plantId: "rhubarb", plantedDate: "2025-10-03" },
+        { cellX: 2, cellY: 0, plantId: "kale", plantedDate: "2026-06-01" },
+      ],
+    };
+    // Tobi's rhubarb: an adjustment stored before the field existed, with 60–90 days.
+    const rhubarb = { ...(plantsData as Plant[]).find((p) => p.id === "rhubarb")!, harvestDaysMin: 60, harvestDaysMax: 90 };
+    delete (rhubarb as Partial<Plant>).standingYears;
+    useStore.setState({
+      seasonArchives: [], customPlants: [rhubarb],
+      gardens: [{ id: "g1", name: "G", season: "2026", beds: [bed], createdAt: "", updatedAt: "" }],
+    });
+    useStore.getState().archiveSeason("g1");
+    expect(useStore.getState().gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["palm_kale", "rhubarb"]);
+    useStore.setState({ customPlants: [] });
   });
 });

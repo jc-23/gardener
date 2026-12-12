@@ -1,4 +1,5 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
+import { fixedInBed } from "@/lib/standing";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -46,9 +47,6 @@ const CONTINUOUS = new Set([
   "annual_mallow", "california_poppy", "marigold", "borage",
 ]);
 
-/** Perennials and shrubs: they stay for years, so no crop rotation and no greenhouse space. */
-const PERENNIAL = new Set(["raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "chives", "mint", "strawberry",
-  "sage", "herb_fennel", "nettle", "rhubarb"]);
 const WOODY = new Set(["raspberry", "blueberry", "currant", "gooseberry", "rosemary"]);
 
 /** Does the plant bear until the first frost? Its own field, else the catalogue list (custom IDs are never in it). */
@@ -75,10 +73,6 @@ function harvestEnd(plant: Plant, start: Date, ownEnd: Date, seasonEnd: Date): D
   return ownEnd < seasonEnd ? ownEnd : seasonEnd;
 }
 
-export function isPerennial(plant: Plant): boolean {
-  return PERENNIAL.has(plant.id) || plant.harvestDaysMax >= 365;
-}
-
 export function isWoody(plant: Plant): boolean {
   return WOODY.has(plant.id) || (plant.category === "berry" && plant.harvestDaysMax >= 365);
 }
@@ -92,7 +86,7 @@ const PROTECTED: EnvironmentType[] = ["greenhouse", "polytunnel", "cold_frame"];
  * that sprawls over 60 cm; raised and vertical beds no shrubs.
  */
 export function suitsEnvironment(plant: Plant, env: EnvironmentType = "outdoor_bed"): boolean {
-  if (PROTECTED.includes(env)) return !isPerennial(plant) && plant.harvestDaysMax < 200;
+  if (PROTECTED.includes(env)) return !fixedInBed(plant) && plant.harvestDaysMax < 200;
   if (env === "windowsill") return !isWoody(plant) && (plant.category === "herb" || plant.spacingCm <= 20);
   if (env === "container") return plant.spacingCm <= 60;
   // Raised and vertical beds are vegetable beds: shrubs belong in the ground.

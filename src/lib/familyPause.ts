@@ -1,7 +1,7 @@
 import type { Bed, CellPlanting, Garden, SeasonArchive } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { familyOf, pauseYearsOf, type PlantFamily } from "@/data/plantFamilies";
-import { isPerennial } from "@/lib/season";
+import { fixedInBed } from "@/lib/standing";
 import { cellSizeOf, rectOf } from "@/lib/blocks";
 import { archiveOf } from "@/lib/rotationYear";
 
@@ -54,7 +54,7 @@ function unionArea(rects: RectCm[]): number {
 /** Counts for the break on the archived side: no perennials, no plants without a break (companion flowers). */
 function countsArchived(c: CellPlanting, plantMap: Map<string, Plant>): boolean {
   const plant = plantMap.get(c.plantId);
-  return !(plant && isPerennial(plant)) && pauseYearsOf(c.plantId, plant) > 0;
+  return !(fixedInBed(plant)) && pauseYearsOf(c.plantId, plant) > 0;
 }
 
 /**
@@ -85,7 +85,7 @@ function pauseYears(
   const season = Number(seasonText);
   if (seasonText === "" || !Number.isInteger(season)) return null;
   const plant = plantMap.get(plantId);
-  if (plant && isPerennial(plant)) return null;
+  if (fixedInBed(plant)) return null;
   const years = pauseYearsOf(plantId, plant);
   if (years <= 1) return null;
   const family = familyOf(plantId, plant);

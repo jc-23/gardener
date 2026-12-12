@@ -15,8 +15,9 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useAddBed } from "@/hooks/useAddBed";
 import { useFormat } from "@/hooks/useFormat";
 import { intlLocale } from "@/lib/format";
-import { endsAtFrost, isContinuousCropper, isPerennial, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { endsAtFrost, isContinuousCropper, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
 import { feederOf } from "@/lib/feeder";
+import { fixedInBed } from "@/lib/standing";
 import { plantYieldKg } from "@/lib/metrics";
 import { PHASE_META, PhaseSwatch, phaseFill } from "@/components/ui/phase";
 import type { Plant } from "@/types/plant";
@@ -213,7 +214,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   // Crop rotation: the plant's nutrient demand and the break its family needs on the same spot.
   const rotationFeeder = feederOf(plant.id, plant);
   const pauseYears = pauseYearsOf(plant.id, plant);
-  const rotationText = isPerennial(plant)
+  const rotationText = fixedInBed(plant)
     ? t("plants.detail.perennialNoRotation")
     : [
         rotationFeeder ? t("plants.detail.feeder", { feeder: t(`planner.rotation.groups.${rotationFeeder}`) }) : t("plants.detail.feederNone"),

@@ -17,7 +17,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { adviseThisYear } from "@/lib/rotationYear";
 import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
 import { feederOf } from "@/lib/feeder";
-import { isPerennial } from "@/lib/season";
+import { fixedInBed } from "@/lib/standing";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
@@ -461,7 +461,7 @@ export function GardenPlanner() {
     if (!openBed) return [];
     const open = pausedIds ? plants.filter((p) => !pausedIds.has(p.id)) : plants;
     if (dueFeeder) {
-      const due = open.filter((p) => !isPerennial(p) && feederOf(p.id, p) === dueFeeder);
+      const due = open.filter((p) => !fixedInBed(p) && feederOf(p.id, p) === dueFeeder);
       const ids = getRecommendedPlants(openBed, due, { gridCellSizeCm, lastFrostDate, minScore: -Infinity }).map((r) => r.plant.id);
       if (ids.length > 0) return ids;
     }
