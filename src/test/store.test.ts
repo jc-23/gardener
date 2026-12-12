@@ -163,4 +163,23 @@ describe("archiveSeason with plantings that stand into the next year", () => {
     expect(s.gardens[0].season).toBe("2027");
     expect(s.gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["kale", "garlic"]);
   });
+
+  it("keeps perennials (strawberry), dated or not, unless cleared within the season", async () => {
+    const { useStore } = await import("@/store");
+    const bed = {
+      id: "b5", name: "Beet 5", x: 0, y: 0, width: 3, height: 1, environmentType: "outdoor_bed" as const,
+      cells: [
+        // Planted 2025: its harvest window of 2026 ends in summer, but the plants stay for years.
+        { cellX: 0, cellY: 0, plantId: "strawberry", plantedDate: "2025-06-01" },
+        { cellX: 1, cellY: 0, plantId: "strawberry" },
+        { cellX: 2, cellY: 0, plantId: "strawberry", plantedDate: "2024-06-01", clearedDate: "2026-09-01" },
+      ],
+    };
+    useStore.setState({
+      seasonArchives: [],
+      gardens: [{ id: "g1", name: "G", season: "2026", beds: [bed], createdAt: "", updatedAt: "" }],
+    });
+    useStore.getState().archiveSeason("g1");
+    expect(useStore.getState().gardens[0].beds[0].cells.map((c) => c.cellX)).toEqual([0, 1]);
+  });
 });
