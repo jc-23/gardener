@@ -83,6 +83,20 @@ describe("the break shows before placing (Tobi 12.12.2026)", () => {
     await userEvent.click((await within(list).findAllByRole("button", { name: new RegExp(name, "i") }))[0]);
   };
 
+  it("a planting within its break carries ⚠ without being chosen (free and grid bed)", () => {
+    seedFree();
+    const kale = block("kale", 4, 12, 4, 4); // far from last year's kale corner
+    useStore.setState((st) => ({ gardens: st.gardens.map((g) => ({ ...g, beds: [free([kale])] })) }));
+    const { container, unmount } = renderPlanner();
+    const card = container.querySelector<HTMLElement>('[data-block][data-x="4"][data-y="12"]')!;
+    expect(card).toHaveAttribute("data-conflict", "true");
+    expect(card.getAttribute("aria-label")).toMatch(/planner\.rotation\.pauseHint/);
+    unmount();
+    seed(true);
+    const { cell } = renderPlanner();
+    expect(cell(0, 0).getAttribute("aria-label")).toMatch(/planner\.rotation\.pauseHint/);
+  });
+
   it("choosing a brassica warns at once: its break holds for the whole bed", async () => {
     seedFree();
     const { container } = renderPlanner();

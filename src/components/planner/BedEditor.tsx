@@ -80,6 +80,8 @@ interface Props {
   pauseHint?: string | null;
   /** Crop rotation, free beds: cells where the placed plant's family stood within its break (hatched). */
   pauseMarks?: Rect[] | null;
+  /** Crop rotation: plantings (key "x-y") within their family's break, with the reason; ⚠ on them always. */
+  pauseCells?: Map<string, string> | null;
   /** Crop rotation line for the summary ("Fruchtfolge 2027: …"), advanced features only. */
   rotationLine?: string | null;
   /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
@@ -185,7 +187,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, pauseMarks = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, pauseMarks = null, pauseCells = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -446,6 +448,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           layers={layers}
           onSelectKey={onSelectKey}
           pauseMarks={mode === "place" || mode === "move" ? pauseMarks : null}
+          pauses={pauseCells}
         />
 
         {(mode === "place" || mode === "move" || conflicts.length > 0) && (
