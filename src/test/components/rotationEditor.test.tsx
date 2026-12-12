@@ -100,6 +100,21 @@ describe("the break shows before placing (Tobi 12.12.2026)", () => {
     expect(screen.queryByText(/planner\.rotation\.pauseHint/)).toBeNull();
   });
 
+  it("off season the suggestions show the demand due this year (after potatoes: medium feeders)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 12));
+    try {
+      seedFree();
+      renderPlanner();
+      const list = screen.getAllByLabelText("palette.listLabel")[0];
+      const reasons = within(list).getAllByText(/palette\.reason\.fitsBed/);
+      expect(reasons.length).toBeGreaterThan(0);
+      for (const r of reasons) expect(r).toHaveTextContent("palette.reason.due");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("the suggestions leave out plants on a break; the search still finds them", async () => {
     seedFree();
     renderPlanner();

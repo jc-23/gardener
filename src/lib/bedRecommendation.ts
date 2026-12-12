@@ -22,6 +22,8 @@ export interface RecommendationConfig {
   direction?: PlantingDirection;
   excludeFamilies?: PlantFamily[];
   preferCompanionsOf?: string[];
+  /** Lowest score that still counts (default 30); `-Infinity` ranks every suitable plant. */
+  minScore?: number;
 }
 
 interface ScoredPlant {
@@ -634,7 +636,7 @@ export function getRecommendedPlants(
   return allPlants
     .filter((p) => suitsEnvironment(p, bed.environmentType ?? "outdoor_bed"))
     .map((p) => scorePlant(p, bed, config, strategy))
-    .filter((s) => s.score > 30)
+    .filter((s) => s.score > (config.minScore ?? 30))
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)
     .map((s) => ({ plant: s.plant, score: s.score, reasons: s.reasons }));
