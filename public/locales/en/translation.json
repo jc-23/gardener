@@ -1042,7 +1042,14 @@
         "light": "Light feeder",
         "improver": "Soil improver",
         "none": "Does not count (companion plant)"
-      }
+      },
+      "standing": "Standing time",
+      "standingAnnual": "Annual",
+      "standingYears_one": "{{count}} year",
+      "standingYears_other": "{{count}} years",
+      "standingPermanent": "Permanent crop",
+      "firstHarvestYear": "First harvest in standing year",
+      "firstHarvestYearHint": "1 = in the planting year, 2 = the year after"
     },
     "detail": {
       "today": "Today",
@@ -1103,7 +1110,11 @@
       "pause_one": "Rotation break {{count}} year ({{family}})",
       "pause_other": "Rotation break {{count}} years ({{family}})",
       "noPause": "no rotation break",
-      "perennialNoRotation": "Perennial, no crop rotation"
+      "perennialNoRotation": "Perennial, no crop rotation",
+      "standingYears_one": "Standing time {{count}} year",
+      "standingYears_other": "Standing time {{count}} years",
+      "standingPermanent": "Permanent crop",
+      "firstHarvest": "harvest from standing year {{n}}"
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",
