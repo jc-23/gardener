@@ -74,6 +74,8 @@ interface Props {
   previewHint?: "again" | "tight" | "noFit" | null;
   /** Crop rotation: the previewed planting stands where its family stood within its break (text). */
   pauseHint?: string | null;
+  /** Crop rotation, free beds: cells where the placed plant's family stood within its break (hatched). */
+  pauseMarks?: Rect[] | null;
   /** Crop rotation line for the summary ("Fruchtfolge 2027: …"), advanced features only. */
   rotationLine?: string | null;
   /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
@@ -111,7 +113,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, pauseMarks = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -226,7 +228,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}</span>
-              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : <Trans
+              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : pauseHint ? `⚠ ${pauseHint}` : <Trans
                   i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                   components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
                 />}</span>
@@ -242,7 +244,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <Move size={18} aria-hidden="true" className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{t("planner.moving", { plant: getPlantName(movingPlant.id) })}</span>
-              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : <Trans
+              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200">{previewHint ? hintText : pauseHint ? `⚠ ${pauseHint}` : <Trans
                   i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
                   components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
                 />}</span>
@@ -313,6 +315,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           previewAt={previewAt}
           layers={layers}
           onSelectKey={onSelectKey}
+          pauseMarks={mode === "place" || mode === "move" ? pauseMarks : null}
         />
 
         {(mode === "place" || mode === "move" || conflicts.length > 0) && (
@@ -321,6 +324,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               <>
                 <li className="inline-flex items-center gap-1.5"><span className="flex size-4 items-center justify-center rounded bg-positive/15"><Check size={12} aria-hidden="true" className="text-positive" /></span>{t("planner.legendGood")}</li>
                 <li className="inline-flex items-center gap-1.5"><span className="flex size-4 items-center justify-center rounded bg-warning/10"><TriangleAlert size={11} aria-hidden="true" className="text-warning" /></span>{t("planner.legendBad")}</li>
+                {pauseMarks && pauseMarks.length > 0 && (
+                  <li className="inline-flex items-center gap-1.5"><span className="size-4 rounded" style={{ backgroundImage: "repeating-linear-gradient(135deg, rgb(217 119 6 / 0.45) 0 2px, transparent 2px 5px)" }} aria-hidden="true" />{t("planner.legendPause")}</li>
+                )}
               </>
             )}
             {conflicts.length > 0 && (

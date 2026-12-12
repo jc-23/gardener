@@ -515,6 +515,7 @@
     "spots_other": "{{count}} lugares",
     "legendGood": "Buen vecino al lado",
     "legendBad": "Vecino desfavorable: se puede plantar",
+    "legendPause": "Descanso de la familia",
     "legendConflict": "Borde de color con señal de aviso = vecinos desfavorables",
     "paletteTitle": "Elegir planta",
     "sheetPickHint": "Toca una y luego casillas del bancal",
@@ -2505,7 +2506,8 @@
       "transplant": "Trasplantar hasta {{date}}",
       "plant_autumn": "Época de plantación hasta {{date}}",
       "sow_autumn": "Siembra de otoño hasta {{date}}",
-      "fitsBed": "Encaja bien en este bancal"
+      "fitsBed": "Encaja bien en este bancal",
+      "due": "toca {{feeder}}"
     }
   },
   "bedStats": {

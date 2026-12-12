@@ -118,13 +118,14 @@ describe("archiveOf", () => {
 });
 
 describe("pause: geometry", () => {
+  // Geometry of the area rule: nightshades (brassicas and peas hold the whole bed, see familyPause.test).
   it("grid bed with 25 cm cells (gridCellSizeCm 25) compares in cm", () => {
-    const arch = archive("2026", [grid([cell("kale", 1, 0)])]); // 25..50 x 0..25
-    expect(hit(free([]), cm(25, 0, 25, 25), "cabbage", [arch], baseMap, garden, 25)).not.toBeNull();
-    expect(hit(free([]), cm(0, 0, 25, 25), "cabbage", [arch], baseMap, garden, 25)).toBeNull();
+    const arch = archive("2026", [grid([cell("potato", 1, 0)])]); // 25..50 x 0..25
+    expect(hit(free([]), cm(25, 0, 25, 25), "tomato", [arch], baseMap, garden, 25)).not.toBeNull();
+    expect(hit(free([]), cm(0, 0, 25, 25), "tomato", [arch], baseMap, garden, 25)).toBeNull();
     // with 30 cm the same cell is 30..60, so 60..85 is clear but not with 25 cm... (50..75)
-    expect(hit(free([]), cm(60, 0, 25, 25), "cabbage", [arch], baseMap, garden, 30)).toBeNull();
-    expect(hit(free([]), cm(50, 0, 25, 25), "cabbage", [arch], baseMap, garden, 25)).toBeNull();
+    expect(hit(free([]), cm(60, 0, 25, 25), "tomato", [arch], baseMap, garden, 30)).toBeNull();
+    expect(hit(free([]), cm(50, 0, 25, 25), "tomato", [arch], baseMap, garden, 25)).toBeNull();
   });
   it("today's grid bed with 25 cm cells clips to its own size", () => {
     const today = grid([], 4, 8);
@@ -132,11 +133,11 @@ describe("pause: geometry", () => {
     expect(hit(today, cm(90, 0, 40, 100), "cabbage", [arch], baseMap, garden, 25)).toBeNull();
   });
   it("planting rect partly outside the bed: share is measured against the whole planting", () => {
-    // new 0..200 x 0..100 on a 120-wide bed; kale covers 0..120 x 0..100 (inside) = 60 % -> hit
-    expect(hit(free([]), cm(0, 0, 200, 100), "cabbage", [KALE_TOP("2026")])).not.toBeNull();
-    // kale only 0..12 x 0..100 (1200 cm2) of 20000 cm2 = 6 % -> no hit
-    const thin = archive("2026", [free([block("kale", 0, 0, 1, 10)])]);
-    expect(hit(free([]), cm(0, 0, 200, 100), "cabbage", [thin])).toBeNull();
+    // new 0..200 x 0..100 on a 120-wide bed; potato covers 0..120 x 0..100 (inside) = 60 % -> hit
+    expect(hit(free([]), cm(0, 0, 200, 100), "tomato", [archive("2026", [free([block("potato", 0, 0, 12, 10)])])])).not.toBeNull();
+    // potato only 0..12 x 0..100 (1200 cm2) of 20000 cm2 = 6 % -> no hit
+    const thin = archive("2026", [free([block("potato", 0, 0, 1, 10)])]);
+    expect(hit(free([]), cm(0, 0, 200, 100), "tomato", [thin])).toBeNull();
   });
   it("planting completely outside the bed: no hit, no throw", () => {
     expect(hit(free([]), cm(500, 500, 50, 50), "cabbage", [KALE_TOP("2026")])).toBeNull();
@@ -150,13 +151,13 @@ describe("pause: geometry", () => {
     expect(hit(free([]), cm(-60, 0, 120, 100), "cabbage", [KALE_TOP("2026")])).not.toBeNull();
   });
   it("touching edges do not warn", () => {
-    expect(hit(free([]), cm(0, 100, 120, 100), "cabbage", [KALE_TOP("2026")])).toBeNull();
+    expect(hit(free([]), cm(0, 100, 120, 100), "tomato", [archive("2026", [free([block("potato", 0, 0, 12, 10)])])])).toBeNull();
   });
   it("rows (kind row) count like blocks, on both sides", () => {
-    const arch = archive("2026", [free([block("kale", 0, 0, 2, 30, "row")])]); // 0..20 x 0..300
-    expect(hit(free([]), cm(0, 0, 20, 300), "cabbage", [arch])).not.toBeNull();
-    expect(hit(free([]), cm(20, 0, 20, 300), "cabbage", [arch])).toBeNull();
-    const today = free([block("cabbage", 0, 0, 2, 30, "row")]);
+    const arch = archive("2026", [free([block("potato", 0, 0, 2, 30, "row")])]); // 0..20 x 0..300
+    expect(hit(free([]), cm(0, 0, 20, 300), "tomato", [arch])).not.toBeNull();
+    expect(hit(free([]), cm(20, 0, 20, 300), "tomato", [arch])).toBeNull();
+    const today = free([block("tomato", 0, 0, 2, 30, "row")]);
     expect(bedPauseHits(today, garden, [arch], baseMap, 30).size).toBe(1);
   });
   it("default span (missing spanX/spanY) is one cell", () => {
@@ -165,9 +166,9 @@ describe("pause: geometry", () => {
   });
   it("free archive 10 cm cells vs today's grid bed 30 cm cells", () => {
     const today = grid([], 4, 8);
-    const arch = archive("2026", [free([block("kale", 0, 0, 3, 3)])]); // 0..30 x 0..30
-    expect(hit(today, plantingRectCm(cell("cabbage", 0, 0), today, 30), "cabbage", [arch])).not.toBeNull();
-    expect(hit(today, plantingRectCm(cell("cabbage", 1, 0), today, 30), "cabbage", [arch])).toBeNull();
+    const arch = archive("2026", [free([block("potato", 0, 0, 3, 3)])]); // 0..30 x 0..30
+    expect(hit(today, plantingRectCm(cell("tomato", 0, 0), today, 30), "tomato", [arch])).not.toBeNull();
+    expect(hit(today, plantingRectCm(cell("tomato", 1, 0), today, 30), "tomato", [arch])).toBeNull();
   });
   it("multiple families on one spot: only the matching family hits", () => {
     const arch = archive("2026", [free([block("potato", 0, 0, 12, 10), block("kale", 0, 0, 12, 10)])]);
@@ -215,9 +216,9 @@ describe("pause: plant data overrides and perennials", () => {
 
 describe("bedPauseHits", () => {
   it("returns hits keyed by the very planting objects", () => {
-    const a = block("cabbage", 0, 0, 12, 10);
-    const b = block("cabbage", 0, 20, 12, 10);
-    const hits = bedPauseHits(free([a, b]), garden, [KALE_TOP("2026")], baseMap, 30);
+    const a = block("tomato", 0, 0, 12, 10);
+    const b = block("tomato", 0, 20, 12, 10);
+    const hits = bedPauseHits(free([a, b]), garden, [archive("2026", [free([block("potato", 0, 0, 12, 10)])])], baseMap, 30);
     expect([...hits.keys()]).toEqual([a]);
   });
   it("a planting with no pause (corn) is never in the map", () => {

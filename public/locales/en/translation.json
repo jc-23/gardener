@@ -492,6 +492,7 @@
     "spots_other": "{{count}} spots",
     "legendGood": "Good neighbour next to it",
     "legendBad": "Unfavourable neighbour – still possible",
+    "legendPause": "Family break",
     "legendConflict": "Coloured edge with warning sign = unfavourable neighbours",
     "paletteTitle": "Choose a plant",
     "sheetPickHint": "Tap one, then tap cells in the bed",
@@ -2393,7 +2394,8 @@
       "transplant": "Plant out until {{date}}",
       "plant_autumn": "Planting time until {{date}}",
       "sow_autumn": "Autumn sowing until {{date}}",
-      "fitsBed": "Suits this bed well"
+      "fitsBed": "Suits this bed well",
+      "due": "{{feeder}} due"
     }
   },
   "bedStats": {

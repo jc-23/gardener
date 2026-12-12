@@ -15,7 +15,8 @@ import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { FREE_CELL_CM, bedPlantTotal, cellSizeOf, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { adviseThisYear } from "@/lib/rotationYear";
-import { bedPauseHits, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
+import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, type PauseHit } from "@/lib/familyPause";
+import { feederOf } from "@/lib/feeder";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
@@ -379,9 +380,12 @@ export function GardenPlanner() {
     const c = now?.cells.find((p) => { const r = rectOf(p); return p.plantId === plantId && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
     return now && c ? pauseText(pauseOf(now, c), plantId) : null;
   }, [pauseText, pauseOf]);
+  const bedAdvice = useMemo(() => (advancedFeatures && openBed && activeGarden
+    ? adviseThisYear(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today)
+    : null), [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today]);
   const rotationLine = useMemo(() => {
-    if (!advancedFeatures || !openBed || !activeGarden) return null;
-    const advice = adviseThisYear(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today);
+    if (!advancedFeatures || !openBed || !activeGarden || !bedAdvice) return null;
+    const advice = bedAdvice;
     if (advice.state === "noArchive" || advice.state === "notInArchive") return null;
     const head = advice.state === "perennial" || advice.state === "container"
       ? t(`planner.rotation.fixed.${advice.state}`)
@@ -393,8 +397,20 @@ export function GardenPlanner() {
         }) + (advice.matches === true ? " ✓" : advice.matches === false && advice.planned ? ` ⚠ ${t("planner.rotation.mismatch", { feeder: t(`planner.rotation.groups.${advice.planned}`) })}` : "");
     const pauses = bedPauseHits(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm).size;
     return pauses > 0 ? `${head} · ⚠ ${t("planner.rotation.editorPauses", { count: pauses })}` : head;
-  }, [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today, t]);
-  const previewPause = tapShown?.fits && openBed ? pauseText(pauseOf(openBed, tapShown.planting), tapShown.planting.plantId) : null;
+  }, [advancedFeatures, openBed, activeGarden, bedAdvice, seasonArchives, plantMap, gridCellSizeCm, t]);
+  // Before a tap: the plant being placed or moved, its break on this bed (whole bed: brassicas, peas) or the
+  // ground where its family stood within the break (hatched in free beds).
+  const shownPlantId = mode === "place" ? placingPlant?.id ?? null : mode === "move" ? movingCell?.plantId ?? null : null;
+  const placingPauses = useMemo(() => (advancedFeatures && openBed && activeGarden && shownPlantId
+    ? pauseAreas(openBed, shownPlantId, activeGarden, seasonArchives, plantMap, gridCellSizeCm)
+    : null), [advancedFeatures, openBed, activeGarden, shownPlantId, seasonArchives, plantMap, gridCellSizeCm]);
+  const pauseMarks = useMemo(() => {
+    if (!placingPauses || !openBed || !isFreeBed(openBed) || placingPauses.rects.length === 0) return null;
+    const size = cellSizeOf(openBed, gridCellSizeCm);
+    return placingPauses.rects.map((r) => ({ x: Math.round(r.x / size), y: Math.round(r.y / size), w: Math.round(r.w / size), h: Math.round(r.h / size) }));
+  }, [placingPauses, openBed, gridCellSizeCm]);
+  const previewPause = (tapShown?.fits && openBed ? pauseText(pauseOf(openBed, tapShown.planting), tapShown.planting.plantId) : null)
+    ?? (placingPauses?.wholeBed && shownPlantId ? pauseText(placingPauses.wholeBed, shownPlantId) : null);
 
   /**
    * Free beds, touch: a tap inside the green preview commits it (at the tap that made it);
@@ -414,20 +430,33 @@ export function GardenPlanner() {
   };
   // In a bed: that bed's type and protection. On the overview: the union of all beds of the
   // garden (the same agenda as "Heute" and the calendar), so it never says less than a bed would.
+  // Crop rotation (advanced features): plants whose break still holds on the open bed leave the suggestions
+  // (search and "All" still offer them).
+  const pausedIds = useMemo(() => (advancedFeatures && openBed && activeGarden
+    ? new Set(plants.filter((p) => bedPauseFor(openBed, p.id, activeGarden, seasonArchives, plantMap, gridCellSizeCm)).map((p) => p.id))
+    : null), [advancedFeatures, openBed, activeGarden, plants, seasonArchives, plantMap, gridCellSizeCm]);
   const plantableNow = useMemo(
     () => openBed
-      ? getPlantableNow(plants, lastFrostDate, { frostProtectionWeeks: frostWeeks, environmentType: openBed.environmentType })
+      ? getPlantableNow(plants, lastFrostDate, { frostProtectionWeeks: frostWeeks, environmentType: openBed.environmentType }).filter((r) => !pausedIds?.has(r.plantId))
       : getGardenSowingAgenda(plants, lastFrostDate, (activeGarden?.beds ?? []).map((b) => ({
           id: b.id, name: b.name, environmentType: b.environmentType ?? "outdoor_bed", frostProtectionWeeks: getFrostProtectionWeeks(b),
           freeCells: freeCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today),
           plantIds: [...new Set(bedCellsAt(b, seasonSpanOf(b, plantMap, lastFrostDate, today), today).map((c) => c.plantId))],
         }))).now.filter((r) => r.action !== "sow_indoors"),
-    [plants, plantMap, lastFrostDate, frostWeeks, openBed, activeGarden?.beds, today],
+    [plants, plantMap, lastFrostDate, frostWeeks, openBed, activeGarden?.beds, today, pausedIds],
   );
-  const bedFitIds = useMemo(
-    () => (openBed ? getRecommendedPlants(openBed, plants, { gridCellSizeCm, lastFrostDate }).map((r) => r.plant.id) : []),
-    [openBed, plants, gridCellSizeCm, lastFrostDate],
-  );
+  // The demand due this year on the open bed: its plants first (stable sort), named in the reason.
+  const dueFeeder = bedAdvice && bedAdvice.state !== "noArchive" && bedAdvice.state !== "notInArchive" ? bedAdvice.recommended ?? null : null;
+  const bedFitIds = useMemo(() => {
+    if (!openBed) return [];
+    const ids = getRecommendedPlants(openBed, pausedIds ? plants.filter((p) => !pausedIds.has(p.id)) : plants, { gridCellSizeCm, lastFrostDate }).map((r) => r.plant.id);
+    if (!dueFeeder) return ids;
+    const due = (id: string) => feederOf(id, plantMap.get(id)) === dueFeeder;
+    return [...ids.filter(due), ...ids.filter((id) => !due(id))];
+  }, [openBed, plants, plantMap, pausedIds, dueFeeder, gridCellSizeCm, lastFrostDate]);
+  const paletteDue = useMemo(() => (dueFeeder
+    ? { label: t(`planner.rotation.groups.${dueFeeder}`), ids: new Set(bedFitIds.filter((id) => feederOf(id, plantMap.get(id)) === dueFeeder)) }
+    : null), [dueFeeder, bedFitIds, plantMap, t]);
 
   const resolveParams = useCallback((params?: Record<string, string | number>) => {
     if (!params) return params;
@@ -1489,6 +1518,7 @@ export function GardenPlanner() {
           onSelectPlant={selectPaletteItem}
           plantableNow={plantableNow}
           bedFitIds={bedFitIds}
+          due={paletteDue}
         />
       </>
     );
@@ -1579,6 +1609,7 @@ export function GardenPlanner() {
                 previewAt={dragFromBed ? blockDragTap : previewTap}
                 previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
                 pauseHint={previewPause}
+                pauseMarks={pauseMarks}
                 rotationLine={rotationLine}
                 onTurn={pathMode ? undefined : toggleTurn}
                 turned={turned}

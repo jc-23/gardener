@@ -276,6 +276,8 @@ interface EditableGridProps {
   previewAt?: CellPos | null;
   /** Crop sequences: the plantings of the chosen section (fill or badge); without it every planting is shown. */
   layers?: Layer[];
+  /** Free beds, crop rotation: ground (cells) where the placed plant's family stood within its break, hatched. */
+  pauseMarks?: Rect[] | null;
   /** Crop sequences: a badge was tapped; `key` as plantingKey. */
   onSelectKey?: (key: string) => void;
 }
@@ -359,7 +361,7 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey, pauseMarks = null }: EditableGridProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -410,6 +412,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           pathCorner={pathCorner}
           preview={preview}
           previewAt={previewAt}
+          pauseMarks={pauseMarks}
         />
       </div>
     );
@@ -891,6 +894,7 @@ interface FreeBedCellsProps {
   pathCorner: CellPos | null;
   preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
   previewAt: CellPos | null;
+  pauseMarks?: Rect[] | null;
   /** Crop sequences: marks and badges of the chosen section; keys of shown plantings. */
   seq?: { view: SeqView; keyOf: (c: CellPlanting) => string; onSelectKey?: (key: string) => void };
 }
@@ -900,7 +904,7 @@ interface FreeBedCellsProps {
  * stronger every 50 cm); each planting is one card over its cells inside the bed.
  */
 function FreeBedCells({
-  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt, seq,
+  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt, seq, pauseMarks,
 }: FreeBedCellsProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -1156,6 +1160,22 @@ function FreeBedCells({
           pathDrag.on ? "border-gray-500 bg-gray-400/30 dark:border-earth-300 dark:bg-earth-700/40" : "border-warning bg-warning/10",
         )}
         style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
+      />,
+    );
+  }
+
+  // Crop rotation: hatch where the family stood within its break, so a free spot shows before placing.
+  for (const [i, r] of (pauseMarks ?? []).entries()) {
+    children.push(
+      <div
+        key={`pause-${i}`}
+        data-pause-mark
+        aria-hidden="true"
+        className="pointer-events-none z-10"
+        style={{
+          gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}`,
+          backgroundImage: "repeating-linear-gradient(135deg, rgb(217 119 6 / 0.35) 0 3px, transparent 3px 9px)",
+        }}
       />,
     );
   }

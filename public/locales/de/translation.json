@@ -492,6 +492,7 @@
     "spots_other": "{{count}} Stellen",
     "legendGood": "Guter Nachbar daneben",
     "legendBad": "Ungünstiger Nachbar – Setzen möglich",
+    "legendPause": "Anbaupause der Familie",
     "legendConflict": "Farbige Kante mit Warnzeichen = ungünstige Nachbarn",
     "paletteTitle": "Pflanze wählen",
     "sheetPickHint": "Dann Felder im Beet antippen",
@@ -2393,7 +2394,8 @@
       "transplant": "Auspflanzen bis {{date}}",
       "plant_autumn": "Auspflanzen bis {{date}}",
       "sow_autumn": "Herbstsaat bis {{date}}",
-      "fitsBed": "Passt gut zu diesem Beet"
+      "fitsBed": "Passt gut zu diesem Beet",
+      "due": "{{feeder}} dran"
     }
   },
   "bedStats": {
