@@ -178,7 +178,9 @@ function valuesOf(d: Draft, initial: Draft): PlantFormValues {
 /** The standing time as stored; the first harvest year (1–5) only for plants that stay over the winter. */
 function standingFields(d: Draft): Pick<Plant, "standingYears" | "firstHarvestYear"> {
   const standingYears: Standing = d.standing === "permanent" ? "permanent" : Math.min(20, Math.max(1, Number(d.standing) || 1));
-  const firstHarvestYear = standingYears === 1 ? undefined : Math.min(5, Math.max(1, Number(d.firstHarvest) || 1));
+  // Never after the standing time (2 years, first harvest in year 5 would never be harvested).
+  const latest = standingYears === "permanent" ? 5 : Math.min(5, standingYears);
+  const firstHarvestYear = standingYears === 1 ? undefined : Math.min(latest, Math.max(1, Number(d.firstHarvest) || 1));
   return { standingYears, firstHarvestYear };
 }
 

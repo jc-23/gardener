@@ -174,6 +174,24 @@ export function harvestsFromPlanting(plant: Plant): boolean {
 }
 
 /**
+ * The harvest window that counts on `day`: in the planting year (or for annuals) planting date + days to maturity,
+ * cut at the frost. A plant that stays over the winter, from its first harvest year on, has the season window of
+ * that year (strawberries in their 2nd and 3rd year); before it none.
+ */
+function readyWindow(plant: Plant, planted: Date, day: Date, lastFrostDate: string, protection: number, autumnFrost: Date): { from: Date; ownEnd: Date; to: Date } | null {
+  const standingYear = day.getFullYear() - planted.getFullYear() + 1;
+  if (staysOverWinter(plant) && standingYear > 1) {
+    if (standingYear < firstHarvestYearOf(plant)) return null;
+    const season = getPhaseWindows(plant, seasonFrost(lastFrostDate, day), { frostProtectionWeeks: protection }).find((w) => w.phase === "harvest");
+    return season ? { from: season.start, ownEnd: season.end, to: season.end } : null;
+  }
+  if (!harvestsFromPlanting(plant)) return null;
+  const from = addDays(planted, plant.harvestDaysMin);
+  const ownEnd = addDays(planted, plant.harvestDaysMax);
+  return { from, ownEnd, to: harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection)) };
+}
+
+/**
  * Plantings whose harvest window (planting date + days to maturity) is open
  * on `now`, grouped per bed and crop. Continuous croppers stay open until the
  * autumn frost, shifted by the bed's frost protection. Only cells with a
@@ -195,12 +213,12 @@ export function getHarvestReady(
       for (const c of b.cells) {
         const planted = c.plantedDate ? toDate(c.plantedDate) : null;
         const plant = plantMap.get(c.plantId);
-        if (!planted || !plant || !harvestsFromPlanting(plant)) continue;
+        if (!planted || !plant) continue;
         // Crop sequences: a crop cleared already is gone (its ground has the next one).
         if (c.clearedDate && toDate(c.clearedDate)! <= day) continue;
-        const from = addDays(planted, plant.harvestDaysMin);
-        const ownEnd = addDays(planted, plant.harvestDaysMax);
-        const to = harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection));
+        const window = readyWindow(plant, planted, day, lastFrostDate, protection, autumnFrost);
+        if (!window) continue;
+        const { from, ownEnd, to } = window;
         // Cut off at the frost: never past it; otherwise three weeks' grace as late.
         const grace = to.getTime() !== ownEnd.getTime() ? 0 : HARVEST_GRACE_DAYS;
         // Window open, and at most three weeks past its end.

@@ -78,6 +78,12 @@ describe("standing time: harvest and how long a planting stands", async () => {
     expect(kale.map((h) => h.plantId)).toEqual(["palm_kale"]);
   });
 
+  it("from its first harvest year on, a strawberry is ready in the season window of the year", () => {
+    const g = garden([{ plantId: "strawberry", plantedDate: "2025-04-01" }]);
+    expect(getHarvestReady(g, plantMap, new Date(2026, 6, 15), "2026-05-18").map((h) => h.plantId)).toEqual(["strawberry"]);
+    expect(getHarvestReady(g, plantMap, new Date(2026, 2, 15), "2026-05-18")).toEqual([]);
+  });
+
   it("stands until the end of its last standing year; permanent crops have no end; a clearing date wins", () => {
     const at = (plantId: string, plantedDate: string, clearedDate?: string) =>
       standing({ cellX: 0, cellY: 0, plantId, plantedDate, clearedDate }, cat(plantId), season).end;

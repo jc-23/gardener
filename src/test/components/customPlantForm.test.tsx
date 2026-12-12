@@ -376,6 +376,17 @@ describe("CustomPlantForm standing time (Standzeit)", () => {
     expect(useStore.getState().customPlants).toEqual([{ ...byId("strawberry"), family: familyOf("strawberry") }]);
   });
 
+  it("the first harvest never lies after the standing time", async () => {
+    const user = userEvent.setup();
+    useStore.setState({ customPlants: [rhubarb] });
+    renderForm({ plant: rhubarb });
+    await user.selectOptions(standing(), "2");
+    await user.clear(firstHarvest()!);
+    await user.type(firstHarvest()!, "5");
+    await user.click(save());
+    expect(useStore.getState().customPlants[0]).toMatchObject({ standingYears: 2, firstHarvestYear: 2 });
+  });
+
   it("a changed standing time of a catalogue plant is stored", async () => {
     const user = userEvent.setup();
     renderForm({ plant: byId("palm_kale") });
