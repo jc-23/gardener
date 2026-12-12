@@ -135,11 +135,8 @@ export function GardenPlanner() {
   // Fall back to the first garden: a stale selection must not hide the beds.
   const activeGarden = gardens.find((g) => g.id === storedActiveGardenId) ?? gardens[0];
   const activeGardenId = activeGarden?.id ?? null;
-  // Compared in cm: free beds have 10 cm cells, grid beds the grid's.
-  const wide = useMemo(
-    () => wideBeds((activeGarden?.beds ?? []).map((b) => ({ id: b.id, width: b.width * cellSizeOf(b, gridCellSizeCm) }))),
-    [activeGarden?.beds, gridCellSizeCm],
-  );
+  // Wider than long: width and height share a cell size, so no conversion to cm.
+  const wide = useMemo(() => wideBeds(activeGarden?.beds ?? []), [activeGarden?.beds]);
 
   // The open bed lives in the URL (?bed=…) so the back button returns to the overview.
   const bedParam = searchParams.get("bed");
@@ -1871,7 +1868,7 @@ export function GardenPlanner() {
               </Card>
             ) : (
               <section aria-label={t("planner.bedsOverview")}>
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <ul className="grid gap-4 sm:grid-flow-row-dense sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {activeGarden.beds.map((bed) => (
                     // A much wider bed takes two columns, so its miniature keeps the scale of the others.
                     <li key={bed.id} className={wide.has(bed.id) ? "flex sm:col-span-2" : "flex"}>

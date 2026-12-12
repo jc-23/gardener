@@ -123,6 +123,28 @@ test("planner overview: a much wider bed takes two columns, its miniature keeps 
   expect(await miniWidth(2)).toBeGreaterThan((await miniWidth(0)) * 2.5);
 });
 
+test("planner overview: beds longer than wide stay in one column, four per row without gaps", async ({ page }) => {
+  // Tobi's eight beds after the split (free beds, 10-cm cells): Beet 4 is only 80 cm wide.
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem("gardener-storage")!);
+    stored.state.gardens[0].beds = [[14, 26], [13, 26], [18, 18], [8, 18], [16, 48], [12, 48], [16, 48], [12, 48]].map(([width, height], i) => ({
+      id: `bed-${i}`, name: `Bed ${i + 1}`, x: 0, y: 0, width, height, layout: "free", cellSizeCm: 10, cells: [], environmentType: "outdoor_bed",
+    }));
+    localStorage.setItem("gardener-storage", JSON.stringify(stored));
+  });
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await page.reload();
+  await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
+  const cards = page.getByRole("region", { name: "Beds" }).locator("article");
+  await expect(cards).toHaveCount(8);
+  const boxes = await Promise.all((await cards.all()).map(async (c) => (await c.boundingBox())!));
+  const tops = boxes.map((b) => Math.round(b.y));
+  expect(new Set(tops.slice(0, 4)).size).toBe(1);
+  expect(new Set(tops.slice(4)).size).toBe(1);
+  // Every card one column wide.
+  expect(Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width))).toBeLessThan(2);
+});
+
 test("planner: choose a plant, place it, then inspect the cell", async ({ page }) => {
   await page.getByRole("link", { name: /Garden Planner|Planner/i }).first().click();
   await page.getByRole("button", { name: /Add bed/i }).first().click();
