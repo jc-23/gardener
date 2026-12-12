@@ -381,6 +381,13 @@ export function GardenPlanner() {
     const c = now?.cells.find((p) => { const r = rectOf(p); return p.plantId === plantId && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
     return now && c ? pauseText(pauseOf(now, c), plantId) : null;
   }, [pauseText, pauseOf]);
+  // Plantings of the open bed that stand within their family's break: ⚠ on each, always (not only when chosen).
+  const pauseCells = useMemo(() => {
+    if (!advancedFeatures || !openBed || !activeGarden) return null;
+    const hits = bedPauseHits(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm);
+    if (hits.size === 0) return null;
+    return new Map([...hits].map(([c, hit]) => [`${c.cellX}-${c.cellY}`, `⚠ ${pauseText(hit, c.plantId)}`]));
+  }, [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, pauseText]);
   const bedAdvice = useMemo(() => (advancedFeatures && openBed && activeGarden
     ? adviseThisYear(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today)
     : null), [advancedFeatures, openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm, lastFrostDate, today]);
@@ -396,9 +403,9 @@ export function GardenPlanner() {
           previous: advice.previous[0] ? t(`planner.rotation.groups.${advice.previous[0][0]}`) : "–",
           previousYear: advice.previousYear,
         }) + (advice.matches === true ? " ✓" : advice.matches === false && advice.planned ? ` ⚠ ${t("planner.rotation.mismatch", { feeder: t(`planner.rotation.groups.${advice.planned}`) })}` : "");
-    const pauses = bedPauseHits(openBed, activeGarden, seasonArchives, plantMap, gridCellSizeCm).size;
+    const pauses = pauseCells?.size ?? 0;
     return pauses > 0 ? `${head} · ⚠ ${t("planner.rotation.editorPauses", { count: pauses })}` : head;
-  }, [advancedFeatures, openBed, activeGarden, bedAdvice, seasonArchives, plantMap, gridCellSizeCm, t]);
+  }, [advancedFeatures, openBed, activeGarden, bedAdvice, pauseCells, t]);
   // Before a tap: the plant being placed or moved, its break on this bed (whole bed: brassicas, peas) or the
   // ground where its family stood within the break (hatched in free beds).
   const shownPlantId = mode === "place" ? placingPlant?.id ?? null : mode === "move" ? movingCell?.plantId ?? null : null;
@@ -1616,6 +1623,7 @@ export function GardenPlanner() {
                 previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
                 pauseHint={previewPause}
                 pauseMarks={pauseMarks}
+                pauseCells={pauseCells}
                 rotationLine={rotationLine}
                 onTurn={pathMode ? undefined : toggleTurn}
                 turned={turned}

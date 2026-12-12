@@ -278,6 +278,8 @@ interface EditableGridProps {
   layers?: Layer[];
   /** Free beds, crop rotation: ground (cells) where the placed plant's family stood within its break, hatched. */
   pauseMarks?: Rect[] | null;
+  /** Crop rotation: plantings (key "x-y") that stand within their family's break, with the reason (⚠ on them). */
+  pauses?: Map<string, string> | null;
   /** Crop sequences: a badge was tapped; `key` as plantingKey. */
   onSelectKey?: (key: string) => void;
 }
@@ -361,7 +363,7 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey, pauseMarks = null }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey, pauseMarks = null, pauses = null }: EditableGridProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -413,6 +415,7 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           preview={preview}
           previewAt={previewAt}
           pauseMarks={pauseMarks}
+          pauses={pauses}
         />
       </div>
     );
@@ -426,17 +429,18 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
       const cell = isPath ? undefined : byKey.get(key);
       const plant = cell ? plantMap.get(cell.plantId) : undefined;
       const conflict = conflicts.get(key);
+      const pauseText = cell ? pauses?.get(key) ?? "" : "";
       const pos = t("planner.cellPosition", { row: y + 1, col: x + 1 });
       const name = plant ? getPlantName(plant.id) : "";
       const label = isPath
         ? `${t("planner.path")}, ${pos}`
         : plant
-          ? [name, cell?.variety, (cell?.perStation ?? 1) > 1 ? t("planner.stationSingle", { count: 1, n: formatNumber(cell?.perStation ?? 1) }) : "", pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : ""].filter(Boolean).join(", ")
+          ? [name, cell?.variety, (cell?.perStation ?? 1) > 1 ? t("planner.stationSingle", { count: 1, n: formatNumber(cell?.perStation ?? 1) }) : "", pos, conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "", pauseText].filter(Boolean).join(", ")
           : t("planner.emptyCell", { position: pos });
       const title = isPath
         ? t("planner.path")
         : plant
-          ? [name + (cell?.variety ? ` (${cell.variety})` : ""), conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "", cell?.notes ?? ""].filter(Boolean).join("\n")
+          ? [name + (cell?.variety ? ` (${cell.variety})` : ""), conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "", pauseText, cell?.notes ?? ""].filter(Boolean).join("\n")
           : pos;
       cells.push(
         <PlannerCell
@@ -452,7 +456,8 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, plantMap, ge
           isPath={isPath}
           mode={mode}
           hint={hints?.get(key)}
-          conflict={conflict}
+          // A break shows the same ⚠ (no edge: it is about the ground, not a neighbour).
+          conflict={conflict ?? (pauseText ? { sides: [], diagonal: false, partners: [] } : undefined)}
           selected={selectedKey === (cell && seqView ? plantingKey(bed, cell) : key)}
           moving={movingKey === (cell && seqView ? plantingKey(bed, cell) : key)}
           draggable={dragCells}
@@ -895,6 +900,7 @@ interface FreeBedCellsProps {
   preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
   previewAt: CellPos | null;
   pauseMarks?: Rect[] | null;
+  pauses?: Map<string, string> | null;
   /** Crop sequences: marks and badges of the chosen section; keys of shown plantings. */
   seq?: { view: SeqView; keyOf: (c: CellPlanting) => string; onSelectKey?: (key: string) => void };
 }
@@ -904,7 +910,7 @@ interface FreeBedCellsProps {
  * stronger every 50 cm); each planting is one card over its cells inside the bed.
  */
 function FreeBedCells({
-  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt, seq, pauseMarks,
+  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt, seq, pauseMarks, pauses,
 }: FreeBedCellsProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -1073,6 +1079,7 @@ function FreeBedCells({
     const tightText = tight ? t("planner.tooTight") : "";
     const conflict = conflicts.get(key);
     const conflictText = conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "";
+    const pauseText = pauses?.get(key) ?? "";
     const size = blockSizeText(t, c, cellCm, formatNumber);
     children.push(
       <BlockCard
@@ -1081,15 +1088,15 @@ function FreeBedCells({
         cell={c}
         plant={plant}
         name={name}
-        label={[name, c.variety, kindText, countText, tightText, conflictText].filter(Boolean).join(", ")}
-        title={[name + (c.variety ? ` (${c.variety})` : ""), [kindText, size, countText].filter(Boolean).join(" · "), tightText, conflictText, c.notes ?? ""].filter(Boolean).join("\n")}
+        label={[name, c.variety, kindText, countText, tightText, conflictText, pauseText].filter(Boolean).join(", ")}
+        title={[name + (c.variety ? ` (${c.variety})` : ""), [kindText, size, countText].filter(Boolean).join(" · "), tightText, conflictText, pauseText, c.notes ?? ""].filter(Boolean).join("\n")}
         bedWidth={bed.width}
         bedHeight={bed.height}
         cellCm={cellCm}
         plants={plants}
         tooTight={tight}
         airyRowTags={airyRowTags}
-        conflict={!!conflict}
+        conflict={!!conflict || !!pauseText}
         selected={selectedKey === pk}
         moving={movingKey === pk}
         draggable={dragCells}
