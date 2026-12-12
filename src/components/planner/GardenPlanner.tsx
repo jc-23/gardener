@@ -803,7 +803,7 @@ export function GardenPlanner() {
               </Card>
             ) : (
               <section aria-label={t("planner.bedsOverview")}>
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <ul className="grid gap-4 sm:grid-flow-row-dense sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {activeGarden.beds.map((bed) => (
                     // A much wider bed takes two columns, so its miniature keeps the scale of the others.
                     <li key={bed.id} className={wide.has(bed.id) ? "flex sm:col-span-2" : "flex"}>

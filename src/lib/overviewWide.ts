@@ -6,13 +6,12 @@ export const MINI_WIDTH_PX = 300;
 const CARD_GAP_PX = 16;
 
 /**
- * Beds that take two columns in the overview: more than 1.5 times as wide as the narrowest bed. Their miniature
- * then keeps roughly the scale of the others instead of shrinking its cells to fit one card.
+ * Beds that take two columns in the overview: wider than long (Tobi 12.12.2026, before: 1.5 times the narrowest bed,
+ * which made every bed wider than an 80-cm one span). A long bed fills one card by its height anyway; a wide one would
+ * shrink its cells to fit one card. Width and height share a cell size, so cells compare like cm.
  */
-export function wideBeds(beds: readonly Pick<Bed, "id" | "width">[]): Set<string> {
-  if (beds.length < 2) return new Set();
-  const narrowest = Math.min(...beds.map((b) => b.width));
-  return new Set(beds.filter((b) => b.width > narrowest * 1.5).map((b) => b.id));
+export function wideBeds(beds: readonly Pick<Bed, "id" | "width" | "height">[]): Set<string> {
+  return new Set(beds.filter((b) => b.width > b.height).map((b) => b.id));
 }
 
 /** The widest a miniature may get: one card, or two cards and the gap between them. */
