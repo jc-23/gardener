@@ -20,7 +20,9 @@ function withCatalogDefaults(plant: Plant): Plant {
     ? plant
     : { ...plant, harvestEndsAtFrost: builtin.harvestEndsAtFrost };
   const feeder = frost.feeder !== undefined || builtin.feeder === undefined ? frost : { ...frost, feeder: builtin.feeder };
-  return withCatalogDepths(feeder, builtin);
+  const standing = feeder.standingYears !== undefined || builtin.standingYears === undefined ? feeder : { ...feeder, standingYears: builtin.standingYears };
+  const first = standing.firstHarvestYear !== undefined || builtin.firstHarvestYear === undefined ? standing : { ...standing, firstHarvestYear: builtin.firstHarvestYear };
+  return withCatalogDepths(first, builtin);
 }
 
 export function usePlants(): Plant[] {
