@@ -25,10 +25,11 @@ interface Props {
   /** Season year: the card shows the section of today (crop sequences). */
   year?: number;
   onOpen: (bedId: string) => void;
-  onEdit: (bedId: string) => void;
-  onAutoFill: (bedId: string) => void;
-  onDuplicate: (bedId: string) => void;
-  onDelete: (bedId: string) => void;
+  /** Without the actions (a past season) the card has no menu. */
+  onEdit?: (bedId: string) => void;
+  onAutoFill?: (bedId: string) => void;
+  onDuplicate?: (bedId: string) => void;
+  onDelete?: (bedId: string) => void;
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
@@ -75,7 +76,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
             {[size, t(`planner.environmentTypes.${envType}`), t("season.plants", { count: bedPlantTotal(bed, plantMap, gridCellSizeCm) })].join(" · ")}
           </p>
         </div>
-        <div className="relative z-10 -mt-1 -mr-1">
+        {onEdit && onAutoFill && onDuplicate && onDelete && <div className="relative z-10 -mt-1 -mr-1">
           <Menu
             label={t("planner.bedActions", { name: bed.name })}
             items={[
@@ -88,7 +89,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
               { label: t("planner.deleteBed"), icon: Trash2, danger: true, onSelect: () => onDelete(bed.id) },
             ]}
           />
-        </div>
+        </div>}
       </div>
 
       <div className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>

@@ -19,6 +19,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonSwitch } from "@/hooks/useSeasonSwitch";
 import { useSpanOf } from "@/hooks/useSpanOf";
 import { bedSections, cropIdsAt, defaultSection, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, gridPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
@@ -49,6 +50,7 @@ import { findPlanting, plantingKey, plantingsAtCorner, refOf, refOfKey } from "@
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { CropRotation } from "./CropRotation";
+import { SeasonPicker } from "./SeasonPicker";
 import { PlantPalette } from "./PlantPalette";
 import { PrintBedLayout } from "./PrintBedLayout";
 import { BedOverviewCard } from "./BedOverviewCard";
@@ -107,13 +109,13 @@ export function GardenPlanner() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     gardens, storedActiveGardenId, addGarden, setActiveGarden, addBed, updateBed, deleteBed, deleteGarden,
-    setCell, updateCell, removeCell, togglePath, archiveSeason, seasonArchives, gridCellSizeCm, lastFrostDate,
+    setCell, updateCell, removeCell, togglePath, archiveSeason, gridCellSizeCm, lastFrostDate,
     duplicateGarden, duplicateBed, restoreBed, restoreGarden, placeBlock,
   } = useStore(useShallow((s) => ({
     gardens: s.gardens, storedActiveGardenId: s.activeGardenId, addGarden: s.addGarden, setActiveGarden: s.setActiveGarden,
     addBed: s.addBed, updateBed: s.updateBed, deleteBed: s.deleteBed, deleteGarden: s.deleteGarden, setCell: s.setCell,
     updateCell: s.updateCell, removeCell: s.removeCell, togglePath: s.togglePath, archiveSeason: s.archiveSeason,
-    seasonArchives: s.seasonArchives, gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate,
+    gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate,
     duplicateGarden: s.duplicateGarden, duplicateBed: s.duplicateBed, restoreBed: s.restoreBed, restoreGarden: s.restoreGarden,
     placeBlock: s.placeBlock,
   })));
@@ -1355,10 +1357,7 @@ export function GardenPlanner() {
   };
 
   // --- Derived for rendering -------------------------------------------------
-  const archives = useMemo(
-    () => seasonArchives.filter((a) => a.gardenId === activeGardenId).sort((a, b) => b.season.localeCompare(a.season)),
-    [seasonArchives, activeGardenId],
-  );
+  const { archives, seasons, goTo } = useSeasonSwitch();
   const totalPlants = activeGarden?.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) ?? 0;
   const inspectedCell = openBed && inspectKey ? findByKey(openBed, inspectKey) : undefined;
   const inspectedPlant = inspectedCell ? plantMap.get(inspectedCell.plantId) : undefined;
@@ -1488,6 +1487,7 @@ export function GardenPlanner() {
           description={headerDescription}
           actions={
             <>
+              {activeGarden && <SeasonPicker seasons={seasons} value={activeGarden.season} onChange={goTo} />}
               {canUndo && <IconButton icon={Undo2} label={t("planner.undo")} onClick={undo} />}
               {/* Primary first, overflow after it (same order as Aufgaben).
                   Not while a bed is open (it would add a sibling, not edit this one) or while the empty state offers the same button. */}
@@ -1720,6 +1720,7 @@ export function GardenPlanner() {
                 {archives.map((a) => (
                   <ListRow
                     key={`${a.gardenId}-${a.season}`}
+                    onClick={() => goTo(a.season)}
                     leading={<Archive size={18} aria-hidden="true" className="text-gray-500" />}
                     title={t("season.current", { year: a.season })}
                     meta={[t("season.beds", { count: a.beds.length }), t("season.plants", { count: a.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) })]}
