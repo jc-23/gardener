@@ -162,6 +162,29 @@ describe("free bed editor: plant counts on the cards", () => {
     expect(tag(tight.blocks()[0])).toHaveClass("top-0.5", "inset-x-0.5", "text-[11px]", "truncate");
   });
 
+  it("the tiles fill the row to both ends, the icons stay on their plants", async () => {
+    // Zoom 2: 40 px cells. Potato 35 cm apart in 120 cm: 3 plants (105 cm), 7.5 cm (30 px) left at each end.
+    const row: CellPlanting = { cellX: 0, cellY: 0, plantId: "potato", kind: "row", rowDir: "width", spanX: 12, spanY: 6 };
+    const ew = renderFreeGrid(await realI18n("de"), bed([row]), { zoom: 2 });
+    const box = (el: HTMLElement) => [el.style.left, el.style.width, el.style.paddingLeft, el.style.paddingRight];
+    // The card's content starts 2 px inside its cells.
+    expect([...ew.blocks()[0].querySelectorAll<HTMLElement>("[data-tile]")].map(box)).toEqual([
+      ["-2px", "170px", "30px", "0px"],
+      ["168px", "140px", "0px", "0px"],
+      ["308px", "170px", "0px", "30px"],
+    ]);
+    ew.unmount();
+    // North–south, a single plant: its tile takes the whole row.
+    const ns = renderFreeGrid(await realI18n("de"), bed([{ ...row, rowDir: "length", spanX: 6, spanY: 5 }]), { zoom: 2 });
+    const tile = ns.blocks()[0].querySelector<HTMLElement>("[data-tile]")!;
+    expect([tile.style.top, tile.style.height, tile.style.paddingTop, tile.style.paddingBottom]).toEqual(["-2px", "200px", "30px", "30px"]);
+    ns.unmount();
+    // Too small for tiles: the strip fills the row as well (garlic 15 cm apart in 110 cm leaves 2.5 cm at each end).
+    const strip = renderFreeGrid(await realI18n("de"), bed([{ ...row, plantId: "garlic", spanX: 11, spanY: 3 }]), { zoom: 0.5 });
+    const s = strip.blocks()[0].querySelector<HTMLElement>("[data-strip]")!;
+    expect([s.style.left, s.style.width]).toEqual(["-2px", "110px"]);
+  });
+
   it("an east–west row's tag depends on the row's height, not on how narrow its tiles are", async () => {
     // Garlic 15 cm apart, 30 cm row at zoom 1.5 (30 px cells): tiles 45 × 90 px, 31 px above the icon: one airy line.
     const garlic: CellPlanting = { cellX: 0, cellY: 0, plantId: "garlic", kind: "row", rowDir: "width", spanX: 12, spanY: 3, variety: "Flavor" };
