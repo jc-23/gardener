@@ -274,3 +274,16 @@ describe("„Davor …“: a crop before the selected one", () => {
     expect(before()).toBeDisabled();
   });
 });
+
+describe("planner for next year's season", () => {
+  it("the crop list shows the season's year, also without a crop sequence", () => {
+    const b: Bed = { id: "b7", name: "Beet 7", x: 0, y: 0, width: 2, height: 4, environmentType: "outdoor_bed", cells: [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2027-04-20", clearedDate: "2027-09-20" }] };
+    seed([b]);
+    useStore.setState((s) => ({ gardens: s.gardens.map((g) => ({ ...g, season: "2027" })) }));
+    const { container } = renderPlanner("b7");
+    const list = container.querySelector("[aria-labelledby='crops-b7']")!;
+    expect(list.querySelector("[data-stand]")).not.toBeNull();
+    // Today (December 2026) is not in the year shown.
+    expect(list.querySelector("[data-today]")).toBeNull();
+  });
+});

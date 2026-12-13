@@ -1785,6 +1785,7 @@ export function GardenPlanner() {
               <BedEditor
                 gardenId={activeGarden.id}
                 bed={openBed}
+                year={seqYear}
                 plantMap={plantMap}
                 gridCellSizeCm={gridCellSizeCm}
                 mode={mode}

@@ -37,6 +37,8 @@ const subscribeSm = (cb: () => void) => {
 interface Props {
   gardenId: string;
   bed: Bed;
+  /** The garden's season, shown in the crop list; default the current year. */
+  year?: number;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
   mode: GridMode;
@@ -186,7 +188,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
-    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
+    gardenId, bed, year, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
     selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, pauseHint = null, pauseMarks = null, pauseCells = null, rotationLine = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
@@ -535,7 +537,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           phones: there the same crops are one tap away in the grid. */}
       {bed.cells.length > 0 && (
         <div className="hidden @2xl:block">
-          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={sequence?.year}
+          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={year}
             section={sequence?.sections[sequence.selected]} onSelectMonth={sequence ? selectMonth : undefined} />
         </div>
       )}
