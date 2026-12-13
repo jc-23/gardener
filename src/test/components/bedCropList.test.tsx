@@ -126,3 +126,23 @@ describe("BedCropList with a crop sequence", () => {
     expect(document.querySelector("[data-section]")).toBeNull();
   });
 });
+
+describe("a past season", () => {
+  it("no today line and no „Ernte vorbei“: the year is over as a whole", () => {
+    vi.setSystemTime(new Date(2027, 5, 1, 12));
+    const { container } = show(bed([block(0, { plantedDate: "2026-05-20", clearedDate: "2026-09-01" })]), 2026, undefined, { past: true });
+    expect(container.querySelector("[data-today]")).toBeNull();
+    expect(screen.queryByText(/cropListLegend.today/)).toBeNull();
+    expect(screen.queryByText(/cropListHarvestOver|cropListHarvestLate/)).toBeNull();
+    expect(screen.getByText(/planner.cropListHarvest /)).toBeInTheDocument();
+    expect(screen.queryByText(/cropListUndated/)).toBeNull();
+  });
+  it("without a planting date it says that the times are the usual ones", () => {
+    show(bed([block(0, {})]), 2025, undefined, { past: true });
+    expect(screen.getByText(/planner.cropListUndated/)).toBeInTheDocument();
+  });
+  it("the season being planned says neither", () => {
+    show(bed([block(0, {})]), 2026);
+    expect(screen.queryByText(/planner.cropListUndated/)).toBeNull();
+  });
+});
