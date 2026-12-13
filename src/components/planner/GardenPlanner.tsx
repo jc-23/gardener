@@ -117,13 +117,13 @@ export function GardenPlanner() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     gardens, storedActiveGardenId, addGarden, setActiveGarden, addBed, updateBed, deleteBed, deleteGarden,
-    setCell, updateCell, removeCell, togglePath, archiveSeason, gridCellSizeCm, lastFrostDate,
+    setCell, updateCell, removeCell, togglePath, archiveSeason, seasonArchives, gridCellSizeCm, lastFrostDate,
     duplicateGarden, duplicateBed, restoreBed, restoreGarden, placeBlock,
   } = useStore(useShallow((s) => ({
     gardens: s.gardens, storedActiveGardenId: s.activeGardenId, addGarden: s.addGarden, setActiveGarden: s.setActiveGarden,
     addBed: s.addBed, updateBed: s.updateBed, deleteBed: s.deleteBed, deleteGarden: s.deleteGarden, setCell: s.setCell,
     updateCell: s.updateCell, removeCell: s.removeCell, togglePath: s.togglePath, archiveSeason: s.archiveSeason,
-    gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate,
+    seasonArchives: s.seasonArchives, gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate,
     duplicateGarden: s.duplicateGarden, duplicateBed: s.duplicateBed, restoreBed: s.restoreBed, restoreGarden: s.restoreGarden,
     placeBlock: s.placeBlock,
   })));

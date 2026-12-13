@@ -6,6 +6,7 @@ import { usePlantMap } from "@/hooks/usePlants";
 import { useSeasonSwitch } from "@/hooks/useSeasonSwitch";
 import { useStore } from "@/store";
 import { bedPlantTotal } from "@/lib/blocks";
+import { wideBeds } from "@/lib/overviewWide";
 import { neighbourSeasons, seasonDay } from "@/lib/seasonArchive";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -21,6 +22,7 @@ export function SeasonView() {
   const { garden, seasons, archive, bedId, goTo, openBed } = useSeasonSwitch();
   const season = archive?.season ?? "";
   const day = useMemo(() => seasonDay(season), [season]);
+  const wide = useMemo(() => wideBeds(archive?.beds ?? []), [archive]);
   if (!archive || !garden) return null;
 
   const bed = archive.beds.find((b) => b.id === bedId);
@@ -45,10 +47,10 @@ export function SeasonView() {
       ) : archive.beds.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("season.noBeds")}</p>
       ) : (
-        <ul aria-label={t("planner.bedsOverview")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul aria-label={t("planner.bedsOverview")} className="grid gap-4 sm:grid-flow-row-dense sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {archive.beds.map((b) => (
-            <li key={b.id} className="flex">
-              <BedOverviewCard bed={b} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} year={Number(season)} onOpen={openBed} />
+            <li key={b.id} className={wide.has(b.id) ? "flex sm:col-span-2" : "flex"}>
+              <BedOverviewCard bed={b} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} year={Number(season)} wide={wide.has(b.id)} onOpen={openBed} />
             </li>
           ))}
         </ul>

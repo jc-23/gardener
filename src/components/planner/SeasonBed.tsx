@@ -12,7 +12,7 @@ import { useStore } from "@/store";
 import { bedPlantTotal, cellSizeOf, isFreeBed, plantingAt } from "@/lib/blocks";
 import { findPlanting, plantingKey, refOfKey } from "@/lib/plantingRef";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
-import { bedSections, defaultSection, sectionLayers, showSequence } from "@/lib/sequence";
+import { bedSections, defaultSection, overlapDays, sectionLayers, showSequence } from "@/lib/sequence";
 import { bedHarvests } from "@/lib/seasonArchive";
 import { IconButton } from "@/components/ui/IconButton";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
@@ -64,8 +64,11 @@ export function SeasonBed({ bed, season, gardenId, older, newer, onSeason, onBac
   const section = sections?.[index];
   const layers = useMemo(() => (section ? sectionLayers(bed, section, year, spanOf) : undefined), [bed, section, year, spanOf]);
   const conflicts = useMemo(
-    () => getCellConflicts(analyzeNeighbours(layers ? { ...bed, cells: layers.map((l) => l.planting) } : bed, plantMap).conflicts),
-    [bed, layers, plantMap],
+    () => getCellConflicts((layers
+      // With a crop sequence only plantings that stand at the same time are neighbours.
+      ? analyzeNeighbours({ ...bed, cells: layers.map((l) => l.planting) }, plantMap, (a, b) => overlapDays(spanOf(a), spanOf(b)) > 0)
+      : analyzeNeighbours(bed, plantMap)).conflicts),
+    [bed, layers, plantMap, spanOf],
   );
   const harvested = useMemo(() => bedHarvests(harvests, gardenId, bed.id, season), [harvests, gardenId, bed.id, season]);
 
