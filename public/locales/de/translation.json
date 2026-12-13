@@ -1563,7 +1563,7 @@
     "spacing": "Abstand",
     "position": "Platz",
     "cleared": "Geräumt",
-    "harvestWindow": "Erntefenster",
+    "harvestWindow": "Erntefenster (berechnet)",
     "notes": "Notiz",
     "noPlantedDate": "Kein Pflanzdatum erfasst",
     "tapHint": "Wähle eine Pflanzung im Beet, um ihre Daten zu sehen.",

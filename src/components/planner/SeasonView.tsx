@@ -41,7 +41,7 @@ export function SeasonView() {
         <Button size="sm" variant="secondary" onClick={() => goTo(garden.season)}>{t("season.back", { year: garden.season })}</Button>
       </div>
       {bed ? (
-        <SeasonBed key={`${season}|${bed.id}`} bed={bed} season={season} gardenId={garden.id} {...neighbourSeasons(seasons, season)} onSeason={goTo} onBack={() => openBed(null)} />
+        <SeasonBed bed={bed} season={season} gardenId={garden.id} {...neighbourSeasons(seasons, season)} onSeason={goTo} onBack={() => openBed(null)} />
       ) : archive.beds.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("season.noBeds")}</p>
       ) : (

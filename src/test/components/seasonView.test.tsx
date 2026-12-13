@@ -78,6 +78,15 @@ describe("choosing a season", () => {
     await userEvent.selectOptions(picker(), "2027");
     expect([where().get("season"), where().get("bed")]).toEqual([null, "2"]);
   });
+  it("leafing through the years keeps the keyboard focus and drops the chosen planting", async () => {
+    useStore.setState((s) => ({ seasonArchives: [...s.seasonArchives, archive("2024", [free("2", [leek])])] }));
+    const { container } = show("?season=2026&bed=2");
+    tap(container, 0, 0);
+    await userEvent.click(screen.getByRole("button", { name: /season.older/ }));
+    expect(where().get("season")).toBe("2025");
+    expect(screen.getByRole("button", { name: /season.older/ })).toHaveFocus();
+    expect(screen.queryByRole("region", { name: /planner.inspectorLabel/ })).toBeNull();
+  });
   it("a bed the season does not have falls back to its overview", async () => {
     show("?season=2026&bed=3");
     await userEvent.selectOptions(picker(), "2025");

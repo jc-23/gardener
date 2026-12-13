@@ -2,11 +2,14 @@ import { toDate } from "@/lib/format";
 import type { Garden, SeasonArchive } from "@/types/garden";
 import type { HarvestEntry } from "@/types/harvest";
 
-/** The garden's archived seasons, newest first; several archives of one year (backups): the latest counts. */
+/**
+ * The garden's archived seasons, newest first; several archives of one year (backups): the latest counts.
+ * One without a year as its season (a hand-edited backup) has no calendar to show.
+ */
 export function pastSeasons(archives: SeasonArchive[], garden: Pick<Garden, "id" | "season">): SeasonArchive[] {
   const bySeason = new Map<string, SeasonArchive>();
   for (const a of archives) {
-    if (a.gardenId !== garden.id || a.season === garden.season) continue;
+    if (a.gardenId !== garden.id || a.season === garden.season || !/^\d{4}$/.test(a.season)) continue;
     const best = bySeason.get(a.season);
     if (!best || Date.parse(a.archivedAt) > Date.parse(best.archivedAt)) bySeason.set(a.season, a);
   }

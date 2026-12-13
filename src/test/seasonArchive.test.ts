@@ -21,6 +21,12 @@ describe("pastSeasons", () => {
   });
 });
 
+describe("pastSeasons, odd data", () => {
+  it("an archive whose season is no year cannot be shown", () => {
+    expect(pastSeasons([archive("Sommer"), archive(""), archive("2026")], garden).map((a) => a.season)).toEqual(["2026"]);
+  });
+});
+
 describe("seasonDay", () => {
   it("is the last day of the season", () => {
     const d = seasonDay("2026");

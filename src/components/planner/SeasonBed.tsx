@@ -47,6 +47,14 @@ export function SeasonBed({ bed, season, gardenId, older, newer, onSeason, onBac
   const harvests = useStore((s) => s.harvests);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [pick, setPick] = useState<number | null>(null);
+  // Another year or bed starts without a choice. Not a `key`: remounting would take the focus off ‹ and ›.
+  const shownBed = `${season}|${bed.id}`;
+  const [prevShown, setPrevShown] = useState(shownBed);
+  if (prevShown !== shownBed) {
+    setPrevShown(shownBed);
+    setSelectedKey(null);
+    setPick(null);
+  }
 
   const spanOf = useSpanOf(bed, plantMap);
   const sections = useMemo(() => (showSequence(bed) ? bedSections(bed, spanOf, year) : null), [bed, spanOf, year]);

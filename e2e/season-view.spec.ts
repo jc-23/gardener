@@ -64,8 +64,11 @@ test("look at last year's bed, then back to the running season", async ({ page }
 test("phone: the planting's data open in a sheet, nothing overflows", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await expect(page.getByLabel("Saison wählen")).toBeVisible();
+  expect(await fits()).toBe(true);
   await page.goto("/#/planner?season=2026&bed=b2");
   await page.locator("[data-bed-grid] [data-block]").first().click();
   await expect(page.locator("[data-season-sheet]").getByText("Sehr ertragreich")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await fits()).toBe(true);
 });

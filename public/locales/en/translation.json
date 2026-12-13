@@ -1563,7 +1563,7 @@
     "spacing": "Spacing",
     "position": "Position",
     "cleared": "Cleared",
-    "harvestWindow": "Harvest window",
+    "harvestWindow": "Harvest window (calculated)",
     "notes": "Note",
     "noPlantedDate": "No planting date recorded",
     "tapHint": "Choose a planting in the bed to see its details.",
