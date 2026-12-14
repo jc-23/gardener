@@ -136,6 +136,37 @@ describe("place settings", () => {
     expect(settings()).toBeNull();
   });
 
+  it("the row length survives a change made while it is cut to a narrow bed", async () => {
+    const { radio, settings } = renderPlanner("narrow", "potato");
+    const field = (name: string) => within(settings()!).getByLabelText(name);
+    await userEvent.click(radio("planner.kindRow"));
+    await userEvent.clear(field("planner.rowLength"));
+    await userEvent.type(field("planner.rowLength"), "200{Enter}");
+    await userEvent.click(radio("planner.dirWidth"));
+    await userEvent.clear(field("planner.blockWidth"));
+    await userEvent.type(field("planner.blockWidth"), "60{Enter}");
+    expect(field("planner.rowLength")).toHaveValue(80);
+    await userEvent.click(radio("planner.dirLength"));
+    expect(field("planner.rowLength")).toHaveValue(200);
+    expect(field("planner.blockWidth")).toHaveValue(60);
+  });
+
+  it("a single at the south edge stays selected when the row moves up; undo selects it again", async () => {
+    const { tap, grid, container } = renderPlanner("big", "potato");
+    await tap(5, 27);
+    const before = bedNow("big").cells[0];
+    await userEvent.click(grid().querySelector<HTMLElement>("[data-block]")!);
+    const aside = container.querySelector<HTMLElement>("aside")!;
+    await userEvent.click(within(aside).getByRole("radio", { name: "planner.kindRow" }));
+    expect(bedNow("big").cells[0].cellY).toBeLessThan(before.cellY);
+    expect(grid().querySelector("[data-block]")).toHaveAttribute("aria-pressed", "true");
+    expect(within(aside).getByRole("radio", { name: "planner.kindRow" })).toBeChecked();
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(bedNow("big").cells[0]).toEqual(before);
+    expect(grid().querySelector("[data-block]")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("the selected row shows its direction", async () => {
     const { radio, tap, grid } = renderPlanner("big", "potato");
     await userEvent.click(radio("planner.kindRow"));

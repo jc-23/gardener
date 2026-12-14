@@ -39,6 +39,11 @@ export function PlaceSettings({ bed, plant, name, draft, form, onChange, hideTit
   const empty = useMemo<Bed>(() => ({ ...bed, cells: [], paths: [] }), [bed]);
   // A row turned across a narrow bed is shown as long as it can get there; the draft keeps its length.
   const cell = rowCutToBed(bed, draft);
+  /** A change made to the cut row: the draft keeps its full length unless the length itself was changed. */
+  const keepLength = (next: CellPlanting): CellPlanting => {
+    if (kindOf(draft) !== "row" || rowLengthCells(next) !== rowLengthCells(cell)) return next;
+    return draft.rowDir === "width" ? { ...next, spanX: draft.spanX } : { ...next, spanY: draft.spanY };
+  };
   return (
     <section data-place-settings aria-label={t("planner.placeSettings")} className="mb-4 border-b border-gray-200 pb-4 dark:border-white/10">
       {!hideTitle && <h2 className="mb-3 truncate text-base font-semibold text-gray-900 dark:text-gray-100">{t("planner.placing", { plant: name })}</h2>}
@@ -47,10 +52,10 @@ export function PlaceSettings({ bed, plant, name, draft, form, onChange, hideTit
         bed={empty}
         cell={cell}
         plant={plant}
-        onResize={(r) => onChange({ ...draft, cellX: r.x, cellY: r.y, spanX: r.w, spanY: r.h })}
+        onResize={(r) => onChange(keepLength({ ...draft, cellX: r.x, cellY: r.y, spanX: r.w, spanY: r.h }))}
         onRotate={() => onChange(turnDraft(draft))}
         onKind={(kind) => { if (kind !== "group") onChange(newDraft(bed, plant, { ...formOf(bed, draft, form), kind }, draft)); }}
-        onSpacing={(updates) => onChange(refitSpacing(empty, cell, updates, plant))}
+        onSpacing={(updates) => onChange(keepLength(refitSpacing(empty, cell, updates, plant)))}
         shownHint={hint}
         onSizeHint={setHint}
       />

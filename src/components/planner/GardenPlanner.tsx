@@ -699,7 +699,8 @@ export function GardenPlanner() {
 
   /**
    * Free beds: one change of the planting at `at` (with its plant). Refused (`false`): a hint
-   * toast, nothing changes. Otherwise one undo step back to the cells before.
+   * toast, nothing changes. Otherwise one undo step back to the cells before. A planting that moves
+   * into the bed by the change (a row at the edge) gets a new key: it stays selected, also after the undo.
    */
   const changeBlock = useCallback((at: CellPos, label: string, change: (gid: string, bedId: string, plant: Plant) => boolean, noFitKey?: string) => {
     const bed = openBed;
@@ -713,8 +714,18 @@ export function GardenPlanner() {
       if (noFitKey) toast(t(noFitKey), "warning");
       return;
     }
-    pushUndo({ label, undo: () => useStore.getState().updateBed(gid, bed.id, { cells: before }) });
-  }, [openBed, activeGardenId, plantMap, pushUndo, toast, t]);
+    // The store changes the planting in its place of the list.
+    const after = bedNow(gid, bed.id);
+    const changed = after?.cells[before.indexOf(block!)];
+    const oldKey = plantingKey(bed, block!);
+    const newKey = after && changed ? plantingKey(after, changed) : oldKey;
+    const follow = (from: string, to: string) => setInspectKey((key) => (key === from ? to : key));
+    follow(oldKey, newKey);
+    pushUndo({ label, undo: () => {
+      useStore.getState().updateBed(gid, bed.id, { cells: before });
+      follow(newKey, oldKey);
+    } });
+  }, [openBed, activeGardenId, plantMap, pushUndo, toast, t, setInspectKey]);
 
   /** Free beds: turns the planting at `at` (inspector, or the button at the planting); its top-left stays. */
   const handleRotate = useCallback((at: CellPos) => {
