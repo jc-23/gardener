@@ -68,7 +68,7 @@ test("today keeps to the running season and opens its bed there", async ({ page 
   await expect(page).toHaveURL(/season=2026&bed=b1/);
 });
 
-test("harvests by season; January starts empty", async ({ page }) => {
+test("the harvest log shows one season", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page, "2026-12-14T12:00:00", "/harvest");
   const log = page.getByRole("region", { name: "Protokoll" });
@@ -76,7 +76,15 @@ test("harvests by season; January starts empty", async ({ page }) => {
   await expect(log.getByText("Mais")).toHaveCount(0);
   await picker(page).selectOption("2025");
   await expect(log.getByText("Mais")).toBeVisible();
-  await seed(page, "2027-01-01T09:00:00", "/harvest");
+});
+
+test("on 1 January the harvest log starts a new season and leads back to the last", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page, "2026-12-31T20:00:00", "/harvest");
+  const log = page.getByRole("region", { name: "Protokoll" });
+  await expect(log.getByText("Zucchini")).toBeVisible();
+  await page.clock.setFixedTime(new Date("2027-01-01T09:00:00"));
+  await page.reload();
   await expect(page.getByText("2027 noch keine Ernte erfasst")).toBeVisible();
   await page.getByRole("button", { name: "Zur Saison 2026" }).click();
   await expect(log.getByText("Zucchini")).toBeVisible();
