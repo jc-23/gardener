@@ -605,6 +605,8 @@
       "thisYear": "{{year}} dran:",
       "match": "passt",
       "mismatch": "geplant: {{feeder}}",
+      "share": "{{percent}} der bepflanzten Fläche",
+      "shareTimed": "Anteile nach Fläche und Standzeit",
       "previousYear": "{{year}}",
       "planned": "{{year}} geplant",
       "notInArchive": "Nicht im Archiv {{year}}",

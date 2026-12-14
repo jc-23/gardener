@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Garden, SeasonArchive } from "@/types/garden";
 import { familyColors, type PlantFamily } from "@/data/plantFamilies";
@@ -128,7 +128,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
                     testId="rotation-previous" label={t("planner.rotation.previousYear", { year: advice.previousYear })} feeder={advice.previous[0]?.[0]}
                     families={advice.previousFamilies} details={advice.previousDetails} inM2={advice.previousFree} family={family}
                   />
-                  {families.length > 0 && <FamilyBar testId="rotation-planned" label={t("planner.rotation.planned", { year: advice.year })} families={families} details={details} inM2={isFreeBed(bed)} family={family} thin />}
+                  {families.length > 0 && <FamilyBar testId="rotation-planned" label={t("planner.rotation.planned", { year: advice.year })} feeder={advice.planned ?? undefined} families={families} details={details} inM2={isFreeBed(bed)} family={family} thin />}
                 </>
               ) : (
                 <FamilyBar families={families} details={details} inM2={isFreeBed(bed)} family={family} />
@@ -160,16 +160,25 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
 });
 
 /**
- * A bed's families as a bar with legend: demand and ground of each. `label` names the year, `feeder` what the bed was
- * that year, `thin` for the second (planned) bar.
+ * A bed's families as a bar with legend: demand and ground of each. `label` names the year, `feeder` the bed's demand
+ * that year, `thin` for the second (planned) bar. Pointing at a segment or legend entry lists the family's plants.
  */
 function FamilyBar({ label, feeder, families, details, inM2, family, thin = false, testId }: {
   label?: string; feeder?: RotationFeeder; families: Array<[PlantFamily, number]>; details: Map<PlantFamily, FamilyDetail>; inM2: boolean;
   family: (f: PlantFamily) => string; thin?: boolean; testId?: string;
 }) {
   const { t } = useTranslation();
-  const { formatArea } = useFormat();
+  const { formatArea, formatPercent } = useFormat();
+  const getPlantName = usePlantName();
+  const tipId = useId();
+  const [active, setActive] = useState<PlantFamily | null>(null);
   const planted = families.reduce((s, [, w]) => s + w, 0);
+  const size = (n: number) => (inM2 ? formatArea(n) : t("shell.command.cellCount", { count: n }));
+  const index = families.findIndex(([f]) => f === active);
+  const detail = active ? details.get(active) : undefined;
+  // The tooltip sits above the middle of its segment, shifted by that same share so it never leaves the bar's width.
+  const middle = index < 0 || planted <= 0 ? 0 : ((families.slice(0, index).reduce((s, [, w]) => s + w, 0) + families[index][1] / 2) / planted) * 100;
+  const hover = (f: PlantFamily) => ({ onMouseEnter: () => setActive(f), onMouseLeave: () => setActive(null) });
   return (
     <div className="mb-2" data-testid={testId}>
       {label && (
@@ -177,23 +186,61 @@ function FamilyBar({ label, feeder, families, details, inM2, family, thin = fals
           {label}{feeder && <> · <span className="text-gray-900 dark:text-gray-100">{t(`planner.rotation.groups.${feeder}`)}</span></>}
         </p>
       )}
-      {planted > 0 && (
-        <div className={`mb-1.5 flex ${thin ? "h-1.5" : "h-2.5"} gap-0.5 overflow-hidden rounded-full`} aria-hidden="true">
-          {families.map(([f, count]) => (
-            <div key={f} className="h-full first:rounded-l-full last:rounded-r-full dark:opacity-85" style={{ width: `${(count / planted) * 100}%`, backgroundColor: familyColors[f] }} />
-          ))}
-        </div>
-      )}
+      <div className="relative">
+        {planted > 0 && (
+          // Taller than the bar it draws, so the thin one is easy to point at.
+          <div className="-mt-1 mb-0.5 flex gap-0.5" aria-hidden="true">
+            {families.map(([f, count]) => (
+              <div key={f} data-testid={`segment-${f}`} className="group py-1" style={{ width: `${(count / planted) * 100}%` }} {...hover(f)}>
+                <div className={`${thin ? "h-1.5" : "h-2.5"} group-first:rounded-l-full group-last:rounded-r-full dark:opacity-85`} style={{ backgroundColor: familyColors[f] }} />
+              </div>
+            ))}
+          </div>
+        )}
+        {active && detail && planted > 0 && (
+          <div
+            id={tipId} role="tooltip"
+            className="pointer-events-none absolute bottom-full z-20 w-max max-w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-lg dark:border-white/10 dark:bg-gray-800 dark:text-gray-200"
+            style={{ left: `${middle}%`, transform: `translateX(-${middle}%)` }}
+          >
+            <p className="mb-1 font-medium text-gray-900 dark:text-gray-100">
+              {family(active)} · {t("planner.rotation.share", { percent: formatPercent(families[index][1] / planted) })}
+            </p>
+            <ul className="space-y-0.5">
+              {detail.plants.map((p) => (
+                <li key={p.plantId} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate">{getPlantName(p.plantId)}</span>
+                  {p.feeder && <FeederIcon feeder={p.feeder} />}
+                  <span className="text-right tabular-nums text-gray-500 dark:text-gray-400">{size(p.size)}</span>
+                  <span className="w-10 text-right font-medium tabular-nums">{formatPercent(p.weight / planted)}</span>
+                </li>
+              ))}
+            </ul>
+            {timed(families, details) && <p className="mt-1 text-gray-500 dark:text-gray-400">{t("planner.rotation.shareTimed")}</p>}
+          </div>
+        )}
+      </div>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
         {families.map(([f]) => (
-          <li key={f} className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full" style={{ backgroundColor: familyColors[f] }} aria-hidden="true" />
-            {family(f)}
-            {details.get(f)?.feeders.map((x) => <FeederIcon key={x} feeder={x} />)}
-            <span className="tabular-nums text-gray-500">{inM2 ? formatArea(details.get(f)?.size ?? 0) : t("shell.command.cellCount", { count: details.get(f)?.size ?? 0 })}</span>
+          <li key={f}>
+            <button
+              type="button" className="inline-flex cursor-default items-center gap-1.5 rounded-sm" aria-describedby={active === f ? tipId : undefined}
+              {...hover(f)} onFocus={() => setActive(f)} onBlur={() => setActive(null)} onClick={() => setActive(f)}
+              onKeyDown={(e) => { if (e.key === "Escape") setActive(null); }}
+            >
+              <span className="size-2 rounded-full" style={{ backgroundColor: familyColors[f] }} aria-hidden="true" />
+              {family(f)}
+              {details.get(f)?.feeders.map((x) => <FeederIcon key={x} feeder={x} />)}
+              <span className="tabular-nums text-gray-500">{size(details.get(f)?.size ?? 0)}</span>
+            </button>
           </li>
         ))}
       </ul>
     </div>
   );
+}
+
+/** Crops after each other: shares count ground times standing time, so they differ from the plain ground. */
+function timed(families: Array<[PlantFamily, number]>, details: Map<PlantFamily, FamilyDetail>): boolean {
+  return families.some(([f, w]) => Math.abs(w - (details.get(f)?.size ?? w)) > 0.001);
 }
