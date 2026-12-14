@@ -478,6 +478,13 @@ describe("inspector: size by hand (advanced features)", () => {
     expect(kohlNow()).toMatchObject({ cellX: 3, cellY: 5, spanX: 7, spanY: 8 });
   });
 
+  it("Originalmaße sits in the minimum-size line, not as a button of its own", async () => {
+    seed([{ ...kohl, spanX: 7, spanY: 8 }, lettuce]);
+    await selectKohl();
+    const reset = screen.getByRole("button", { name: /Originalmaße/ });
+    expect(reset.closest("p")).toHaveTextContent(/Mindestens .* · einsparbar/);
+  });
+
   it("Originalmaße without room around it: nothing changes, with a hint", async () => {
     const wall = (x: number, y: number, w: number, h: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: h });
     seed([{ ...kohl, spanY: 5 }, wall(0, 0, 12, 5), wall(0, 10, 12, 10), wall(0, 5, 3, 5), wall(8, 5, 4, 5)]);
@@ -502,7 +509,8 @@ describe("inspector: size by hand (advanced features)", () => {
     view.unmount();
     seed([{ ...kohl, spanX: 4, spanY: 5 }, lettuce]);
     await selectKohl();
-    expect(screen.getByText("Auf Mindestgröße")).toBeInTheDocument();
+    // Smaller than the plant needs: the line also offers the way back.
+    expect(screen.getByText(/^Auf Mindestgröße/)).toHaveTextContent("Auf Mindestgröße · Originalmaße");
   });
 
   it("without the setting: no width or length field", async () => {
