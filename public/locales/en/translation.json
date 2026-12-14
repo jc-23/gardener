@@ -494,6 +494,8 @@
     "dirLength": "Along the bed",
     "dirWidth": "Across the bed",
     "sizeCm": "{{w}} × {{h}} cm",
+    "lengthCm": "{{cm}} cm",
+    "placeSettings": "Settings for the next planting",
     "stationSingle_one": "{{count}} clump of {{n}} plants",
     "stationSingle_other": "{{count}} clump of {{n}} plants",
     "stationRow_one": "{{count}} clump of {{n}} = {{total}} plants",

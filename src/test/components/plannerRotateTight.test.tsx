@@ -77,13 +77,13 @@ describe("turning before placing", () => {
     expect(screen.queryByRole("button", { name: "planner.rotatePreview" })).not.toBeInTheDocument();
   });
 
-  it("the turn ends with the mode", async () => {
+  it("the direction stays for the next plant of the same bed", async () => {
     const { tap } = renderPlanner("big", "pumpkin");
     await userEvent.keyboard("r");
     await userEvent.keyboard("{Escape}");
     await pickPumpkin();
     await tap(15, 15);
-    expect(bedNow("big").cells[0]).toMatchObject({ rowDir: "length", spanX: 10, spanY: 20 });
+    expect(bedNow("big").cells[0]).toMatchObject({ rowDir: "width", spanX: 20, spanY: 10 });
   });
 
   it("only turned it fits: red before R, set after", async () => {

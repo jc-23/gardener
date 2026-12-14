@@ -864,17 +864,19 @@ describe("rotate, kind and spacing (inspector)", () => {
     const { blocks } = renderWithToasts();
     await userEvent.click(blocks()[0]);
     await userEvent.click(radio("planner.kindRow"));
-    expect(cabbageNow()).toMatchObject({ cellX: 2, cellY: 3, kind: "row", rowDir: "length", spanX: 6, spanY: 6 });
+    expect(cabbageNow()).toMatchObject({ cellX: 2, cellY: 3, kind: "row", rowDir: "length", spanX: 6, spanY: 10 });
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(cabbageNow()).toEqual(cabbageBlock);
   });
 
   it("single → row without room: unchanged, hint 'Als Reihe …'", async () => {
-    seed([{ ...freeBed, cells: [cabbageBlock, lettuce] }]);
+    // Set too tight (40 cm wide) with the lettuce right beside it: not even one station of a row fits.
+    const tight: CellPlanting = { ...cabbageBlock, spanX: 4 };
+    seed([{ ...freeBed, cells: [tight, { ...lettuce, cellX: 6 }] }]);
     const { blocks } = renderWithToasts();
     await userEvent.click(blocks()[0]);
     await userEvent.click(radio("planner.kindRow"));
-    expect(cabbageNow()).toEqual(cabbageBlock);
+    expect(cabbageNow()).toEqual(tight);
     expect(await screen.findByText("planner.kindNoFitRow")).toBeInTheDocument();
   });
 

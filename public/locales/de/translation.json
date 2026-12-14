@@ -494,6 +494,8 @@
     "dirLength": "Längs",
     "dirWidth": "Quer",
     "sizeCm": "{{w}} × {{h}} cm",
+    "lengthCm": "{{cm}} cm",
+    "placeSettings": "Einstellungen für die nächste Pflanzung",
     "stationSingle_one": "{{count}} Horst à {{n}} Pflanzen",
     "stationSingle_other": "{{count}} Horst à {{n}} Pflanzen",
     "stationRow_one": "{{count}} Horst à {{n}} = {{total}} Pflanzen",
