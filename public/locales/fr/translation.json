@@ -597,6 +597,8 @@
       "thisYear": "À faire en {{year}} :",
       "match": "convient",
       "mismatch": "prévu : {{feeder}}",
+      "share": "{{percent}} de la surface plantée",
+      "shareTimed": "Parts selon la surface et le temps en place",
       "previousYear": "{{year}}",
       "planned": "{{year}} prévu",
       "notInArchive": "Absent de l’archive {{year}}",

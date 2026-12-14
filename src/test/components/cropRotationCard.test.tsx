@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { CropRotation } from "@/components/planner/CropRotation";
 import { useStore } from "@/store";
 import type { Bed, CellPlanting, Garden, SeasonArchive } from "@/types/garden";
@@ -62,6 +62,28 @@ describe("crop rotation card for this year", () => {
     unmount();
     render(<CropRotation garden={garden([bed("b1", [["carrot", 3]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
     expect(row("b1")).not.toHaveTextContent("m²");
+  });
+
+  it("the plan names its demand too", () => {
+    render(<CropRotation garden={garden([bed("b1", [["cabbage", 3], ["carrot", 1]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
+    expect(within(row("b1")).getByTestId("rotation-planned")).toHaveTextContent("planner.rotation.planned · planner.rotation.groups.heavy");
+  });
+
+  it("a family's segment and legend entry tell its plants with their share", () => {
+    render(<CropRotation garden={garden([bed("b1", [["cucumber", 1], ["zucchini", 3], ["carrot", 4]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
+    const bar = within(within(row("b1")).getByTestId("rotation-planned"));
+    const lines = () => within(bar.getByRole("tooltip")).getAllByRole("listitem").map((l) => l.textContent!.replace(/\s/g, " "));
+    expect(bar.queryByRole("tooltip")).toBeNull();
+    fireEvent.mouseEnter(bar.getByTestId("segment-cucurbitaceae"));
+    expect(lines()).toEqual([expect.stringMatching(/zucchini.*38 ?%/), expect.stringMatching(/cucumber.*13 ?%/)]);
+    fireEvent.mouseLeave(bar.getByTestId("segment-cucurbitaceae"));
+    expect(bar.queryByRole("tooltip")).toBeNull();
+    const entry = bar.getByRole("button", { name: /families\.apiaceae/ });
+    fireEvent.focus(entry);
+    expect(lines()).toEqual([expect.stringMatching(/carrot.*50 ?%/)]);
+    expect(entry).toHaveAttribute("aria-describedby", bar.getByRole("tooltip").id);
+    fireEvent.keyDown(entry, { key: "Escape" });
+    expect(bar.queryByRole("tooltip")).toBeNull();
   });
 
   it("without an archive the card works as before (next year)", () => {
