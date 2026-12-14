@@ -36,7 +36,8 @@ export function Input({ label, optional, hint, error, wrapperClassName, unit, st
 
   return (
     <Field id={inputId} label={labelNode} optional={optional} hint={hint} error={error} className={wrapperClassName}>
-      <div className="relative">
+      {/* Positioned only for the unit: else it would cover an icon a caller places over the field (search). */}
+      <div className={shownUnit ? "relative" : undefined}>
         <input
           id={inputId}
           type={type}

@@ -28,6 +28,11 @@ describe("Input unit", () => {
     expect(label).not.toHaveTextContent("common.optionalWord");
   });
 
+  it("without a unit its frame is not positioned: an icon placed over the field before it stays visible", () => {
+    const { container } = render(<Input label="Pflanzen suchen" type="search" />);
+    expect(container.querySelector("input")!.parentElement).not.toHaveClass("relative");
+  });
+
   it("unit prop overrides, null turns detection off", () => {
     const { container, rerender } = render(<Input label="Tiefe" unit="cm" />);
     expect(container.querySelector("[data-unit]")).toHaveTextContent("cm");
