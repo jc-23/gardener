@@ -502,6 +502,8 @@
     "dirLength": "En long",
     "dirWidth": "En travers",
     "sizeCm": "{{w}} × {{h}} cm",
+    "lengthCm": "{{cm}} cm",
+    "placeSettings": "Réglages de la prochaine plantation",
     "stationSingle_one": "{{count}} poquet de {{n}} plantes",
     "stationSingle_many": "{{count}} poquet de {{n}} plantes",
     "stationSingle_other": "{{count}} poquet de {{n}} plantes",

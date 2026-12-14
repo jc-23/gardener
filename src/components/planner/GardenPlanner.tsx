@@ -14,7 +14,7 @@ import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { FREE_CELL_CM, atNeedSize, bedPlantTotal, canRotate, cellSizeOf, needRect, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
+import { FREE_CELL_CM, atNeedSize, bedPlantTotal, canRotate, cellSizeOf, needRect, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, pastedPlanting, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -57,6 +57,8 @@ import { BedOverviewCard } from "./BedOverviewCard";
 import { BedEditor } from "./BedEditor";
 import { CellInspector, type InspectorSequence } from "./CellInspector";
 import { blockCountText, blockSizeText } from "./BlockInspector";
+import { PlaceSettings, draftText } from "./PlaceSettings";
+import { DEFAULT_FORM, draftTurns, formOf, newDraft, turnDraft, type PlaceForm } from "@/lib/placeDraft";
 import { AutoFillDialog, BedDialog, draftToBed, type BedDraft } from "./PlannerDialogs";
 
 type BedDialogState = { open: false } | { open: true; bedId?: string };
@@ -213,6 +215,22 @@ export function GardenPlanner() {
     setPrevTurnMode(turnMode);
     setTurned(false);
   }
+  // Free beds, placing a plain plant: its shape is set before it is placed. Kind, direction and row length stay for
+  // the next plant until the bed is left; hand-made sizes and clump values only for this plant while it is placed.
+  const [placeForm, setPlaceForm] = useState<{ bedId: string | null; form: PlaceForm }>({ bedId: bedParam, form: DEFAULT_FORM });
+  if (placeForm.bedId !== bedParam) setPlaceForm({ bedId: bedParam, form: DEFAULT_FORM });
+  const [placeEdit, setPlaceEdit] = useState<CellPlanting | null>(null);
+  if (placeEdit && (placeForm.bedId !== bedParam || placeEdit.plantId !== placingPlant?.id)) setPlaceEdit(null);
+  const draftFor = useCallback((plant: Plant): CellPlanting | null => {
+    if (!openBed || !isFreeBed(openBed)) return null;
+    return placeEdit?.plantId === plant.id ? placeEdit : newDraft(openBed, plant, placeForm.form);
+  }, [openBed, placeEdit, placeForm]);
+  const draft = useMemo(() => (placingPlant && !groupOn && !pasteTemplate ? draftFor(placingPlant) : null), [placingPlant, groupOn, pasteTemplate, draftFor]);
+  const changeDraft = useCallback((next: CellPlanting) => {
+    if (!openBed) return;
+    setPlaceEdit(next);
+    setPlaceForm((prev) => ({ bedId: prev.bedId, form: formOf(openBed, next, prev.form) }));
+  }, [openBed, setPlaceEdit, setPlaceForm]);
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
   // Free beds, mouse drag of a planting: the tap its drop stands for (see dragTap), for the preview; null outside the bed.
@@ -341,7 +359,10 @@ export function GardenPlanner() {
     return (tap: CellPos, plantId?: string): PlantingPreview | null => {
       const placing = plantId ? plantMap.get(plantId) : pathMode || movingCell ? undefined : placingPlant ?? undefined;
       if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing, turned);
-      if (placing) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, plantedDate: seqPlace?.start, ...(!plantId && groupGiven) }, placing, turned);
+      const date = { plantedDate: seqPlace?.start };
+      if (placing && !plantId && groupGiven) return previewPlace(seqPlace?.bed ?? bed, tap, { cellX: 0, cellY: 0, plantId: placing.id, ...date, ...groupGiven }, placing, turned);
+      const shape = placing && draftFor(placing);
+      if (placing && shape) return previewPaste(seqPlace?.bed ?? bed, tap, { ...shape, ...date }, placing);
       const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
       // Moving, by tap or mouse drag alike: full size where it fits, else too tight within the limit, turned on request.
       // A drag back over its own place, unturned, drops to nothing: the preview shows it unchanged.
@@ -354,7 +375,7 @@ export function GardenPlanner() {
       if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace, groupGiven]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed, seqPlace, groupGiven, draftFor]);
   const hints = useMemo(() => {
     if (!openBed) return undefined;
     const plantId = movingCell?.plantId ?? placingPlant?.id;
@@ -420,7 +441,10 @@ export function GardenPlanner() {
       setFeedback(t("planner.onPath"));
       return false;
     }
-    // Free bed: neighbours are judged for the planting as it lands (turned, too tight), as the preview shows it.
+    // Free bed: a plain plant is set in the shape chosen before (place settings), like a copy of it.
+    const shapePlant = !template && !group && bed.id === openBed?.id ? plantMap.get(plantId) : undefined;
+    const shape = shapePlant ? draftFor(shapePlant) : null;
+    // Neighbours are judged for the planting as it lands (turned, too tight), as the preview shows it.
     let landing: Rect | undefined;
     if (isFreeBed(bed)) {
       const plant = plantMap.get(plantId);
@@ -428,6 +452,7 @@ export function GardenPlanner() {
       const follow = !template && seqPlace && bed.id === openBed?.id ? seqPlace : null;
       const got = template
         ? previewPaste(bed, { x, y }, template, plant, turned)
+        : shape ? previewPaste(follow?.bed ?? bed, { x, y }, { ...shape, plantedDate: follow?.start }, plant)
         : previewPlace(follow?.bed ?? bed, { x, y }, { cellX: 0, cellY: 0, plantId, plantedDate: follow?.start, ...group }, plant, turned);
       if (!got.fits) {
         setFeedback(t("planner.noRoomHere"));
@@ -449,7 +474,9 @@ export function GardenPlanner() {
       const plant = plantMap.get(plantId);
       if (!plant) return false;
       const desired: CellPlanting = { cellX: x, cellY: y, plantId, plantedDate: follow.start, ...(isFreeBed(bed) ? group : gridStation(plant)) };
-      const landed = isFreeBed(bed) ? newPlanting(follow.bed, { x, y }, desired, plant, turned) : desired;
+      const landed = shape
+        ? pastedPlanting(follow.bed, { x, y }, { ...shape, plantedDate: follow.start }, plant)
+        : isFreeBed(bed) ? newPlanting(follow.bed, { x, y }, desired, plant, turned) : desired;
       if (!landed) {
         setFeedback(t("planner.noRoomHere"));
         return false;
@@ -470,8 +497,9 @@ export function GardenPlanner() {
       // Free bed: a single centred on the cell or a row starting there (newPlanting) — or nothing, with a hint.
       const plant = plantMap.get(plantId);
       if (!plant) return false;
-      const done = template
-        ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant, turned) !== null
+      const copy = template ?? shape;
+      const done = copy
+        ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, copy, plant, !!template && turned) !== null
         : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId, ...group }, plant, turned);
       if (!done) {
         setFeedback(t("planner.noRoomHere"));
@@ -527,7 +555,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned, viewBed, openBed?.id, seqPlace, spanOf, shown, section, seqYear, today, draftFor]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
@@ -1019,7 +1047,11 @@ export function GardenPlanner() {
     revealGrid();
   }, [openBed, plantMap, t, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
 
-  const toggleTurn = useCallback(() => setTurned((v) => !v), [setTurned]);
+  /** R / ↻: turns the draft of the next planting (a square single has nothing to turn), else what is pasted or moved. */
+  const toggleTurn = useCallback(() => {
+    if (!draft) setTurned((v) => !v);
+    else if (draftTurns(draft)) changeDraft(turnDraft(draft));
+  }, [draft, changeDraft, setTurned]);
 
   const copyAndPaste = useCallback(() => startPaste(copySelected()), [startPaste, copySelected]);
 
@@ -1253,7 +1285,7 @@ export function GardenPlanner() {
         && e.key.toLowerCase() === "r" && !document.querySelector("dialog[open]")
         && openBed && isFreeBed(openBed) && !pathMode && (placingPlant || movingKey)) {
         e.preventDefault();
-        setTurned((v) => !v);
+        toggleTurn();
       }
       // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
       const copyKey = !typing && target?.tagName !== "SELECT" && (e.ctrlKey || e.metaKey) && !e.altKey && !document.querySelector("dialog[open]");
@@ -1287,7 +1319,7 @@ export function GardenPlanner() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, selectedCell, copied, copySelected, startPaste, handleRemoveCell]);
+  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, selectedCell, copied, copySelected, startPaste, handleRemoveCell, toggleTurn]);
 
   const handleAutoFill = (strategy: PlantingStrategy, direction: PlantingDirection) => {
     const bed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -1601,6 +1633,9 @@ export function GardenPlanner() {
       />
     ) : (
       <>
+        {draft && placingPlant && openBed && (
+          <PlaceSettings bed={openBed} plant={placingPlant} name={getPlantName(placingPlant.id)} draft={draft} form={placeForm.form} onChange={changeDraft} hideTitle={variant === "sheet"} />
+        )}
         {variant === "desktop" && (
           <div className="mb-3">
             <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{t("planner.paletteTitle")}</h2>
@@ -1704,7 +1739,8 @@ export function GardenPlanner() {
                 previewAt={dragFromBed ? blockDragTap : previewTap}
                 previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
                 onTurn={pathMode ? undefined : toggleTurn}
-                turned={turned}
+                turned={draft ? draft.rowDir === "width" : turned}
+                turnDisabled={!!draft && !draftTurns(draft)}
                 onBack={closeBed}
                 onStopMode={() => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setSeqPick(null); }}
                 sequencePick={seqPick ? { dir: seqPick.dir, plant: plantMap.get(findByKey(openBed, seqPick.key)?.plantId ?? "") ?? null } : null}
@@ -1780,7 +1816,7 @@ export function GardenPlanner() {
                               inspectedPlant ? blockCountText(t, inspectedCell, inspectedPlant, openBed, cellSizeOf(openBed, gridCellSizeCm), getPlantName) : null,
                             ].filter(Boolean).join(" · ")
                           : t("planner.cellPosition", { row: inspectedCell.cellY + 1, col: inspectedCell.cellX + 1 })
-                        : placingPlant ? t("planner.sheetChangePlant") : t("planner.sheetPickHint")}
+                        : draft ? draftText(t, openBed, draft, formatNumber) : placingPlant ? t("planner.sheetChangePlant") : t("planner.sheetPickHint")}
                     </span>
                   </span>
                   {sheetOpen ? <ChevronDown size={20} aria-hidden="true" className="shrink-0 text-gray-500" /> : <ChevronUp size={20} aria-hidden="true" className="shrink-0 text-gray-500" />}

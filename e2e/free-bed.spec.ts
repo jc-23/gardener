@@ -158,13 +158,13 @@ test.describe("free bed on the desktop", () => {
     const plantsBefore = await row1.locator("[data-tile]").count();
     await page.keyboard.press("Escape");
 
-    // Pull it up at the south end by 6 cells (70 → 130 cm): more plants.
+    // Pull it up at the south end by 3 cells (100 → 130 cm): more plants.
     await row1.click();
     await expect(row1).toHaveAttribute("aria-pressed", "true");
     const south = page.getByRole("button", { name: "Größe ändern: unterer Rand" });
     const s = await centre(south);
-    await mouseDrag(page, s, { x: s.x, y: s.y + cellPx * 6 });
-    await expect.poll(async () => (await storedBed(page)).cells.find((c) => c.plantId === "potato")!.spanY).toBe(r1.spanY! + 6);
+    await mouseDrag(page, s, { x: s.x, y: s.y + cellPx * 3 });
+    await expect.poll(async () => (await storedBed(page)).cells.find((c) => c.plantId === "potato")!.spanY).toBe(r1.spanY! + 3);
     expect(await row1.locator("[data-tile]").count()).toBeGreaterThan(plantsBefore);
     await page.keyboard.press("Escape");
 
@@ -307,6 +307,31 @@ test.describe("free bed on the desktop", () => {
       { ...fields, cellX: 5, cellY: 2 },
       { ...fields, cellX: 10, cellY: 12 },
     ]);
+  });
+
+  test("the shape is chosen before placing: a row across, two clicks set two, the arrow shows its direction", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const palette = page.locator("aside");
+    await palette.getByPlaceholder("Pflanzen suchen …").fill("Kartoffel");
+    await palette.getByRole("button", { name: /Kartoffel/ }).first().click();
+    const settings = palette.locator("[data-place-settings]");
+    await settings.getByRole("radio", { name: "Reihe" }).click();
+    await settings.getByRole("radio", { name: "Quer" }).click();
+    await settings.getByLabel("Länge (cm)").fill("160");
+    await settings.getByLabel("Länge (cm)").press("Enter");
+    const grid = page.locator("[data-bed-grid]");
+    await cell(page, 5, 4).hover();
+    await expect(grid.locator("[data-preview] [data-row-arrow='width']")).toBeVisible();
+    await cell(page, 5, 4).click();
+    await cell(page, 5, 14).click();
+    const { cells } = await storedBed(page);
+    expect(cells).toHaveLength(2);
+    for (const c of cells) expect(c).toMatchObject({ plantId: "potato", kind: "row", rowDir: "width", cellX: 0, spanX: 16, spanY: 7 });
+    await page.keyboard.press("Escape");
+    await expect(grid.locator("[data-row-arrow]")).toHaveCount(0);
+    await grid.locator("[data-block]").first().click();
+    await expect(grid.locator("[data-block] [data-row-arrow='width']")).toBeVisible();
   });
 
   test("right-click menu: move a row, copy it and paste it on an empty spot, remove the copy", async ({ page }) => {
@@ -524,6 +549,24 @@ test.describe("free bed on the desktop", () => {
 test.describe("free bed on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+  test("the closed sheet names the shape; opened, it sets a row before placing", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    const sheet = page.locator("[data-planner-sheet]");
+    await sheet.getByRole("button").first().tap();
+    await sheet.getByPlaceholder("Pflanzen suchen …").fill("Kartoffel");
+    await sheet.getByRole("button", { name: /Kartoffel/ }).first().tap();
+    await expect(sheet.locator("[data-sheet-meta]")).toHaveText("Einzeln · 40 × 70 cm");
+    await sheet.getByRole("button").first().tap();
+    await sheet.getByRole("radio", { name: "Reihe" }).tap();
+    await sheet.getByRole("radio", { name: "Quer" }).tap();
+    await sheet.getByRole("button").first().tap();
+    await expect(sheet.locator("[data-sheet-meta]")).toHaveText("Reihe · Quer · 100 cm");
+    await cell(page, 2, 4).tap();
+    await cell(page, 2, 4).tap();
+    await expect.poll(async () => (await storedBed(page)).cells[0]).toMatchObject({ kind: "row", rowDir: "width", spanX: 10, spanY: 7 });
+  });
+
   test("tap to place a single, turn it into a row and set its length in the inspector, paths by two taps", async ({ page }) => {
     await seed(page);
     await createFreeBed(page);
@@ -549,8 +592,7 @@ test.describe("free bed on a phone", () => {
     expect((await storedBed(page)).cells[0]).toMatchObject({ cellX: 3, cellY: 0, plantId: "potato", kind: "single", spanX: 4, spanY: 7 });
     await page.getByRole("button", { name: "Fertig" }).first().tap();
 
-    // Tap it, open the details, switch to "Reihe" (70 cm long like the single: 2 plants),
-    // then set the length to 100 cm.
+    // Tap it, open the details, switch to "Reihe" (1 m long: 2 plants).
     await row.tap();
     await expect(row).toHaveAttribute("aria-pressed", "true");
     await sheet.getByText("Details, Sorte & Notizen").tap();

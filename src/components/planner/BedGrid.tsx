@@ -887,6 +887,7 @@ export const BlockCard = memo(function BlockCard({
       style={style}
     >
       {body}
+      {selected && kindOf(cell) === "row" && <RowArrow dir={cell.rowDir ?? "length"} />}
       {tooTight && (
         <span
           data-too-tight-badge
@@ -925,6 +926,26 @@ export const BlockCard = memo(function BlockCard({
     </button>
   );
 });
+
+/**
+ * The direction of a row: a double-ended arrow over its whole length, near its right (N–S) or lower (E–W) edge.
+ * Only in a preview and on the selected row, so the bed stays calm.
+ */
+function RowArrow({ dir }: { dir: "length" | "width" }) {
+  const along = dir === "length";
+  const tip = "absolute size-1.5 border-garden-800 dark:border-garden-200";
+  return (
+    <span
+      data-row-arrow={dir}
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute bg-garden-800 dark:bg-garden-200", along ? "inset-y-1 right-0.5 w-0.5" : "inset-x-1 bottom-0.5 h-0.5")}
+    >
+      {/* Two sides of a small square turned by 45°, one at each end. */}
+      <span className={cn(tip, "border-t-2 border-l-2", along ? "top-0 left-1/2 -translate-x-1/2 rotate-45" : "top-1/2 left-0 -translate-y-1/2 -rotate-45")} />
+      <span className={cn(tip, "border-r-2 border-b-2", along ? "bottom-0 left-1/2 -translate-x-1/2 rotate-45" : "top-1/2 right-0 -translate-y-1/2 -rotate-45")} />
+    </span>
+  );
+}
 
 /**
  * The planting's minimum area (advanced features): dashed and centred, the rest of the planting
@@ -1291,6 +1312,7 @@ function FreeBedCells({
         style={{ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` }}
       >
         {sizeHandles && shownPreview.fits && previewPlant && <MinAreaMark c={shownPreview.planting} plant={previewPlant} cellCm={cellCm} />}
+        {kindOf(shownPreview.planting) === "row" && <RowArrow dir={shownPreview.planting.rowDir ?? "length"} />}
         {/* Too tight: set smaller than the plant needs (within the limit), marked like a tight planting. */}
         {shownPreview.fits && shownPreview.tight && (
           <span className="absolute top-0.5 left-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-white shadow-xs dark:text-gray-950">

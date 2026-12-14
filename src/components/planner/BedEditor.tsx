@@ -77,6 +77,8 @@ interface Props {
   /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
   onTurn?: () => void;
   turned?: boolean;
+  /** Nothing to turn (a square single). */
+  turnDisabled?: boolean;
   onBack: () => void;
   onStopMode: () => void;
   /** "Danach …" / "Davor …": a plant is being chosen for the ground of this one (the bar asks for it). */
@@ -109,7 +111,7 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, turnDisabled = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -127,7 +129,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       : previewHint === "noFit" ? t("planner.previewNoFit") : null;
   // Free beds: ↻ turns what is placed, pasted or moved (the R key does the same).
   const turnButton = onTurn && isFreeBed(bed) ? (
-    <IconButton icon={RotateCw} label={t("planner.rotatePreview")} aria-pressed={turned} aria-keyshortcuts="R" onClick={onTurn}
+    <IconButton icon={RotateCw} label={t("planner.rotatePreview")} aria-pressed={turned} aria-keyshortcuts="R" disabled={turnDisabled} onClick={onTurn}
       className={turned ? "bg-garden-200 dark:bg-garden-500/30" : undefined} />
   ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
