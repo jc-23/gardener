@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Garden, SeasonArchive } from "@/types/garden";
 import { familyColors, type PlantFamily } from "@/data/plantFamilies";
@@ -160,14 +160,20 @@ function FamilyBar({ label, feeder, families, details, inM2, family, thin = fals
   const { formatArea, formatPercent } = useFormat();
   const getPlantName = usePlantName();
   const tipId = useId();
-  const [active, setActive] = useState<PlantFamily | null>(null);
+  const [tip, setTip] = useState<{ f: PlantFamily; x: number; y: number } | null>(null);
+  const active = tip?.f ?? null;
   const planted = families.reduce((s, [, w]) => s + w, 0);
   const size = (n: number) => (inM2 ? formatArea(n) : t("shell.command.cellCount", { count: n }));
   const index = families.findIndex(([f]) => f === active);
   const detail = active ? details.get(active) : undefined;
-  // The tooltip sits above the middle of its segment, shifted by that same share so it never leaves the bar's width.
-  const middle = index < 0 || planted <= 0 ? 0 : ((families.slice(0, index).reduce((s, [, w]) => s + w, 0) + families[index][1] / 2) / planted) * 100;
-  const hover = (f: PlantFamily) => ({ onMouseEnter: () => setActive(f), onMouseLeave: () => setActive(null) });
+  const follow = (f: PlantFamily) => (e: MouseEvent) => setTip({ f, x: e.clientX, y: e.clientY });
+  const hover = (f: PlantFamily) => ({ onMouseEnter: follow(f), onMouseMove: follow(f), onMouseLeave: () => setTip(null) });
+  // Above the pointer, below it near the top of the window; shifted by the pointer's share of the width, so it never leaves the window.
+  const below = !!tip && tip.y < 180;
+  const tipStyle = tip ? {
+    left: tip.x, top: tip.y + (below ? 20 : -12),
+    transform: `translate(-${(tip.x / Math.max(1, window.innerWidth)) * 100}%, ${below ? "0" : "-100%"})`,
+  } : undefined;
   return (
     <div className="mb-2" data-testid={testId}>
       {label && (
@@ -175,7 +181,7 @@ function FamilyBar({ label, feeder, families, details, inM2, family, thin = fals
           {label}{feeder && <> · <span className="text-gray-900 dark:text-gray-100">{t(`planner.rotation.groups.${feeder}`)}</span></>}
         </p>
       )}
-      <div className="relative">
+      <div>
         {planted > 0 && (
           // Taller than the bar it draws, so the thin one is easy to point at.
           <div className="-mt-1 mb-0.5 flex gap-0.5" aria-hidden="true">
@@ -189,8 +195,8 @@ function FamilyBar({ label, feeder, families, details, inM2, family, thin = fals
         {active && detail && planted > 0 && (
           <div
             id={tipId} role="tooltip"
-            className="pointer-events-none absolute bottom-full z-20 w-max max-w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-lg dark:border-white/10 dark:bg-gray-800 dark:text-gray-200"
-            style={{ left: `${middle}%`, transform: `translateX(-${middle}%)` }}
+            className="pointer-events-none fixed z-50 w-max max-w-[min(24rem,calc(100vw-1rem))] rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 shadow-lg dark:border-white/10 dark:bg-gray-800 dark:text-gray-200"
+            style={tipStyle}
           >
             <p className="mb-1 font-medium text-gray-900 dark:text-gray-100">
               {family(active)} · {t("planner.rotation.share", { percent: formatPercent(families[index][1] / planted) })}
@@ -214,8 +220,12 @@ function FamilyBar({ label, feeder, families, details, inM2, family, thin = fals
           <li key={f}>
             <button
               type="button" className="inline-flex cursor-default items-center gap-1.5 rounded-sm" aria-describedby={active === f ? tipId : undefined}
-              {...hover(f)} onFocus={() => setActive(f)} onBlur={() => setActive(null)} onClick={() => setActive(f)}
-              onKeyDown={(e) => { if (e.key === "Escape") setActive(null); }}
+              {...hover(f)} onBlur={() => setTip(null)}
+              onFocus={(e) => {
+                const { left, top } = e.currentTarget.getBoundingClientRect();
+                setTip((now) => (now?.f === f ? now : { f, x: left, y: top }));
+              }}
+              onKeyDown={(e) => { if (e.key === "Escape") setTip(null); }}
             >
               <span className="size-2 rounded-full" style={{ backgroundColor: familyColors[f] }} aria-hidden="true" />
               {family(f)}

@@ -86,6 +86,25 @@ describe("crop rotation card for this year", () => {
     expect(bar.queryByRole("tooltip")).toBeNull();
   });
 
+  it("the tooltip follows the pointer, also in the legend, and stays at the entry for the keyboard", () => {
+    render(<CropRotation garden={garden([bed("b1", [["carrot", 4]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
+    const bar = within(within(row("b1")).getByTestId("rotation-planned"));
+    const left = () => bar.getByRole("tooltip").style.left;
+    const segment = bar.getByTestId("segment-apiaceae"), entry = bar.getByRole("button", { name: /families\.apiaceae/ });
+    fireEvent.mouseEnter(segment, { clientX: 100, clientY: 300 });
+    expect(left()).toBe("100px");
+    fireEvent.mouseMove(segment, { clientX: 700, clientY: 300 });
+    expect(left()).toBe("700px");
+    fireEvent.mouseLeave(segment);
+    fireEvent.mouseEnter(entry, { clientX: 55, clientY: 320 });
+    // A click focuses the entry: the tooltip stays at the pointer.
+    fireEvent.focus(entry);
+    expect(left()).toBe("55px");
+    fireEvent.mouseLeave(entry);
+    fireEvent.focus(entry);
+    expect(left()).toBe("0px");
+  });
+
   it("without an archive the card works as before (next year)", () => {
     render(<CropRotation garden={garden([bed("b1", [["potato", 3]]), bed("b2", [])])} gridCellSizeCm={30} archives={[]} advanced={false} />);
     expect(row("b1")).toHaveTextContent("planner.rotation.next");
