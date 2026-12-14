@@ -2,7 +2,10 @@ import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Garden, SeasonArchive } from "@/types/garden";
 import { familyColors, type PlantFamily } from "@/data/plantFamilies";
-import { classifyBed } from "@/lib/cropRotation";
+import { classifyBed, type FamilyDetail } from "@/lib/cropRotation";
+import { isFreeBed } from "@/lib/blocks";
+import { useFormat } from "@/hooks/useFormat";
+import { FeederIcon } from "@/components/planner/FeederIcon";
 import { FEEDER_ORDER, type RotationFeeder } from "@/lib/feeder";
 import { adviseThisYear } from "@/lib/rotationYear";
 import { bedPauseHits } from "@/lib/familyPause";
@@ -39,7 +42,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
         .map((bed) => {
           // Crop sequences: plantings weigh by their standing time in the season; other beds as before.
           const timed = hasSuccession(bed);
-          const { families, current, next, fixed } = classifyBed(
+          const { families, details, current, next, fixed } = classifyBed(
             bed, plantMap, gridCellSizeCm,
             timed ? seasonSpanOf(bed, plantMap, lastFrostDate, now) : undefined,
             Number(garden.season) || now.getFullYear(),
@@ -47,7 +50,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
           const advice = adviseThisYear(bed, garden, archives, plantMap, gridCellSizeCm, lastFrostDate, now);
           const pauses = advanced ? [...bedPauseHits(bed, garden, archives, plantMap, gridCellSizeCm)] : [];
           const expired = advanced ? expiredPlantings(bed, plantMap, Number(garden.season) || now.getFullYear()) : [];
-          return { bed, families, current, next, fixed, advice, pauses, expired };
+          return { bed, families, details, current, next, fixed, advice, pauses, expired };
         })
         // Without last year's archive an empty bed has nothing to say (as before).
         .filter(({ bed, advice }) => bed.cells.length > 0 || (advice.state !== "noArchive" && advice.state !== "notInArchive")),
@@ -76,7 +79,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
             </span>
             {/* Long compounds ("Nachtschattengewächse") must wrap inside the tile, never run past its edge. */}
             <span className="min-w-0 break-words hyphens-auto">
-              <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{group(i)}</span>
+              <span className="flex items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-gray-100">{group(i)} <FeederIcon feeder={key} decorative /></span>
               <span className="block text-xs text-gray-500 dark:text-gray-400">{t(`planner.rotation.examples.${key}`)}</span>
             </span>
           </li>
@@ -84,7 +87,7 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
       </ol>
 
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {beds.map(({ bed, families, next, fixed, advice, pauses, expired }) => {
+        {beds.map(({ bed, families, details, next, fixed, advice, pauses, expired }) => {
           const thisYear = advice.state !== "noArchive" && advice.state !== "notInArchive";
           return (
             <li key={bed.id} data-testid={`rotation-${bed.id}`} className="py-3 first:pt-0 last:pb-0">
@@ -97,7 +100,11 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
                     <span className="text-xs text-gray-500 dark:text-gray-400">
                       {t("planner.rotation.thisYear", { year: advice.year })}{" "}
                       <span className="font-medium text-gray-900 dark:text-gray-100">{advice.recommended ? feederName(advice.recommended) : t("planner.rotation.free")}</span>
-                      {advice.matches === true && <span className="ml-1.5 text-garden-700 dark:text-garden-300">✓ {t("planner.rotation.match")}</span>}
+                      {advice.matches === true && advice.planned && (
+                        <span className="ml-1.5 text-garden-700 dark:text-garden-300">
+                          ✓ {advice.planned === advice.recommended ? t("planner.rotation.match") : t("planner.rotation.mismatch", { feeder: feederName(advice.planned) })}
+                        </span>
+                      )}
                       {advice.matches === false && advice.planned && (
                         <span className="ml-1.5 text-amber-700 dark:text-amber-300">⚠ {t("planner.rotation.mismatch", { feeder: feederName(advice.planned) })}</span>
                       )}
@@ -117,11 +124,14 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
               )}
               {thisYear ? (
                 <>
-                  <FamilyBar label={t("planner.rotation.previousYear", { year: advice.previousYear })} families={advice.previousFamilies} family={family} />
-                  {families.length > 0 && <FamilyBar label={t("planner.rotation.planned", { year: advice.year })} families={families} family={family} thin />}
+                  <FamilyBar
+                    testId="rotation-previous" label={t("planner.rotation.previousYear", { year: advice.previousYear })} feeder={advice.previous[0]?.[0]}
+                    families={advice.previousFamilies} details={advice.previousDetails} inM2={advice.previousFree} family={family}
+                  />
+                  {families.length > 0 && <FamilyBar testId="rotation-planned" label={t("planner.rotation.planned", { year: advice.year })} families={families} details={details} inM2={isFreeBed(bed)} family={family} thin />}
                 </>
               ) : (
-                <FamilyBar families={families} family={family} />
+                <FamilyBar families={families} details={details} inM2={isFreeBed(bed)} family={family} />
               )}
               {pauses.length > 0 && (
                 <ul className="mt-2 space-y-0.5 text-xs text-amber-800 dark:text-amber-200">
@@ -149,14 +159,24 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
   );
 });
 
-/** A bed's families as a bar with legend; `label` names the year, `thin` for the second (planned) bar. */
-function FamilyBar({ label, families, family, thin = false }: {
-  label?: string; families: Array<[PlantFamily, number]>; family: (f: PlantFamily) => string; thin?: boolean;
+/**
+ * A bed's families as a bar with legend: demand and ground of each. `label` names the year, `feeder` what the bed was
+ * that year, `thin` for the second (planned) bar.
+ */
+function FamilyBar({ label, feeder, families, details, inM2, family, thin = false, testId }: {
+  label?: string; feeder?: RotationFeeder; families: Array<[PlantFamily, number]>; details: Map<PlantFamily, FamilyDetail>; inM2: boolean;
+  family: (f: PlantFamily) => string; thin?: boolean; testId?: string;
 }) {
+  const { t } = useTranslation();
+  const { formatArea } = useFormat();
   const planted = families.reduce((s, [, w]) => s + w, 0);
   return (
-    <div className="mb-2">
-      {label && <p className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">{label}</p>}
+    <div className="mb-2" data-testid={testId}>
+      {label && (
+        <p className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+          {label}{feeder && <> · <span className="text-gray-900 dark:text-gray-100">{t(`planner.rotation.groups.${feeder}`)}</span></>}
+        </p>
+      )}
       {planted > 0 && (
         <div className={`mb-1.5 flex ${thin ? "h-1.5" : "h-2.5"} gap-0.5 overflow-hidden rounded-full`} aria-hidden="true">
           {families.map(([f, count]) => (
@@ -165,10 +185,12 @@ function FamilyBar({ label, families, family, thin = false }: {
         </div>
       )}
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
-        {families.map(([f, count]) => (
+        {families.map(([f]) => (
           <li key={f} className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full" style={{ backgroundColor: familyColors[f] }} aria-hidden="true" />
-            {family(f)} <span className="tabular-nums text-gray-500">{Math.round(count * 10) / 10}</span>
+            {family(f)}
+            {details.get(f)?.feeders.map((x) => <FeederIcon key={x} feeder={x} />)}
+            <span className="tabular-nums text-gray-500">{inM2 ? formatArea(details.get(f)?.size ?? 0) : t("shell.command.cellCount", { count: details.get(f)?.size ?? 0 })}</span>
           </li>
         ))}
       </ul>

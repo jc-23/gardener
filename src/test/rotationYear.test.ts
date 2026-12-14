@@ -53,6 +53,26 @@ describe("adviseThisYear", () => {
     expect(advise(gridBed([["carrot", 4]]), [archive("2026", [gridBed([["potato", 5]])])]).matches).toBe(true);
   });
 
+  it("a lower demand than last year fits, the same or a higher one does not", () => {
+    const fits = (before: string, now: string) => advise(gridBed([[now, 4]]), [archive("2026", [gridBed([[before, 5]])])]).matches;
+    // heavy potato, medium carrot, light radish, improver pea
+    const all = ["potato", "carrot", "radish", "pea"];
+    expect(all.map((now) => fits("potato", now))).toEqual([false, true, true, true]);
+    expect(all.map((now) => fits("carrot", now))).toEqual([false, false, true, true]);
+    expect(all.map((now) => fits("radish", now))).toEqual([false, false, false, true]);
+    // The soil is rested: anything goes, also what improves it again.
+    expect(all.map((now) => fits("pea", now))).toEqual([true, true, true, true]);
+  });
+
+  it("what still stands from last season is not this year's crop, what was planted in autumn for it is", () => {
+    const planned = (cells: CellPlanting[]) => advise({ ...gridBed([]), cells }, [archive("2026", [gridBed([["potato", 5]])])]).planned;
+    const at = (plantId: string, cellX: number, plantedDate?: string) => ({ cellX, cellY: 0, plantId, plantedDate }) as CellPlanting;
+    expect(planned([at("kale", 0, "2026-05-30")])).toBeNull();
+    expect(planned([at("kale", 0, "2026-05-30"), at("kale", 1, "2026-05-30"), at("carrot", 2)])).toBe("medium");
+    expect(planned([at("garlic", 0, "2026-10-15")])).toBe("medium");
+    expect(planned([at("kale", 0, "2027-05-30")])).toBe("heavy");
+  });
+
   it("only marigolds last year: free choice", () => {
     expect(advise(gridBed([]), [archive("2026", [gridBed([["marigold", 3]])])]).state).toBe("free");
   });

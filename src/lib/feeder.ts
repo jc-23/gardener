@@ -18,6 +18,14 @@ export function feederOf(plantId: string, plant?: Pick<Plant, "feeder" | "family
   return group >= 0 ? FEEDER_ORDER[group] : null;
 }
 
+/**
+ * Does `now` suit a bed that grew `before`? It must ask less of the soil than last year's crops; the same or a higher
+ * demand does not. After soil improvers everything fits.
+ */
+export function feederFits(before: RotationFeeder, now: RotationFeeder): boolean {
+  return before === "improver" || FEEDER_ORDER.indexOf(now) > FEEDER_ORDER.indexOf(before);
+}
+
 /** The feeder that follows in the rotation. */
 export function nextFeeder(f: RotationFeeder): RotationFeeder {
   return FEEDER_ORDER[(FEEDER_ORDER.indexOf(f) + 1) % FEEDER_ORDER.length];

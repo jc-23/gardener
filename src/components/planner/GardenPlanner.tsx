@@ -16,8 +16,8 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { FREE_CELL_CM, atNeedSize, bedPlantTotal, canRotate, cellSizeOf, needRect, clashes, isFreeBed, rectsOverlap, tooTight, kindOf, movedPlanting, newPlanting, parseCellKey, pastedPlanting, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect, overlapsInTime } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
-import { adviseThisYear } from "@/lib/rotationYear";
-import { bedPauseFor, bedPauseHits, pauseAreas, plantingPauseHit, type PauseHit, standsSinceEarlierYear } from "@/lib/familyPause";
+import { adviseThisYear, standsSinceEarlierYear } from "@/lib/rotationYear";
+import { bedPauseFor, bedPauseHits, pauseAreas, plantingPauseHit, type PauseHit } from "@/lib/familyPause";
 import { feederOf } from "@/lib/feeder";
 import { expiredPlantings, firstHarvestYearOf, fixedInBed, standingExpired, standingOf, standingYear } from "@/lib/standing";
 import { useFormat } from "@/hooks/useFormat";
@@ -461,7 +461,7 @@ export function GardenPlanner() {
           feeder: advice.recommended ? t(`planner.rotation.groups.${advice.recommended}`) : t("planner.rotation.free"),
           previous: advice.previous[0] ? t(`planner.rotation.groups.${advice.previous[0][0]}`) : "–",
           previousYear: advice.previousYear,
-        }) + (advice.matches === true ? " ✓" : advice.matches === false && advice.planned ? ` ⚠ ${t("planner.rotation.mismatch", { feeder: t(`planner.rotation.groups.${advice.planned}`) })}` : "");
+        }) + (advice.matches === null || !advice.planned ? "" : advice.planned === advice.recommended ? " ✓" : ` ${advice.matches ? "✓" : "⚠"} ${t("planner.rotation.mismatch", { feeder: t(`planner.rotation.groups.${advice.planned}`) })}`);
     const pauses = pauseCells?.size ?? 0;
     return pauses > 0 ? `${head} · ⚠ ${t("planner.rotation.editorPauses", { count: pauses })}` : head;
   }, [advancedFeatures, openBed, activeGarden, bedAdvice, pauseCells, t]);

@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting, SeasonArchive } from "@/types/garden";
-import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm, standsSinceEarlierYear } from "@/lib/familyPause";
+import { bedPauseFor, bedPauseHits, pauseAreas, pauseHitAt, plantingRectCm } from "@/lib/familyPause";
 import { newMilpaGroup } from "@/lib/plantGroup";
+import { standsSinceEarlierYear } from "@/lib/rotationYear";
 
 const plantMap = new Map((plantsData as Plant[]).map((p) => [p.id, p]));
 const garden = { id: "g", season: "2027" };
