@@ -38,6 +38,7 @@ import { List, ListRow } from "@/components/ui/List";
 import { EnvironmentChip } from "@/components/planner/environment";
 import { useToday } from "@/hooks/useToday";
 import { useWeatherGlance } from "@/hooks/useWeatherGlance";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { useFrostSummary } from "@/components/weather/frost";
 import { toDate } from "@/lib/format";
 import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
@@ -245,6 +246,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
 
   const frost = useMemo(() => seasonFrost(lastFrostDate), [lastFrostDate]);
   const hasBeds = gardens.some((g) => g.beds.length > 0);
+  const seasonGardens = useSeasonGardens();
 
   // The year plan follows the beds the crop actually stands in, with the same
   // head start as the calendar (greenhouse tomatoes go out weeks earlier).
@@ -286,11 +288,11 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
   const frostHarvest = useMemo(() => {
     const first = frostSummary?.summary.nights.find((n) => n.tempMin <= 0);
     // Only for a crop that actually stands in a bed: no "jetzt abernten" without plants.
-    const planted = gardens.some((g) => g.beds.some((bd) => bd.cells.some((c) => cropIdsOf(c).includes(plant.id))));
+    const planted = seasonGardens.some((g) => g.beds.some((bd) => bd.cells.some((c) => cropIdsOf(c).includes(plant.id))));
     if (!first || !planted || context.protection > 0 || !endsAtFrost(plant)) return null;
     const inHarvest = phases.some((p) => p.key === "harvest" && p.start <= today && p.end >= today);
     return inHarvest ? toDate(first.date) : null;
-  }, [frostSummary, context.protection, plant, phases, today, gardens]);
+  }, [frostSummary, context.protection, plant, phases, today, seasonGardens]);
 
   // Relations are symmetric, like in the companion matrix.
   const { good, bad } = useMemo(() => {

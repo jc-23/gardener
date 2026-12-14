@@ -168,6 +168,7 @@
     "clearedDate": "Cleared on",
     "clearedFuture": "The date is in the future.",
     "clearedOrder": "The date must be after planting and not after the next crop on this ground.",
+    "clearedLeavesPlan": "{{name}} is also in the plan for {{year}} and will be removed there too.",
     "clearedInvalid": "Please choose a date.",
     "clearedDone": "{{name}} marked as cleared",
     "plantCount_one": "{{count}} plant",
@@ -1418,7 +1419,11 @@
     "dueRelative": "due {{dateInline}}",
     "emptyTextNoBeds": "Add tasks – or a bed, and Gardener creates sowing and planting dates from it.",
     "autumnPossible": "possible",
-    "autumnPossibleLegend": "Possible autumn crop"
+    "autumnPossibleLegend": "Possible autumn crop",
+    "plannedSubtitle": "Plan for the {{year}} season: what to raise, sow, plant and harvest when.",
+    "pastSubtitle": "Looking back at the {{year}} season.",
+    "seasonEmpty": "Nothing in the beds for the {{year}} season yet.",
+    "seasonUndated": "No planting dates were recorded for {{year}}. The bars show the usual periods."
   },
   "settings": {
     "title": "Settings",
@@ -1651,7 +1656,10 @@
     "weightIn": "Weight ({{unit}})",
     "prev30": "30 days before: {{weight}}",
     "qualityScaleLow": "Poor",
-    "qualityScaleHigh": "Top"
+    "qualityScaleHigh": "Top",
+    "seasonEmptyTitle": "No harvest recorded in {{year}} yet",
+    "seasonEmptyText": "Harvests of earlier years stay in their season.",
+    "toSeason": "Go to season {{year}}"
   },
   "journal": {
     "title": "Journal",
@@ -1824,7 +1832,9 @@
     "beds_one": "{{count}} bed",
     "beds_other": "{{count}} beds",
     "plants_one": "{{count}} plant",
-    "plants_other": "{{count}} plants"
+    "plants_other": "{{count}} plants",
+    "option_planned": "{{year}} (planned)",
+    "option_current": "{{year}} (current)"
   },
   "foodplan": {
     "title": "Food plan",

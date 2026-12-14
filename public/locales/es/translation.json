@@ -173,6 +173,7 @@
     "clearedDate": "Retirado el",
     "clearedFuture": "La fecha está en el futuro.",
     "clearedOrder": "La fecha debe ser posterior a la plantación y no posterior al siguiente cultivo en esta superficie.",
+    "clearedLeavesPlan": "{{name}} también está en el plan de {{year}} y se quitará de allí.",
     "clearedInvalid": "Elige una fecha.",
     "clearedDone": "{{name}} marcado como retirado",
     "plantCount_one": "{{count}} planta",
@@ -1463,7 +1464,11 @@
     "dueRelative": "vence {{dateInline}}",
     "emptyTextNoBeds": "Añade tareas, o un bancal y Gardener creará a partir de él las fechas de siembra y plantación.",
     "autumnPossible": "posible",
-    "autumnPossibleLegend": "Cultivo de otoño posible"
+    "autumnPossibleLegend": "Cultivo de otoño posible",
+    "plannedSubtitle": "Plan de la temporada {{year}}: cuándo hacer semilleros, sembrar, plantar y cosechar.",
+    "pastSubtitle": "Repaso de la temporada {{year}}.",
+    "seasonEmpty": "Todavía no hay nada en los bancales para la temporada {{year}}.",
+    "seasonUndated": "No hay fechas de plantación registradas para {{year}}. Las barras muestran los periodos habituales."
   },
   "settings": {
     "title": "Ajustes",
@@ -1711,7 +1716,10 @@
     "weightIn": "Peso ({{unit}})",
     "prev30": "30 días antes: {{weight}}",
     "qualityScaleLow": "Mala",
-    "qualityScaleHigh": "Top"
+    "qualityScaleHigh": "Top",
+    "seasonEmptyTitle": "Aún no hay cosechas registradas en {{year}}",
+    "seasonEmptyText": "Las cosechas de años anteriores permanecen en su temporada.",
+    "toSeason": "Ir a la temporada {{year}}"
   },
   "journal": {
     "title": "Diario",
@@ -1897,7 +1905,9 @@
     "beds_other": "{{count}} canteros",
     "plants_one": "{{count}} planta",
     "plants_many": "{{count}} plantas",
-    "plants_other": "{{count}} plantas"
+    "plants_other": "{{count}} plantas",
+    "option_planned": "{{year}} (planificada)",
+    "option_current": "{{year}} (actual)"
   },
   "foodplan": {
     "title": "Plan alimentario",

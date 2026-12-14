@@ -7,6 +7,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { toDate, toISODate } from "@/lib/format";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
@@ -82,14 +83,13 @@ export function useFrostSummary(forecast: { date: string; tempMin: number }[] | 
  * "Betroffen sind …" on the weather page.
  */
 export function useFrostRisk(summary: FrostSummary | null | undefined): { byBed: Map<string, BedFrostRisk>; plantIds: string[] } {
-  const { gardens, lastFrostDate } = useStore(useShallow((s) => ({ gardens: s.gardens, lastFrostDate: s.lastFrostDate })));
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const gardens = useSeasonGardens();
   const plantMap = usePlantMap();
-  const today = useToday();
   return useMemo(() => {
-    // Harvested-out crops (window + late grace over) are not "affected" — the same rule as the calendar.
-    const risks = frostRiskByBed(gardens.flatMap((g) => g.beds), plantMap, summary ?? null, { now: today, lastFrostDate });
+    const risks = frostRiskByBed(gardens.flatMap((g) => g.beds), plantMap, summary ?? null, { lastFrostDate });
     return { byBed: new Map(risks.map((r) => [r.bedId, r])), plantIds: frostAffectedPlants(risks) };
-  }, [gardens, plantMap, summary, today, lastFrostDate]);
+  }, [gardens, plantMap, summary, lastFrostDate]);
 }
 
 /**
@@ -112,7 +112,7 @@ export function frostAdviceKey(planted: boolean, today: Date): string {
 export function useFrostAffectedText(summary: FrostSummary | null | undefined): string {
   const { t } = useTranslation();
   const plantName = usePlantName();
-  const gardens = useStore((s) => s.gardens);
+  const gardens = useSeasonGardens();
   const { byBed, plantIds } = useFrostRisk(summary);
   const today = useToday();
   return useMemo(() => {
