@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { ReactElement } from "react";
 import { CalendarPage } from "@/components/calendar/CalendarPage";
+import { TaskCalendar } from "@/components/calendar/TaskCalendar";
 import { HarvestLog } from "@/components/harvest/HarvestLog";
 import { useFrostRisk } from "@/components/weather/frost";
 import { useWeatherAlerts } from "@/components/weather/alerts";
@@ -112,6 +113,31 @@ describe("calendar", () => {
     show(<CalendarPage />);
     expect(picker()).toHaveValue("2027");
     expect(options()).toEqual(["2027", "2026", "2025"]);
+  });
+});
+
+describe("tasks", () => {
+  const generate = async () => {
+    act(() => useStore.setState({ tasks: [] }));
+    show(<TaskCalendar />);
+    await userEvent.setup({ advanceTimers: () => {} }).click(screen.getAllByRole("button", { name: "calendar.generate" })[0]);
+    return [...new Set(useStore.getState().tasks.map((x) => x.dueDate.slice(0, 4)))];
+  };
+  afterEach(() => useStore.setState({ tasks: [] }));
+  it("generated from next year's plan they are due next year", async () => {
+    expect(await generate()).toEqual(["2027"]);
+  });
+  it("a garden whose season is over plans for the running year", async () => {
+    act(() => useStore.setState((s) => ({ gardens: s.gardens.map((g) => ({ ...g, season: "2025" })) })));
+    expect(await generate()).toEqual(["2026"]);
+  });
+  it("a task of a bed only the archive still has keeps its bed name", () => {
+    act(() => useStore.setState((s) => ({
+      seasonArchives: [archive("2026", [free("1", []), free("old", [cabbage])])],
+      tasks: [{ id: "t", gardenId: s.gardens[0].id, bedId: "old", title: "Netz abnehmen", type: "custom", dueDate: "2026-12-14" }],
+    })));
+    show(<TaskCalendar />);
+    expect(screen.getByText(/Beet old/)).toBeInTheDocument();
   });
 });
 

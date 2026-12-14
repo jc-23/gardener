@@ -23,20 +23,24 @@ export function archiveOf(archives: SeasonArchive[], garden: Pick<Garden, "id" |
   return pastSeasons(archives, garden).find((a) => a.season === String(year));
 }
 
-/** The same planting in the archive and in the plan, moved or not: same crop, same date; without a date in the archive on the same ground. */
-const isTwin = (archived: CellPlanting, planned: CellPlanting) =>
+/**
+ * The same planting in the archive and in the plan, moved or not: same crop, same date. Without a date in the archive:
+ * on the same ground and in it by `today` – a later or undated one is next season's crop, never this one.
+ */
+const isTwin = (archived: CellPlanting, planned: CellPlanting, today: string) =>
   archived.plantId === planned.plantId
-  && (archived.plantedDate ? archived.plantedDate === planned.plantedDate : rectsOverlap(rectOf(archived), rectOf(planned)));
+  && (archived.plantedDate ? archived.plantedDate === planned.plantedDate
+    : !!planned.plantedDate && planned.plantedDate <= today && rectsOverlap(rectOf(archived), rectOf(planned)));
 
 /** For each of `cells` its twin in `planned` (one each; the one at the same corner first). */
-function twinsOf(cells: CellPlanting[], planned: CellPlanting[]): Map<CellPlanting, CellPlanting> {
+function twinsOf(cells: CellPlanting[], planned: CellPlanting[], today: string): Map<CellPlanting, CellPlanting> {
   const left = new Set(planned);
   const out = new Map<CellPlanting, CellPlanting>();
   for (const sameCorner of [true, false]) {
     for (const c of cells) {
       if (out.has(c)) continue;
       for (const p of left) {
-        if (!isTwin(c, p) || (sameCorner && (p.cellX !== c.cellX || p.cellY !== c.cellY))) continue;
+        if (!isTwin(c, p, today) || (sameCorner && (p.cellX !== c.cellX || p.cellY !== c.cellY))) continue;
         out.set(c, p);
         left.delete(p);
         break;
@@ -49,7 +53,7 @@ function twinsOf(cells: CellPlanting[], planned: CellPlanting[]): Map<CellPlanti
 /** An archived bed as it is today: cleared in the plan is cleared here, and what the plan already has in the ground joins. */
 function withPlanted(archived: Bed, planned: Bed | undefined, today: string): Bed {
   if (!planned) return archived;
-  const twins = twinsOf(archived.cells, planned.cells);
+  const twins = twinsOf(archived.cells, planned.cells, today);
   const known = new Set(twins.values());
   const cells = archived.cells.map((c) => {
     const cleared = twins.get(c)?.clearedDate;
@@ -126,9 +130,11 @@ const content = (v: unknown) => JSON.stringify(v, (_, x: unknown) =>
 /**
  * Sets `date` as the clearing date of the plantings at `refs` in the bed as `gardensInSeason` shows it for the current
  * `year`. Archived ones get it in the archive and leave next season's plan, so their ground is free there. Returns the
- * undo (which calls `onStale` and changes nothing when either bed changed since), or null when nothing was found.
+ * undo (which calls `onStale` and changes nothing when either bed changed since), or null when nothing was found or
+ * `year` is not the current one.
  */
 export function clearInSeason(gardenId: string, bedId: string, year: number, refs: CellPos[], date: string, onStale: () => void, today = new Date()): (() => void) | null {
+  if (year !== today.getFullYear()) return null;
   const state = useStore.getState();
   const garden = state.gardens.find((g) => g.id === gardenId);
   const shown = garden && gardensInSeason([garden], state.seasonArchives, year, today)[0].beds.find((b) => b.id === bedId);
@@ -141,7 +147,7 @@ export function clearInSeason(gardenId: string, bedId: string, year: number, ref
   const archivedBed = archive?.beds.find((b) => b.id === bedId);
   // A shown planting is the stored object itself, or a copy of the archived one at the same place in the list.
   const inArchive = new Set((archivedBed?.cells ?? []).filter((_, i) => targets.includes(shown.cells[i])));
-  const twins = new Set([...twinsOf(archivedBed?.cells ?? [], live?.cells ?? [])].filter(([a]) => inArchive.has(a)).map(([, p]) => p));
+  const twins = new Set([...twinsOf(archivedBed?.cells ?? [], live?.cells ?? [], toISODate(today))].filter(([a]) => inArchive.has(a)).map(([, p]) => p));
   const cleared = (c: CellPlanting) => ({ ...c, clearedDate: date });
 
   const liveBefore = live?.cells;

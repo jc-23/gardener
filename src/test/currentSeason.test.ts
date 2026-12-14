@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import plantsData from "@/data/plants.json";
 import { useStore } from "@/store";
 import { clearInSeason, gardensInSeason, seasonYears, standsBetween } from "@/lib/currentSeason";
+import { newMilpaGroup } from "@/lib/plantGroup";
+import { bedsStanding } from "@/lib/weatherAlerts";
 import type { Bed, CellPlanting, Garden, SeasonArchive } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 
@@ -54,6 +56,21 @@ describe("gardensInSeason", () => {
     expect(g.beds).toHaveLength(1);
     expect(ids([g])).toEqual(["kale"]);
   });
+  it("an undated archived crop takes nothing from next year's crop on its ground, but is the one dated since", () => {
+    const undated = archive("2026", [bed("1", [c("kale", 0)])]);
+    const next = garden("2027", [bed("1", [c("kale", 0, { plantedDate: "2027-04-20", clearedDate: "2027-09-01" })])]);
+    expect(gardensInSeason([next], [undated], 2026, DEC)[0].beds[0].cells).toEqual([c("kale", 0)]);
+    const since = garden("2027", [bed("1", [c("kale", 1, { plantedDate: "2026-11-01" })])]);
+    expect(ids(gardensInSeason([since], [undated], 2026, DEC))).toEqual(["kale"]);
+  });
+  it("gardens more than a year ahead or behind", () => {
+    expect(ids(gardensInSeason([garden("2028", [bed("1", [c("corn", 0)])])], [old], 2026, DEC))).toEqual(["kale", "onion"]);
+    expect(ids(gardensInSeason([garden("2023", [bed("1", [c("corn", 0)])])], [], 2026, DEC))).toEqual(["corn"]);
+  });
+  it("the bed keeps its size of that season when the plan changed it", () => {
+    const g = garden("2027", [bed("1", [kale], { width: 8, height: 30 })]);
+    expect(gardensInSeason([g], [old], 2026, DEC)[0].beds[0]).toMatchObject({ width: 12, height: 20 });
+  });
   it("the latest archive of a year counts, and neither store object is changed", () => {
     const older = archive("2026", [bed("1", [c("corn", 0)])], { archivedAt: "2026-01-01T00:00:00.000Z" });
     const before = JSON.stringify([plan, old, older]);
@@ -94,6 +111,18 @@ describe("standsBetween", () => {
   });
 });
 
+describe("bedsStanding with a plant group", () => {
+  const milpa = (over: Partial<CellPlanting>) => bed("1", [{ cellX: 0, cellY: 0, plantId: "corn", kind: "group", rowDir: "length", spanX: 12, spanY: 20, group: newMilpaGroup(), ...over }]);
+  const n = (b: Bed, from: string) => bedsStanding([b], plants, "2026-05-18", from, from)[0].cells.length;
+  it("counts from its planting date until it is over", () => {
+    expect([n(milpa({ plantedDate: "2027-05-20" }), "2026-12-15"), n(milpa({ plantedDate: "2027-05-20" }), "2027-07-01"),
+      n(milpa({ plantedDate: "2026-05-20", clearedDate: "2026-10-10" }), "2026-12-15")]).toEqual([0, 1, 0]);
+  });
+  it("without a date from the usual time of its crops", () => {
+    expect([n(milpa({ plantedDate: undefined }), "2027-01-10"), n(milpa({ plantedDate: undefined }), "2027-07-10")]).toEqual([0, 1]);
+  });
+});
+
 describe("clearInSeason", () => {
   const twin = c("kale", 0, { plantedDate: "2026-05-30" });
   const ref = { x: 0, y: 0 };
@@ -107,7 +136,7 @@ describe("clearInSeason", () => {
 
   it("writes the date into the archive, takes the planting out of the plan, and undoes both", () => {
     const before = JSON.stringify([cells(), archived()]);
-    const undo = clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => { throw new Error("stale"); });
+    const undo = clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => { throw new Error("stale"); }, DEC);
     expect(archived()[0].clearedDate).toBe("2026-12-14");
     expect(archived()[1].clearedDate).toBeUndefined();
     expect(cells().map((x) => x.plantId)).toEqual(["cucumber"]);
@@ -116,15 +145,29 @@ describe("clearInSeason", () => {
   });
   it("undo after a change from elsewhere restores nothing half", () => {
     let stale = false;
-    const undo = clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => { stale = true; });
+    const undo = clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => { stale = true; }, DEC);
     useStore.setState((s) => ({ seasonArchives: s.seasonArchives.map((a) => (a.season === "2026" ? { ...a, beds: [bed("1", [])] } : a)) }));
     undo!();
     expect(stale).toBe(true);
     expect(cells().map((x) => x.plantId)).toEqual(["cucumber"]);
   });
+  it("never takes next season's crop on the same ground out of the plan", () => {
+    const old = [bed("1", [c("kale", 0)])];
+    for (const next of [c("kale", 0, { plantedDate: "2027-04-20" }), c("kale", 0)]) {
+      useStore.setState({ gardens: [garden("2027", [bed("1", [next])])], seasonArchives: [archive("2026", old)] });
+      clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => {}, DEC);
+      expect(cells()).toEqual([next]);
+      expect(useStore.getState().seasonArchives[0].beds[0].cells[0].clearedDate).toBe("2026-12-14");
+    }
+  });
+  it("only the current season can be cleared", () => {
+    const before = JSON.stringify(useStore.getState().seasonArchives);
+    expect(clearInSeason("g", "1", 2025, [ref], "2026-12-14", () => {}, DEC)).toBeNull();
+    expect(JSON.stringify(useStore.getState().seasonArchives)).toBe(before);
+  });
   it("a planting that stands in the garden of that season is cleared there", () => {
     useStore.setState({ gardens: [garden("2026", [bed("1", [twin])])], seasonArchives: [] });
-    clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => {});
+    clearInSeason("g", "1", 2026, [ref], "2026-12-14", () => {}, DEC);
     expect(cells()[0].clearedDate).toBe("2026-12-14");
   });
 });
