@@ -7,8 +7,10 @@ import { useStore } from "@/store";
 import { usePlantMap } from "@/hooks/usePlants";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
+import { addDays } from "date-fns";
 import { toDate, toISODate } from "@/lib/format";
-import { getAllAlerts, groupAlerts, type AlertGroup, type WeatherAlert } from "@/lib/weatherAlerts";
+import { bedsStanding, getAllAlerts, groupAlerts, type AlertGroup, type WeatherAlert } from "@/lib/weatherAlerts";
 import type { WeatherForecastItem } from "@/types/weather";
 import type { Plant } from "@/types/plant";
 import type { Tone } from "@/components/ui/tone";
@@ -30,10 +32,16 @@ export const SEVERITY_TONE: Record<WeatherAlert["severity"], Tone> = { danger: "
  * page and the weather card on "Heute".
  */
 export function useWeatherAlerts(forecast: WeatherForecastItem[] | undefined): { alerts: WeatherAlert[]; groups: AlertGroup[] } {
-  const { alertConfig, gardens } = useStore(useShallow((s) => ({ alertConfig: s.alerts, gardens: s.gardens })));
+  const { alertConfig, lastFrostDate } = useStore(useShallow((s) => ({ alertConfig: s.alerts, lastFrostDate: s.lastFrostDate })));
   const plantMap = usePlantMap();
-  const today = toISODate(useToday());
-  const beds = useMemo(() => gardens.flatMap((g) => g.beds), [gardens]);
+  const gardens = useSeasonGardens();
+  const now = useToday();
+  const today = toISODate(now);
+  // Advice is for what stands in the beds these days, not for what is planned or harvested.
+  const beds = useMemo(
+    () => bedsStanding(gardens.flatMap((g) => g.beds), plantMap, lastFrostDate, today, toISODate(addDays(now, 3))),
+    [gardens, plantMap, lastFrostDate, today, now],
+  );
   const plantedPlants = useMemo(() => {
     const ids = new Set<string>();
     for (const b of beds) for (const c of b.cells) for (const id of cropIdsOf(c)) ids.add(id);

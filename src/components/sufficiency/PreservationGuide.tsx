@@ -3,8 +3,7 @@ import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { CookingPot, FlaskConical, Snowflake, Sun, Warehouse, Archive, type LucideIcon } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
-import { useStore } from "@/store";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -35,7 +34,7 @@ export function PreservationGuide() {
   const { t } = useTranslation();
   const f = useFormat();
   const navigate = useNavigate();
-  const { gardens } = useStore(useShallow((s) => ({ gardens: s.gardens })));
+  const gardens = useSeasonGardens();
   const plantMap = usePlantMap();
   const plantName = usePlantName();
 

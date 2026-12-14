@@ -139,7 +139,11 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
   const { formatNumber } = useFormat();
   const plantMap = usePlantMap();
   const plantName = usePlantName();
-  const { tasks, gridCellSizeCm } = useStore(useShallow((s) => ({ tasks: s.tasks, gridCellSizeCm: s.gridCellSizeCm })));
+  const { tasks, gridCellSizeCm, ahead } = useStore(useShallow((s) => ({
+    tasks: s.tasks, gridCellSizeCm: s.gridCellSizeCm,
+    // The planner already holds a later season: a bed then opens in the season shown here.
+    ahead: Number(s.gardens.find((g) => g.id === garden.id)?.season) > Number(garden.season),
+  })));
   // Same beds and crops as the frost warning (lib/weatherAlerts frostRiskByBed).
   const frostRisk = useFrostRisk(frost);
   const [ref, width] = useElementWidth<HTMLDivElement>();
@@ -211,7 +215,7 @@ export const GardenMap = memo(function GardenMap({ garden, now, harvestReady, fr
               return (
                 <li key={bed.id} className="absolute" style={{ left: x - (slot - w) / 2, top: y, width: slot }}>
                   <Link
-                    to={`/planner?bed=${encodeURIComponent(bed.id)}`}
+                    to={`/planner?${ahead ? `season=${garden.season}&` : ""}bed=${encodeURIComponent(bed.id)}`}
                     aria-label={parts.join(" · ")}
                     title={parts.join(" · ")}
                     className="group block rounded-md focus-visible:outline-offset-4"
