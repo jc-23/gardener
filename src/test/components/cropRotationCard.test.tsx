@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { CropRotation } from "@/components/planner/CropRotation";
 import { useStore } from "@/store";
 import type { Bed, CellPlanting, Garden, SeasonArchive } from "@/types/garden";
@@ -33,6 +33,35 @@ describe("crop rotation card for this year", () => {
   it("matching plan shows the check mark", () => {
     render(<CropRotation garden={garden([bed("b1", [["carrot", 3]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
     expect(row("b1")).toHaveTextContent("planner.rotation.match");
+  });
+
+  it("peas after potatoes fit although medium feeders are due", () => {
+    render(<CropRotation garden={garden([bed("b1", [["pea", 3]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
+    expect(row("b1")).toHaveTextContent("✓ planner.rotation.mismatch");
+    expect(row("b1")).not.toHaveTextContent("⚠");
+  });
+
+  it("names what the bed was last year and marks each family with its demand", () => {
+    render(<CropRotation garden={garden([bed("b1", [["cucumber", 1], ["zucchini", 2], ["marigold", 1]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5], ["pea", 2]])])]} advanced={false} />);
+    const before = within(row("b1")).getByTestId("rotation-previous");
+    expect(before).toHaveTextContent("planner.rotation.previousYear · planner.rotation.groups.heavy");
+    const marks = (li: HTMLElement) => within(li).queryAllByRole("img").map((i) => i.getAttribute("aria-label"));
+    expect(within(before).getAllByRole("listitem").map(marks)).toEqual([["planner.rotation.groups.heavy"], ["planner.rotation.groups.improver"]]);
+    const now = within(within(row("b1")).getByTestId("rotation-planned")).getAllByRole("listitem");
+    expect(marks(now[0])).toEqual(["planner.rotation.groups.heavy"]);
+    // Companion flowers have no demand.
+    expect(marks(now[1])).toEqual([]);
+  });
+
+  it("free beds give m², also for a crop sequence the real area; grid beds count their cells", () => {
+    const free = (cells: Partial<CellPlanting>[]): Bed => ({ id: "b1", name: "b1", x: 0, y: 0, width: 20, height: 20, layout: "free", cellSizeCm: 10, environmentType: "outdoor_bed",
+      cells: cells.map((c) => ({ cellX: 0, cellY: 0, kind: "single", spanX: 10, spanY: 20, ...c }) as CellPlanting) });
+    const before = free([{ plantId: "spinach", plantedDate: "2026-03-01", clearedDate: "2026-05-15" }, { plantId: "tomato", plantedDate: "2026-05-20", clearedDate: "2026-10-15" }]);
+    const { unmount } = render(<CropRotation garden={garden([free([{ plantId: "carrot" }])])} gridCellSizeCm={30} archives={[archive([before])]} advanced={false} />);
+    expect(within(within(row("b1")).getByTestId("rotation-previous")).getAllByRole("listitem").map((l) => /([\d.,]+)\sm²/.exec(l.textContent ?? "")?.[1])).toEqual(["2", "2"]);
+    unmount();
+    render(<CropRotation garden={garden([bed("b1", [["carrot", 3]])])} gridCellSizeCm={30} archives={[archive([bed("b1", [["potato", 5]])])]} advanced={false} />);
+    expect(row("b1")).not.toHaveTextContent("m²");
   });
 
   it("without an archive the card works as before (next year)", () => {

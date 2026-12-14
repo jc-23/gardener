@@ -3,7 +3,7 @@ import type { Plant } from "@/types/plant";
 import { familyOf, pauseYearsOf, type PlantFamily } from "@/data/plantFamilies";
 import { isPerennial } from "@/lib/season";
 import { cellSizeOf, rectOf } from "@/lib/blocks";
-import { archiveOf } from "@/lib/rotationYear";
+import { archiveOf, standsSinceEarlierYear } from "@/lib/rotationYear";
 
 /** Share of a new planting that must lie on last years' ground of its family before the break warns. */
 export const PAUSE_OVERLAP_SHARE = 0.1;
@@ -179,15 +179,6 @@ function carriedOver(archived: CellPlanting, today: CellPlanting[] | undefined):
 }
 
 /** The plantings of today's bed that stand where their family stood within its break. */
-/**
- * Planted in an earlier year and still standing (palm kale over the winter): not planted again, so no family break
- * applies to it (Tobi 12.12.2026). Other plants of its family in last year's bed would otherwise warn against it.
- */
-export function standsSinceEarlierYear(c: Pick<CellPlanting, "plantedDate">, garden: Pick<Garden, "season">): boolean {
-  const year = c.plantedDate ? Number(c.plantedDate.slice(0, 4)) : NaN;
-  return Number.isFinite(year) && year < Number(garden.season);
-}
-
 export function bedPauseHits(
   bed: Bed,
   garden: Pick<Garden, "id" | "season">,
