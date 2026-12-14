@@ -756,7 +756,10 @@
       "difficulty": "moderate",
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
-    }
+    },
+    "multisowPerStation": 3,
+    "multisowInRowCm": 30,
+    "multisowBetweenRowsCm": 30
   },
   {
     "id": "spinach",

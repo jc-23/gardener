@@ -746,10 +746,13 @@ export const BlockCard = memo(function BlockCard({
       ? { top: px(fromCells, full.y), height: lenCells * cellSize }
       : { left: px(fromCells, full.x), width: lenCells * cellSize };
     const acrossPx = (along ? full.w : full.h) * cellSize;
+    // A row is rarely a whole number of spacings long: the stations stand centred, and what is left at both ends
+    // belongs to the end tiles (or the strip), so the bed grid does not show through a continuous row.
+    const [rowStart, rowLen] = along ? [full.y, full.h] : [full.x, full.w];
+    const endCells = Math.max(0, (rowLen - centres.length * stepCells) / 2);
     // Text in a north–south row narrower than ~2 tiles runs upright along the row.
     const upright = along && acrossPx < ROW_LABEL_UPRIGHT_PX;
     if (centres.length > 0 && stepPx < MIN_TILE_PX) {
-      const start = (along ? centres[0].y : centres[0].x) / cellCm - stepCells / 2;
       const iconSize = Math.max(12, Math.min(24, Math.round(acrossPx * 0.4)));
       dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX;
       body = (
@@ -757,7 +760,7 @@ export const BlockCard = memo(function BlockCard({
           data-strip
           aria-hidden="true"
           className={cn("absolute flex items-center justify-center gap-1 overflow-hidden rounded-[3px] border border-(--tint)/40 p-0.5 text-center dark:border-[color-mix(in_oklab,var(--tint)_45%,transparent)]", along ? "flex-col" : "flex-row", TILE_FILL)}
-          style={{ ...across, ...alongBox(start, centres.length * stepCells) }}
+          style={{ ...across, ...alongBox(rowStart, rowLen) }}
         >
           <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />
           {/* Variety (else the plant name) and count, like a single shows its variety. */}
@@ -776,17 +779,27 @@ export const BlockCard = memo(function BlockCard({
       dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX && acrossPx >= ROW_LABEL_MIN_PX;
       body = (
         <span aria-hidden="true" className="contents">
-          {centres.map((p, i) => (
-            <span
-              key={i}
-              data-tile
-              className={cn("absolute flex flex-col items-center justify-center overflow-hidden rounded-[3px] border border-(--tint)/40 dark:border-[color-mix(in_oklab,var(--tint)_45%,transparent)]", TILE_FILL)}
-              style={{ ...across, ...alongBox((along ? p.y : p.x) / cellCm - stepCells / 2, stepCells) }}
-            >
-              {showIcon && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
-              {multi && <span className="text-[11px] leading-none font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
-            </span>
-          ))}
+          {centres.map((p, i) => {
+            const before = i === 0 ? endCells : 0;
+            const after = i === centres.length - 1 ? endCells : 0;
+            return (
+              <span
+                key={i}
+                data-tile
+                className={cn("absolute flex flex-col items-center justify-center overflow-hidden rounded-[3px] border border-(--tint)/40 dark:border-[color-mix(in_oklab,var(--tint)_45%,transparent)]", TILE_FILL)}
+                style={{
+                  ...across,
+                  ...alongBox((along ? p.y : p.x) / cellCm - stepCells / 2 - before, stepCells + before + after),
+                  // Keeps the icon on its plant, not in the middle of the longer tile.
+                  [along ? "paddingTop" : "paddingLeft"]: before * cellSize,
+                  [along ? "paddingBottom" : "paddingRight"]: after * cellSize,
+                }}
+              >
+                {showIcon && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={iconSize} />}
+                {multi && <span className="text-[11px] leading-none font-medium text-gray-700 tabular-nums dark:text-gray-300">{multi}</span>}
+              </span>
+            );
+          })}
           {/* Name tag at the row's start: variety, else the plant name. A north–south row narrower
               than ~2 tiles writes upright; one too thin for text gets none (tooltip and label still name it). */}
           {acrossPx >= ROW_LABEL_MIN_PX && (
