@@ -12,7 +12,7 @@ import { familyColors, familyOf } from "@/data/plantFamilies";
 import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import type { CellPos } from "@/lib/moveCell";
 import { plantingKey, refOfKey } from "@/lib/plantingRef";
-import type { Layer } from "@/lib/sequence";
+import type { Layer, SeasonChain } from "@/lib/sequence";
 import { BlockHandles } from "./BlockHandles";
 import { blockSizeText } from "./BlockInspector";
 import { useFormat } from "@/hooks/useFormat";
@@ -1249,49 +1249,61 @@ interface MiniGridProps {
   conflicts: Map<string, CellConflict>;
   /** Available width in px; the cell size adapts (14–26 px). */
   maxWidth?: number;
-  /** Crop sequences: the season's other crops (before/after the main crop), drawn as small icons. */
-  badges?: CellPlanting[];
+  /** Crop sequences: each main crop with the crops before and after it on its ground (`seasonChains`), and the chain as text. */
+  chains?: MiniChain[];
 }
 
-const NO_BADGES: CellPlanting[] = [];
+/** A season chain for the mini view, with its text for the tooltip ("Kartoffel 24.04.–15.07. → Feldsalat ab 04.09."). */
+export type MiniChain = SeasonChain & { title: string };
 
-/** One badge icon of the mini view, "+N" for further badges with the same top-left cell. */
-function MiniBadge({ group, plantMap, size, pad = 4 }: { group: CellPlanting[]; plantMap: Map<string, Plant>; size: number; pad?: number }) {
-  const plant = plantMap.get(group[0].plantId);
-  return (
-    <span className="absolute top-0 left-0 flex items-center">
-      <span className="flex items-center justify-center rounded-full bg-white ring-1 ring-white dark:bg-gray-800 dark:ring-gray-900" style={{ width: size + pad, height: size + pad }}>
-        {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} />}
+const NO_CHAINS: MiniChain[] = [];
+/** Room of one following icon in the chain: icon plus the arrow before it. */
+const CHAIN_ARROW_PX = 10;
+
+/**
+ * The chain on a main crop: icons before → main → after when `room` px hold them, else the main icon with "+N →" / "→ +N".
+ * Grid cells (`compactOnly`) show only the counts, their own icon stays.
+ */
+function MiniChainView({ chain, plantMap, mainSize, small, room, compactOnly = false }: {
+  chain: MiniChain; plantMap: Map<string, Plant>; mainSize: number; small: number; room: number; compactOnly?: boolean;
+}) {
+  const icon = (c: CellPlanting, size: number) => {
+    const plant = plantMap.get(c.plantId);
+    return plant ? <span data-chain-crop={c.plantId} className="flex shrink-0"><PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} /></span> : null;
+  };
+  const others = chain.before.length + chain.after.length;
+  const fits = !compactOnly && mainSize + others * (small + CHAIN_ARROW_PX) <= room;
+  const arrow = <span aria-hidden="true" className="text-overline leading-none text-gray-600 dark:text-gray-300">→</span>;
+  const more = (text: string) => (
+    <span data-season-more className="rounded-full bg-white/90 px-0.5 text-overline leading-none font-semibold whitespace-nowrap text-gray-600 tabular-nums dark:bg-gray-800/90 dark:text-gray-300">{text}</span>
+  );
+  if (compactOnly) {
+    return (
+      <span data-season-chain title={chain.title} className="absolute bottom-0 left-0 z-10 flex gap-px">
+        {chain.before.length > 0 && more(`+${chain.before.length} →`)}
+        {chain.after.length > 0 && more(`→ +${chain.after.length}`)}
       </span>
-      {group.length > 1 && (
-        <span data-season-more className="ml-px rounded-full bg-gray-100 px-0.5 text-overline leading-none font-semibold text-gray-600 tabular-nums ring-1 ring-white dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-900">
-          +{group.length - 1}
-        </span>
-      )}
+    );
+  }
+  return (
+    <span data-season-chain title={chain.title} className="relative z-10 flex items-center gap-0.5">
+      {fits ? chain.before.map((c, i) => <span key={`b${i}`} className="flex items-center gap-0.5">{icon(c, small)}{arrow}</span>) : chain.before.length > 0 && more(`+${chain.before.length} →`)}
+      {icon(chain.main, mainSize)}
+      {fits ? chain.after.map((c, i) => <span key={`a${i}`} className="flex items-center gap-0.5">{arrow}{icon(c, small)}</span>) : chain.after.length > 0 && more(`→ +${chain.after.length}`)}
     </span>
   );
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
-export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, badges = NO_BADGES }: MiniGridProps) {
+export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, chains = NO_CHAINS }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
   const cell = Math.max(free ? 4 : 14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - (free ? 0 : 2)));
   const icon = Math.round(cell * 0.72);
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
-  // Badges by their top-left cell: one icon per cell, "+N" for the rest.
-  const badgeGroups = useMemo(() => {
-    const groups = new Map<string, CellPlanting[]>();
-    for (const c of badges) {
-      const key = `${c.cellX}-${c.cellY}`;
-      groups.set(key, [...(groups.get(key) ?? []), c]);
-    }
-    return groups;
-  }, [badges]);
-  const badgeIcon = Math.max(8, Math.min(14, icon));
-  // Grid beds: at most half a cell, so the main crop's icon stays visible.
-  const gridBadgeIcon = Math.max(5, Math.floor(cell / 2) - 2);
+  const chainOf = useMemo(() => new Map(chains.map((ch) => [ch.main, ch])), [chains]);
+  const chainIcon = Math.max(8, Math.min(14, icon));
 
   if (free) {
     return (
@@ -1316,25 +1328,22 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
               className="relative m-px flex items-center justify-center overflow-hidden rounded-[3px] bg-(--tint)/15 dark:bg-white/[0.08] dark:shadow-[inset_0_-2px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]"
               style={{ gridColumn: `${vx + 1} / span ${w}`, gridRow: `${vy + 1} / span ${h}`, ...(plant ? { "--tint": familyTint(plant) } : {}) } as CSSProperties}
             >
-              {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)))} />}
+              {plant && (() => {
+                const size = Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)));
+                const chain = chainOf.get(c);
+                return chain
+                  ? <MiniChainView chain={chain} plantMap={plantMap} mainSize={size} small={chainIcon} room={w * cell - 4} />
+                  : <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} />;
+              })()}
               {conflict && <span className="absolute top-0 right-0 size-2 rounded-full bg-warning ring-1 ring-white dark:ring-gray-900" />}
             </span>
           );
         })}
-        {[...badgeGroups].map(([key, group]) => (
-          <span
-            key={`badge-${key}`}
-            data-season-badge
-            className="relative z-10 overflow-visible"
-            style={{ gridColumn: `${group[0].cellX + 1}`, gridRow: `${group[0].cellY + 1}` }}
-          >
-            <MiniBadge group={group} plantMap={plantMap} size={badgeIcon} />
-          </span>
-        ))}
       </div>
     );
   }
 
+  const cellChain = new Map(chains.map((ch) => [`${ch.main.cellX}-${ch.main.cellY}`, ch]));
   const cells = [];
   for (let y = 0; y < bed.height; y++) {
     for (let x = 0; x < bed.width; x++) {
@@ -1360,12 +1369,7 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
             </span>
           )}
           {isPath && cell >= 20 && <Footprints size={10} aria-hidden="true" className="text-gray-500 dark:text-earth-300" />}
-          {badgeGroups.has(key) && (
-            // Bottom left: the top right holds the ⚠.
-            <span data-season-badge className="absolute bottom-0 left-0 z-10" style={{ width: gridBadgeIcon + 2, height: gridBadgeIcon + 2 }}>
-              <MiniBadge group={badgeGroups.get(key)!} plantMap={plantMap} size={gridBadgeIcon} pad={2} />
-            </span>
-          )}
+          {cellChain.get(key) && <MiniChainView chain={cellChain.get(key)!} plantMap={plantMap} mainSize={icon} small={chainIcon} room={cell} compactOnly />}
         </span>,
       );
     }
