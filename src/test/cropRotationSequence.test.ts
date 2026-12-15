@@ -4,7 +4,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { classifyBed } from "@/lib/cropRotation";
 import { occupiedCellCount } from "@/lib/blocks";
-import { bedCellsAt, bedInSeason, bedSections, seasonWindow, sectionAtMonth, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
+import { bedCellsAt, bedInSeason, bedSections, seasonChains, seasonWindow, sectionAtMonth, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
 
 const catalog = (plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[]);
 const plantMap = new Map(catalog.map((p) => [p.id, p]));
@@ -84,6 +84,41 @@ describe("main crop by garden season (last to first frost)", () => {
   it("nothing in the season: the crop with more days in the year fills", () => {
     const b = grid([at(0, 0, "lambs_lettuce", "2026-10-16", "2026-12-01"), at(0, 0, "garlic", "2026-12-01", "2027-07-15")]);
     expect(bedInSeason(b, spanOf, 2026, FROST).bed.cells.map((c) => c.plantId)).toEqual(["lambs_lettuce"]);
+  });
+});
+
+describe("seasonChains: the main crop with its crops before and after", () => {
+  const potA = { ...at(0, 0, "potato", "2026-04-24", "2026-07-15"), spanX: 4, spanY: 2 };
+  const potB = { ...at(0, 2, "potato", "2026-04-24", "2026-07-15"), spanX: 4, spanY: 2 };
+  const lettuce = (y: number, h = 1) => ({ ...at(0, y, "lambs_lettuce", "2026-09-04", "2027-03-31"), spanX: 4, spanY: h });
+
+  it("each potato row gets the lamb's lettuce rows on its ground, in time order", () => {
+    const l0 = lettuce(0), l1 = lettuce(1), l2 = lettuce(2), l3 = lettuce(3);
+    const garlic = { ...at(0, 0, "garlic", "2026-10-11", "2027-07-15"), spanX: 4, spanY: 1 };
+    const chains = seasonChains(grid([potA, potB, l0, l1, l2, l3, garlic]), spanOf, 2026, FROST);
+    expect(chains.map((c) => c.main)).toEqual([potA, potB]);
+    expect(chains[0]).toMatchObject({ before: [], after: [l0, l1, garlic] });
+    expect(chains[1]).toMatchObject({ before: [], after: [l2, l3] });
+  });
+
+  it("a crop over two main crops shows at both", () => {
+    const across = lettuce(1, 2);
+    const chains = seasonChains(grid([potA, potB, across]), spanOf, 2026, FROST);
+    expect(chains.map((c) => c.after)).toEqual([[across], [across]]);
+  });
+
+  it("a crop before the main crop goes before it", () => {
+    const spinach = at(0, 0, "spinach", "2026-03-01", "2026-05-10");
+    const tomato = at(0, 0, "tomato", "2026-05-18", "2026-10-15");
+    const salad = at(0, 0, "lambs_lettuce", "2026-10-15", "2027-03-01");
+    expect(seasonChains(grid([spinach, tomato, salad]), spanOf, 2026, FROST)).toEqual([{ main: tomato, before: [spinach], after: [salad] }]);
+  });
+
+  it("bedInSeason hands the chains over; a bed without a sequence has none", () => {
+    const spinach = at(0, 0, "spinach", "2026-03-01", "2026-05-10");
+    const tomato = at(0, 0, "tomato", "2026-05-18", "2026-10-15");
+    expect(bedInSeason(grid([spinach, tomato]), spanOf, 2026, FROST).chains).toEqual([{ main: tomato, before: [spinach], after: [] }]);
+    expect(bedInSeason(grid([tomato]), spanOf, 2026, FROST).chains).toEqual([]);
   });
 });
 

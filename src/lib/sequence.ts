@@ -255,11 +255,45 @@ export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) 
   return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true, rank));
 }
 
-/** The bed as the overview and the print show it: the season's fills, and the badges. A bed without a sequence: unchanged. */
-export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): { bed: B; badges: CellPlanting[] } {
-  if (!hasSuccession(bed)) return { bed, badges: [] };
-  const badge = new Set(seasonLayers(bed, spanOf, year, lastFrostDate).filter((l) => l.role === "badge").map((l) => l.planting));
-  return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)) };
+/** A main crop of the season with the crops on its ground before and after it, each in time order. */
+export interface SeasonChain {
+  main: CellPlanting;
+  before: CellPlanting[];
+  after: CellPlanting[];
+}
+
+function chainsOf(layers: Layer[]): SeasonChain[] {
+  const badges = layers.filter((l) => l.role === "badge");
+  const byStart = (a: Layer, b: Layer) => startMs(a.span) - startMs(b.span);
+  const chains: SeasonChain[] = [];
+  for (const fill of layers) {
+    if (fill.role !== "fill") continue;
+    const here = badges.filter((b) => rectsOverlap(rectOf(b.planting), rectOf(fill.planting))).sort(byStart);
+    if (here.length === 0) continue;
+    const s = startMs(fill.span);
+    chains.push({
+      main: fill.planting,
+      before: here.filter((b) => startMs(b.span) < s).map((b) => b.planting),
+      after: here.filter((b) => startMs(b.span) >= s).map((b) => b.planting),
+    });
+  }
+  return chains;
+}
+
+/**
+ * Each main crop of the season (`seasonLayers`) with the other crops on its ground: before it if they start
+ * earlier, else after it. A crop over two main crops is in both chains. Main crops alone are left out.
+ */
+export function seasonChains(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): SeasonChain[] {
+  return chainsOf(seasonLayers(bed, spanOf, year, lastFrostDate));
+}
+
+/** The bed as the overview and the print show it: the season's fills, the badges and their chains. A bed without a sequence: unchanged. */
+export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): { bed: B; badges: CellPlanting[]; chains: SeasonChain[] } {
+  if (!hasSuccession(bed)) return { bed, badges: [], chains: [] };
+  const layers = seasonLayers(bed, spanOf, year, lastFrostDate);
+  const badge = new Set(layers.filter((l) => l.role === "badge").map((l) => l.planting));
+  return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)), chains: chainsOf(layers) };
 }
 
 /** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
