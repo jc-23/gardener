@@ -4,7 +4,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { classifyBed } from "@/lib/cropRotation";
 import { occupiedCellCount } from "@/lib/blocks";
-import { bedCellsAt, bedInSeason, bedSections, sectionAtMonth, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
+import { bedCellsAt, bedInSeason, bedSections, seasonWindow, sectionAtMonth, freeCellsAt, seasonSpanOf, type Span } from "@/lib/sequence";
 
 const catalog = (plantsData as unknown as { plants?: Plant[] }).plants ?? (plantsData as unknown as Plant[]);
 const plantMap = new Map(catalog.map((p) => [p.id, p]));
@@ -60,10 +60,37 @@ describe("occupancy follows the visible plantings", () => {
   });
 });
 
+const FROST = "2026-05-18";
+
+describe("main crop by garden season (last to first frost)", () => {
+  it("the season runs from the last frost to the estimated first frost of the year", () => {
+    const w = seasonWindow(2027, "2026-05-18");
+    expect([w.start.getFullYear(), w.start.getMonth(), w.start.getDate()]).toEqual([2027, 4, 18]);
+    expect([w.end.getFullYear(), w.end.getMonth(), w.end.getDate()]).toEqual([2027, 9, 15]);
+  });
+
+  it("Beet 1: the early potato fills, the lamb's lettuce after it is a badge (58 against 41 season days)", () => {
+    const b = grid([at(0, 0, "potato", "2026-04-24", "2026-07-15"), at(0, 0, "lambs_lettuce", "2026-09-04", "2027-03-31")]);
+    const { bed, badges } = bedInSeason(b, spanOf, 2026, FROST);
+    expect(bed.cells.map((c) => c.plantId)).toEqual(["potato"]);
+    expect(badges.map((c) => c.plantId)).toEqual(["lambs_lettuce"]);
+  });
+
+  it("spinach until mid-May has no season days: the tomato after it fills", () => {
+    const b = grid([at(0, 0, "spinach", "2026-03-01", "2026-05-10"), at(0, 0, "tomato", "2026-05-18", "2026-10-15")]);
+    expect(bedInSeason(b, spanOf, 2026, FROST).bed.cells.map((c) => c.plantId)).toEqual(["tomato"]);
+  });
+
+  it("nothing in the season: the crop with more days in the year fills", () => {
+    const b = grid([at(0, 0, "lambs_lettuce", "2026-10-16", "2026-12-01"), at(0, 0, "garlic", "2026-12-01", "2027-07-15")]);
+    expect(bedInSeason(b, spanOf, 2026, FROST).bed.cells.map((c) => c.plantId)).toEqual(["lambs_lettuce"]);
+  });
+});
+
 describe("overview and print show the whole season", () => {
   it("the crop standing longest in the year fills, the other is a badge", () => {
     // beet4: potato 10.04.–20.07. (101 days), kale 20.07.–15.02. (165 days in 2026)
-    const { bed, badges } = bedInSeason(beet4(), spanOf, 2026);
+    const { bed, badges } = bedInSeason(beet4(), spanOf, 2026, FROST);
     expect(bed.cells.map((c) => c.plantId)).toEqual(["kale", "kale"]);
     expect(badges.map((c) => c.plantId)).toEqual(["potato", "potato"]);
   });
@@ -73,33 +100,33 @@ describe("overview and print show the whole season", () => {
       { ...at(0, 0, "zucchini", "2026-05-21", "2026-10-15"), spanX: 2, spanY: 2 },
       { ...at(0, 1, "lambs_lettuce", "2026-10-15", "2027-01-31"), spanX: 2 },
     ]);
-    const { bed, badges } = bedInSeason(b, spanOf, 2026);
+    const { bed, badges } = bedInSeason(b, spanOf, 2026, FROST);
     expect(bed.cells.map((c) => c.plantId)).toEqual(["zucchini"]);
     expect(badges.map((c) => c.plantId)).toEqual(["lambs_lettuce"]);
   });
 
   it("three crops on one ground: the main crop fills, before and after are badges", () => {
     const b = grid([at(0, 0, "lettuce", "2026-03-20", "2026-05-20"), at(0, 0, "tomato", "2026-05-20", "2026-10-01"), at(0, 0, "lambs_lettuce", "2026-10-01", "2026-12-15")]);
-    const { bed, badges } = bedInSeason(b, spanOf, 2026);
+    const { bed, badges } = bedInSeason(b, spanOf, 2026, FROST);
     expect(bed.cells.map((c) => c.plantId)).toEqual(["tomato"]);
     expect(badges.map((c) => c.plantId)).toEqual(["lettuce", "lambs_lettuce"]);
   });
 
   it("an undated planting stands all year and fills", () => {
     const b = grid([at(0, 0, "potato", "2026-04-10", "2026-07-20"), at(0, 0, "kale", "2026-07-20", "2027-02-15"), at(1, 0, "chard")]);
-    expect(bedInSeason(b, spanOf, 2026).bed.cells.map((c) => c.plantId)).toEqual(["kale", "chard"]);
+    expect(bedInSeason(b, spanOf, 2026, FROST).bed.cells.map((c) => c.plantId)).toEqual(["kale", "chard"]);
   });
 
   it("an undated planting on the ground of a sequence fills, the dated crops are badges", () => {
     const b = grid([at(0, 0, "potato", "2026-04-10", "2026-07-20"), at(0, 0, "kale", "2026-07-20", "2027-02-15"), at(0, 0, "chard")]);
-    const { bed, badges } = bedInSeason(b, spanOf, 2026);
+    const { bed, badges } = bedInSeason(b, spanOf, 2026, FROST);
     expect(bed.cells.map((c) => c.plantId)).toEqual(["chard"]);
     expect(badges.map((c) => c.plantId)).toEqual(["potato", "kale"]);
   });
 
   it("a planting standing in another year only stays shown as fill", () => {
     const b = grid([...beet4().cells, at(1, 1, "onion", "2025-03-20", "2025-08-01")]);
-    const { bed, badges } = bedInSeason(b, spanOf, 2026);
+    const { bed, badges } = bedInSeason(b, spanOf, 2026, FROST);
     expect(bed.cells.map((c) => c.plantId)).toContain("onion");
     expect(badges.map((c) => c.plantId)).not.toContain("onion");
   });
@@ -107,12 +134,12 @@ describe("overview and print show the whole season", () => {
   it("a tie in days goes to the earlier crop", () => {
     // 01.03.–01.04. and 01.04.–02.05.: 31 days each
     const b = grid([at(0, 0, "radish", "2026-03-01", "2026-04-01"), at(0, 0, "spinach", "2026-04-01", "2026-05-02")]);
-    expect(bedInSeason(b, spanOf, 2026).bed.cells.map((c) => c.plantId)).toEqual(["radish"]);
+    expect(bedInSeason(b, spanOf, 2026, FROST).bed.cells.map((c) => c.plantId)).toEqual(["radish"]);
   });
 
   it("a bed without a sequence stays the same object, without badges", () => {
     const plain = grid([at(0, 0, "potato", "2026-04-10")]);
-    const r = bedInSeason(plain, spanOf, 2026);
+    const r = bedInSeason(plain, spanOf, 2026, FROST);
     expect(r.bed).toBe(plain);
     expect(r.badges).toEqual([]);
   });

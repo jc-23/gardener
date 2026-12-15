@@ -2,7 +2,7 @@ import { addDays, differenceInCalendarDays } from "date-fns";
 import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
-import { plantedHarvestWindow } from "@/lib/season";
+import { estimateFirstFrost, plantedHarvestWindow, seasonFrost } from "@/lib/season";
 import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
@@ -154,13 +154,18 @@ export function layersIn(
   change = false,
   /** On a tie in days the earlier planting fills (the season view); otherwise the later one. */
   earlierWins = false,
+  /** Ranked first by the days in this window (the garden season), then by the days in `window`. */
+  rank?: Window,
 ): Layer[] {
   const w0 = window.start.getTime(), w1 = window.end.getTime();
   const visible = bed.cells.map((c) => ({ c, s: spanOf(c) })).filter(({ s }) => touches(s, window));
   // Whole days, so a change to summer time (a 23-hour day) does not break a tie.
-  const days = (s: Span) => Math.max(0, Math.round((Math.min(endMs(s), w1) - Math.max(startMs(s), w0)) / 86_400_000));
+  const daysIn = (s: Span, a: number, b: number) => Math.max(0, Math.round((Math.min(endMs(s), b) - Math.max(startMs(s), a)) / 86_400_000));
+  const days = (s: Span) => daysIn(s, w0, w1);
+  const ranked = (s: Span) => (rank ? daysIn(s, rank.start.getTime(), rank.end.getTime()) : 0);
   const beats = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
-    days(a.s) > days(b.s) || (days(a.s) === days(b.s) && (earlierWins ? startMs(a.s) < startMs(b.s) : startMs(a.s) > startMs(b.s)));
+    ranked(a.s) > ranked(b.s) || (ranked(a.s) === ranked(b.s) && (
+      days(a.s) > days(b.s) || (days(a.s) === days(b.s) && (earlierWins ? startMs(a.s) < startMs(b.s) : startMs(a.s) > startMs(b.s)))));
   const pairs = change ? handovers(bed) : [];
   const followed = new Set(pairs.map((p) => p.before));
   const following = new Set(pairs.map((p) => p.after));
@@ -233,19 +238,27 @@ function withOutsideYear(bed: Pick<Bed, "cells">, year: number, spanOf: (c: Cell
   return [...layers(inYear), ...always];
 }
 
+/** The garden season of `year`: from the last frost (the setting, moved into the year) to the estimated first frost. */
+export function seasonWindow(year: number, lastFrostDate: string): Window {
+  const start = seasonFrost(lastFrostDate, new Date(year, 0, 1));
+  return { start, end: estimateFirstFrost(start) };
+}
+
 /**
- * The whole season's year: on shared ground the crop standing longest in the year fills (the main crop; a tie:
- * the earlier), the others are badges. No date tags or hatching.
+ * The whole season's year: on shared ground the main crop fills – the one standing longest in the garden season
+ * (`seasonWindow`), then the one standing longest in the year, then the earlier – the others are badges. No date
+ * tags or hatching.
  */
-export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number): Layer[] {
+export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): Layer[] {
   const window = sectionWindow({ from: 0, to: 11 }, year);
-  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true));
+  const rank = seasonWindow(year, lastFrostDate);
+  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true, rank));
 }
 
 /** The bed as the overview and the print show it: the season's fills, and the badges. A bed without a sequence: unchanged. */
-export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number): { bed: B; badges: CellPlanting[] } {
+export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): { bed: B; badges: CellPlanting[] } {
   if (!hasSuccession(bed)) return { bed, badges: [] };
-  const badge = new Set(seasonLayers(bed, spanOf, year).filter((l) => l.role === "badge").map((l) => l.planting));
+  const badge = new Set(seasonLayers(bed, spanOf, year, lastFrostDate).filter((l) => l.role === "badge").map((l) => l.planting));
   return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)) };
 }
 

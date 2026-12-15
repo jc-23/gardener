@@ -41,7 +41,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const today = useToday();
   // The whole season: a bed with a crop sequence shows its main crops, the others as badges; every other bed as it is.
   const view = useMemo(
-    () => bedInSeason(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear()),
+    () => bedInSeason(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear(), lastFrostDate),
     [bed, plantMap, lastFrostDate, today, year],
   );
   const { conflicts, conflictMap, species } = useMemo(() => {

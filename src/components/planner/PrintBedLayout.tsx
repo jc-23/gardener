@@ -84,7 +84,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
         <div className="space-y-8">
           {garden.beds.map((fullBed) => {
             // The whole season: a bed with a crop sequence prints its main crops, the others as badges.
-            const view = bedInSeason(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear());
+            const view = bedInSeason(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear(), lastFrostDate);
             const bed = view.bed;
             const badgeGroups = new Map<string, CellPlanting[]>();
             for (const c of view.badges) {
