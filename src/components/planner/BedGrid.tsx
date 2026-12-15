@@ -1259,6 +1259,8 @@ export type MiniChain = SeasonChain & { title: string };
 const NO_CHAINS: MiniChain[] = [];
 /** Room of one following icon in the chain: icon plus the arrow before it. */
 const CHAIN_ARROW_PX = 10;
+/** Room of one "→ +N" chip. */
+const CHAIN_CHIP_PX = 26;
 
 /**
  * The chain on a main crop: icons before → main → after when `room` px hold them, else the main icon with "+N →" / "→ +N".
@@ -1273,6 +1275,9 @@ export function MiniChainView({ chain, plantMap, mainSize, small, room, compactO
   };
   const others = chain.before.length + chain.after.length;
   const fits = !compactOnly && mainSize + others * (small + CHAIN_ARROW_PX) <= room;
+  // The "+N" chips only where they leave the main icon whole; else the tooltip alone names the others.
+  const chips = (chain.before.length > 0 ? 1 : 0) + (chain.after.length > 0 ? 1 : 0);
+  const chipsFit = mainSize + chips * CHAIN_CHIP_PX <= room;
   const arrow = <span aria-hidden="true" className="text-overline leading-none text-gray-600 dark:text-gray-300">→</span>;
   const more = (text: string) => (
     <span data-season-more className="rounded-full bg-white/90 px-0.5 text-overline leading-none font-semibold whitespace-nowrap text-gray-600 tabular-nums dark:bg-gray-800/90 dark:text-gray-300">{text}</span>
@@ -1287,9 +1292,9 @@ export function MiniChainView({ chain, plantMap, mainSize, small, room, compactO
   }
   return (
     <span data-season-chain title={chain.title} className="relative z-10 flex items-center gap-0.5">
-      {fits ? chain.before.map((c, i) => <span key={`b${i}`} className="flex items-center gap-0.5">{icon(c, small)}{arrow}</span>) : chain.before.length > 0 && more(`+${chain.before.length} →`)}
+      {fits ? chain.before.map((c, i) => <span key={`b${i}`} className="flex items-center gap-0.5">{icon(c, small)}{arrow}</span>) : chipsFit && chain.before.length > 0 && more(`+${chain.before.length} →`)}
       {icon(chain.main, mainSize)}
-      {fits ? chain.after.map((c, i) => <span key={`a${i}`} className="flex items-center gap-0.5">{arrow}{icon(c, small)}</span>) : chain.after.length > 0 && more(`→ +${chain.after.length}`)}
+      {fits ? chain.after.map((c, i) => <span key={`a${i}`} className="flex items-center gap-0.5">{arrow}{icon(c, small)}</span>) : chipsFit && chain.after.length > 0 && more(`→ +${chain.after.length}`)}
     </span>
   );
 }

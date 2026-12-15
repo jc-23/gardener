@@ -73,11 +73,22 @@ describe("MiniBedGrid", () => {
   });
 
   it("without room for the icons: the main crop and → +N", () => {
-    const chains = [{ main: onion, before: [], after: [lettuce(0, 0), { ...lettuce(0, 0), plantId: "spinach" }], title: "x" }];
-    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} maxWidth={60} chains={chains} />);
+    // 8 px cells: the cabbage (6 cells, 48 px) holds its icon and the "+N" chip, not three icons.
+    const chains = [{ main: cabbage, before: [], after: [lettuce(5, 0), { ...lettuce(5, 0), plantId: "spinach" }], title: "x" }];
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} maxWidth={208} chains={chains} />);
+    const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
+    expect(crops(chain)).toEqual(["cabbage"]);
+    expect(chain.querySelector("[data-season-more]")!.textContent).toBe("→ +2");
+  });
+
+  it("without room for the chip either: only the main crop's icon, the tooltip names the rest", () => {
+    // The onion is 3 cells (24 px) wide: a chip next to its icon would push the icon out of the tile.
+    const chains = [{ main: onion, before: [], after: [lettuce(0, 0)], title: "Zwiebel → Feldsalat" }];
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} maxWidth={208} chains={chains} />);
     const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
     expect(crops(chain)).toEqual(["onion"]);
-    expect(chain.querySelector("[data-season-more]")!.textContent).toBe("→ +2");
+    expect(chain.querySelector("[data-season-more]")).toBeNull();
+    expect(chain.title).toBe("Zwiebel → Feldsalat");
   });
 
   it("a grid bed shows the chain in the main crop's cell", () => {
