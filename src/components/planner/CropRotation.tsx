@@ -39,12 +39,13 @@ export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm,
     () =>
       garden.beds
         .map((bed) => {
-          // Crop sequences: plantings weigh by their standing time in the season; other beds as before.
+          // Crop sequences: plantings weigh by their standing time in the garden season; other beds as before.
           const timed = hasSuccession(bed);
           const { families, details, current, next, fixed } = classifyBed(
             bed, plantMap, gridCellSizeCm,
             timed ? seasonSpanOf(bed, plantMap, lastFrostDate, now) : undefined,
             Number(garden.season) || now.getFullYear(),
+            lastFrostDate,
           );
           const advice = adviseThisYear(bed, garden, archives, plantMap, gridCellSizeCm, lastFrostDate, now);
           const pauses = advanced ? [...bedPauseHits(bed, garden, archives, plantMap, gridCellSizeCm)] : [];

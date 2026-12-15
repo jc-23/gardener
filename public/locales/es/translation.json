@@ -598,7 +598,7 @@
       "match": "encaja",
       "mismatch": "previsto: {{feeder}}",
       "share": "{{percent}} de la superficie plantada",
-      "shareTimed": "Proporciones según superficie y tiempo en el bancal",
+      "shareTimed": "Proporciones según superficie y tiempo en el bancal durante la temporada",
       "previousYear": "{{year}}",
       "planned": "{{year}} previsto",
       "notInArchive": "No está en el archivo {{year}}",

@@ -573,7 +573,7 @@
       "match": "fits",
       "mismatch": "planned: {{feeder}}",
       "share": "{{percent}} of the planted area",
-      "shareTimed": "Shares by area and time in the bed",
+      "shareTimed": "Shares by area and time in the bed during the growing season",
       "previousYear": "{{year}}",
       "planned": "{{year}} planned",
       "notInArchive": "Not in the {{year}} archive",

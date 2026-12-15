@@ -27,6 +27,22 @@ describe("classifyBed with standing time", () => {
     expect(classifyBed(beet4(), plantMap, 30).families[0][0]).toBe("solanaceae");
   });
 
+  it("with the last frost, only the garden season counts: the early potato beats the lamb's lettuce after it", () => {
+    const bed = grid([
+      at(0, 0, "potato", "2026-04-24", "2026-07-15"), at(0, 0, "lambs_lettuce", "2026-09-04", "2027-03-31"),
+      at(1, 0, "potato", "2026-04-24", "2026-07-15"), at(1, 0, "lambs_lettuce", "2026-09-04", "2027-03-31"),
+    ]);
+    // In the calendar year the lamb's lettuce stands longer (119 against 82 days) ...
+    expect(classifyBed(bed, plantMap, 30, spanOf, 2026).feeders[0][0]).toBe("light");
+    // ... in the garden season 18.05.–15.10. the potato does (58 against 41 days).
+    expect(classifyBed(bed, plantMap, 30, spanOf, 2026, "2026-05-18").feeders[0][0]).toBe("heavy");
+  });
+
+  it("nothing in the garden season: the calendar year counts", () => {
+    const bed = grid([at(0, 0, "lambs_lettuce", "2026-10-16", "2027-03-01"), at(0, 0, "garlic", "2026-03-01", "2026-05-01")]);
+    expect(classifyBed(bed, plantMap, 30, spanOf, 2026, "2026-05-18").families[0][0]).toBe("caprifoliaceae");
+  });
+
   it("undated plantings weigh a whole year", () => {
     const bed = grid([at(0, 0, "potato"), at(1, 0, "kale", "2026-07-20", "2027-02-15")]);
     expect(classifyBed(bed, plantMap, 30, spanOf, 2026).families[0][0]).toBe("solanaceae");
