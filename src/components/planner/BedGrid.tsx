@@ -1264,7 +1264,7 @@ const CHAIN_ARROW_PX = 10;
  * The chain on a main crop: icons before → main → after when `room` px hold them, else the main icon with "+N →" / "→ +N".
  * Grid cells (`compactOnly`) show only the counts, their own icon stays.
  */
-function MiniChainView({ chain, plantMap, mainSize, small, room, compactOnly = false }: {
+export function MiniChainView({ chain, plantMap, mainSize, small, room, compactOnly = false }: {
   chain: MiniChain; plantMap: Map<string, Plant>; mainSize: number; small: number; room: number; compactOnly?: boolean;
 }) {
   const icon = (c: CellPlanting, size: number) => {

@@ -117,10 +117,12 @@ describe("PrintBedLayout", () => {
     ],
   };
 
-  it("prints the main crop and the others as badges", () => {
+  it("prints the main crop with its chain, and the chain as text under the legend", () => {
     const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
     expect(container.querySelectorAll("[data-block]")).toHaveLength(1);
-    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+    expect(container.querySelector("[data-season-badge]")).toBeNull();
+    expect([...container.querySelectorAll("[data-season-chain] [data-chain-crop]")].map((e) => e.getAttribute("data-chain-crop"))).toEqual(["zucchini", "lambs_lettuce"]);
+    expect(screen.getByText("zucchini 21.05.–15.10. → lambs_lettuce 15.10.–31.01.")).toBeTruthy();
   });
 
   it("the legend lists every crop of the year", () => {

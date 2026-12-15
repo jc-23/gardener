@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Pencil, Trash2, Wand2, TriangleAlert, ShieldCheck, Maximize2 } from "lucide-react";
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
@@ -15,8 +15,8 @@ import { EnvironmentChip } from "./environment";
 import { MiniBedGrid, type MiniChain } from "./BedGrid";
 import { useStore } from "@/store";
 import { useToday } from "@/hooks/useToday";
-import { bedInSeason, hasSuccession, overlapDays, seasonSpanOf, type SeasonChain, type Span } from "@/lib/sequence";
-import type { CellPlanting } from "@/types/garden";
+import { bedInSeason, hasSuccession, overlapDays, seasonSpanOf } from "@/lib/sequence";
+import { chainTitle, dedupeChain } from "@/lib/seasonChainText";
 import { usePlantName } from "@/hooks/usePlantName";
 
 interface Props {
@@ -52,7 +52,11 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const chains = useMemo<MiniChain[]>(() => {
     const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
     const day = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" });
-    return view.chains.map((ch) => withTitle(dedupeChain(ch), spanOf, (c) => [getPlantName(c.plantId), c.variety].filter(Boolean).join(" "), (d) => day.format(d), t));
+    const name = (c: CellPlanting) => [getPlantName(c.plantId), c.variety].filter(Boolean).join(" ");
+    return view.chains.map((raw) => {
+      const ch = dedupeChain(raw);
+      return { ...ch, title: chainTitle(ch, spanOf, name, (d) => day.format(d), (date) => t("planner.sequence.from", { date })) };
+    });
   }, [view.chains, bed, plantMap, lastFrostDate, today, lang, getPlantName, t]);
   const { conflicts, conflictMap, species } = useMemo(() => {
     // With a crop sequence only plantings that stand at the same time are neighbours.
@@ -138,27 +142,3 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   );
 });
 
-/** One crop per plant, variety and planting date: rows sown together (Feldsalat in three rows) count once. */
-function dedupeChain(ch: SeasonChain): SeasonChain {
-  const once = (list: CellPlanting[]) => {
-    const seen = new Set<string>();
-    return list.filter((c) => {
-      const k = `${c.plantId}|${c.variety ?? ""}|${c.plantedDate ?? ""}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  };
-  return { main: ch.main, before: once(ch.before), after: once(ch.after) };
-}
-
-/** "Kartoffel Glorietta 24.04.–15.07. → Feldsalat ab 04.09.": a cleared crop with both dates, one with a computed end with its start. */
-function withTitle(ch: SeasonChain, spanOf: (c: CellPlanting) => Span, name: (c: CellPlanting) => string, day: (d: Date) => string, t: (k: string, o?: Record<string, unknown>) => string): MiniChain {
-  const part = (c: CellPlanting) => {
-    const s = spanOf(c);
-    if (!s.start) return name(c);
-    if (c.clearedDate && s.end) return `${name(c)} ${day(s.start)}–${day(s.end)}`;
-    return `${name(c)} ${t("planner.sequence.from", { date: day(s.start) })}`;
-  };
-  return { ...ch, title: [...ch.before, ch.main, ...ch.after].map(part).join(" → ") };
-}
