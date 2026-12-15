@@ -472,6 +472,22 @@ describe("desktop gestures (fine pointer)", () => {
     await userEvent.click(cell(0, 0)!);
     expect(screen.queryAllByRole("button", { name: /planner\.resizeHandle/ })).toHaveLength(0);
   });
+
+  it("a follow-up crop at the same corner as its pre-crop: its handle resizes it, not the pre-crop", async () => {
+    // Potato April–July, garlic from October on the same ground, both with their top-left at (2, 3).
+    const early: CellPlanting = { ...potatoRow, plantedDate: "2026-04-01", clearedDate: "2026-07-01" };
+    const garlic: CellPlanting = { cellX: 2, cellY: 3, plantId: "garlic", kind: "row", spanX: 3, spanY: 5, rowDir: "length", plantedDate: "2026-10-01" };
+    seed([{ ...freeBed, cells: [early, garlic] }, gridBed]);
+    const { blocks } = renderPlanner();
+    const card = [...blocks()].find((b) => b.getAttribute("aria-label")?.includes("garlic"));
+    await userEvent.click(card!);
+    fireEvent.pointerDown(handle("s"), { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerMove(window, { clientX: 0, clientY: 100 });
+    fireEvent.pointerUp(window, { clientX: 0, clientY: 100 });
+    const now = bedNow().cells;
+    expect(now.find((c) => c.plantId === "garlic")).toMatchObject({ cellX: 2, cellY: 3, spanY: 10 });
+    expect(now.find((c) => c.plantId === "potato")).toEqual(early);
+  });
 });
 
 describe("review fixes: block drag refusals, handles, Escape, neighbours", () => {

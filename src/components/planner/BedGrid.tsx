@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { familyColors, familyOf } from "@/data/plantFamilies";
 import { FREE_CELL_CM, blockSpacing, canRotate, cellSizeOf, clampRowResize, isFreeBed, kindOf, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import type { CellPos } from "@/lib/moveCell";
-import { plantingKey } from "@/lib/plantingRef";
+import { plantingKey, refOfKey } from "@/lib/plantingRef";
 import type { Layer } from "@/lib/sequence";
 import { BlockHandles } from "./BlockHandles";
 import { blockSizeText } from "./BlockInspector";
@@ -1098,6 +1098,8 @@ function FreeBedCells({
     );
     if (handlesOn && selectedKey === pk && plant) {
       const own = rectOf(stored);
+      // `bed` shows one section only: the key (made from the whole bed) finds a later crop at the same corner.
+      const ref = refOfKey(pk) ?? { x: stored.cellX, y: stored.cellY };
       const row = !single;
       const along = (stored.rowDir ?? "length") === "length";
       children.push(
@@ -1111,9 +1113,9 @@ function FreeBedCells({
           handles={row ? (along ? ["n", "s"] : ["w", "e"]) : []}
           clamp={(target) => (row ? clampRowResize(bed, stored, target, plant) : own)}
           onPreview={setResizePreview}
-          onCommit={(rect) => onResizeBlock?.({ x: stored.cellX, y: stored.cellY }, rect)}
+          onCommit={(rect) => onResizeBlock?.(ref, rect)}
           rotateAt={row && along ? "w" : "nw"}
-          onRotate={onRotate && canRotate(stored, plant, cellCm) ? () => onRotate({ x: stored.cellX, y: stored.cellY }) : undefined}
+          onRotate={onRotate && canRotate(stored, plant, cellCm) ? () => onRotate(ref) : undefined}
         />,
       );
     }
