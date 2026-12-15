@@ -265,10 +265,29 @@ export interface SeasonChain {
 function chainsOf(layers: Layer[]): SeasonChain[] {
   const badges = layers.filter((l) => l.role === "badge");
   const byStart = (a: Layer, b: Layer) => startMs(a.span) - startMs(b.span);
+  // A badge belongs to the main crops on its ground; one on no main crop's ground (garlic only on the row the
+  // lettuce shares with the potato) goes to the main crops its overlapping badges belong to.
+  const reach = new Map<Layer, Set<Layer>>();
+  const fills = layers.filter((l) => l.role === "fill");
+  // Only a badge on no main crop's ground is taken over other badges, so chains stay with their own ground.
+  const orphan = new Set(badges.filter((b) => !fills.some((f) => rectsOverlap(rectOf(b.planting), rectOf(f.planting)))));
+  for (const fill of layers) {
+    if (fill.role !== "fill") continue;
+    const seen = new Set(badges.filter((b) => rectsOverlap(rectOf(b.planting), rectOf(fill.planting))));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const b of badges) {
+        if (seen.has(b) || !orphan.has(b) || ![...seen].some((o) => rectsOverlap(rectOf(o.planting), rectOf(b.planting)))) continue;
+        seen.add(b);
+        grew = true;
+      }
+    }
+    reach.set(fill, seen);
+  }
   const chains: SeasonChain[] = [];
   for (const fill of layers) {
     if (fill.role !== "fill") continue;
-    const here = badges.filter((b) => rectsOverlap(rectOf(b.planting), rectOf(fill.planting))).sort(byStart);
+    const here = [...reach.get(fill)!].sort(byStart);
     if (here.length === 0) continue;
     const s = startMs(fill.span);
     chains.push({

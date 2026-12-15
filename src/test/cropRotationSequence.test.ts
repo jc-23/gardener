@@ -114,6 +114,16 @@ describe("seasonChains: the main crop with its crops before and after", () => {
     expect(seasonChains(grid([spinach, tomato, salad]), spanOf, 2026, FROST)).toEqual([{ main: tomato, before: [spinach], after: [salad] }]);
   });
 
+  it("a crop that only overlaps another crop of the chain is not lost", () => {
+    // Potato on the top row; lettuce over the potato and the row below; garlic only on the row below.
+    const potato = { ...at(0, 0, "potato", "2026-04-24", "2026-10-01"), spanX: 4, spanY: 1 };
+    const lettuce1 = { ...at(0, 0, "lambs_lettuce", "2026-10-01", "2026-11-01"), spanX: 4, spanY: 2 };
+    const garlic = { ...at(0, 1, "garlic", "2026-11-01", "2027-07-15"), spanX: 4, spanY: 1 };
+    const { chains, badges } = bedInSeason(grid([potato, lettuce1, garlic]), spanOf, 2026, FROST);
+    expect(badges).toContain(garlic);
+    expect(chains.flatMap((c) => [...c.before, ...c.after])).toContain(garlic);
+  });
+
   it("bedInSeason hands the chains over; a bed without a sequence has none", () => {
     const spinach = at(0, 0, "spinach", "2026-03-01", "2026-05-10");
     const tomato = at(0, 0, "tomato", "2026-05-18", "2026-10-15");
