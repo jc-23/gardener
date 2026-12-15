@@ -43,6 +43,13 @@ describe("classifyBed with standing time", () => {
     expect(classifyBed(bed, plantMap, 30, spanOf, 2026, "2026-05-18").families[0][0]).toBe("caprifoliaceae");
   });
 
+  it("an autumn crop on ground of its own keeps its calendar-year weight beside a summer crop", () => {
+    // Tomato on the left cell in the season; garlic from 16.10. on the right cell only, nothing else there.
+    const bed = grid([at(0, 0, "tomato", "2026-05-18", "2026-10-15"), at(0, 0, "lettuce", "2026-03-01", "2026-05-01"), at(1, 0, "garlic", "2026-10-16", "2027-07-15")]);
+    const families = new Map(classifyBed(bed, plantMap, 30, spanOf, 2026, "2026-05-18").families);
+    expect(families.get("amaryllidaceae")).toBeGreaterThan(0);
+  });
+
   it("undated plantings weigh a whole year", () => {
     const bed = grid([at(0, 0, "potato"), at(1, 0, "kale", "2026-07-20", "2027-02-15")]);
     expect(classifyBed(bed, plantMap, 30, spanOf, 2026).families[0][0]).toBe("solanaceae");

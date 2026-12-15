@@ -4,7 +4,7 @@ import type { Plant } from "@/types/plant";
 import { familyOf, type PlantFamily } from "@/data/plantFamilies";
 import { FEEDER_ORDER, feederOf, type RotationFeeder } from "@/lib/feeder";
 import { estimateFirstFrost, isPerennial, seasonFrost } from "@/lib/season";
-import { blockAreaM2, cellSizeOf, isFreeBed } from "@/lib/blocks";
+import { blockAreaM2, cellSizeOf, isFreeBed, rectOf, rectsOverlap } from "@/lib/blocks";
 
 export interface PlantShare { plantId: string; weight: number; size: number; feeder: RotationFeeder | null }
 export interface FamilyDetail { size: number; feeders: RotationFeeder[]; plants: PlantShare[] }
@@ -25,8 +25,9 @@ export interface BedRotation {
 /**
  * Weight of a planting for the rotation: one per cell in grid beds, its area in m² in free beds. With standing
  * times (`spanOf`, crop sequences): area times the share of the window the planting stands (undated: all of it).
- * The window is the garden season of `year` (last frost to estimated first frost) when `lastFrostDate` is given and
- * some planting stands in it, else the calendar year; a bed whose plantings all stand outside it falls back to plain areas.
+ * The window is the garden season of `year` (last frost to estimated first frost) when `lastFrostDate` is given, for
+ * each ground where some planting stands in it; elsewhere the calendar year. A bed whose plantings all stand outside
+ * it falls back to plain areas.
  */
 export function plantingWeights(bed: Bed, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number, lastFrostDate?: string): (c: Bed["cells"][number]) => number {
   const free = isFreeBed(bed);
@@ -42,8 +43,11 @@ export function plantingWeights(bed: Bed, gridCellSizeCm: number, spanOf?: (c: B
   const yearShare = shareIn(new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime());
   const frost = lastFrostDate ? seasonFrost(lastFrostDate, new Date(y, 0, 1)) : null;
   const seasonShare = frost ? shareIn(frost.getTime(), estimateFirstFrost(frost).getTime()) : null;
-  const inSeason = !!spanOf && !!seasonShare && bed.cells.some((c) => seasonShare(c) > 0);
-  const share = inSeason ? seasonShare! : yearShare;
+  // Per ground: a planting counts its share of the season where it or a planting on its ground stands in the
+  // season; ground with nothing in the season (an autumn crop on its own) keeps its share of the calendar year.
+  const seasonal = seasonShare ? bed.cells.filter((c) => seasonShare(c) > 0) : [];
+  const share = (c: Bed["cells"][number]) =>
+    seasonShare && (seasonShare(c) > 0 || seasonal.some((o) => rectsOverlap(rectOf(o), rectOf(c)))) ? seasonShare(c) : yearShare(c);
   const timed = !!spanOf && bed.cells.some((c) => share(c) > 0);
   return (c) => (timed ? area(c) * share(c) : area(c));
 }
