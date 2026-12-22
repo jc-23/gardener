@@ -168,6 +168,7 @@
     "clearedDate": "Abgeräumt am",
     "clearedFuture": "Das Datum liegt in der Zukunft.",
     "clearedOrder": "Das Datum muss nach dem Pflanzdatum liegen und darf nicht nach der nächsten Kultur auf dieser Fläche liegen.",
+    "clearedLeavesPlan": "{{name}} steht auch im Plan {{year}} und wird dort ebenfalls entfernt.",
     "clearedInvalid": "Bitte ein Datum wählen.",
     "clearedDone": "{{name}} als abgeräumt eingetragen",
     "plantCount_one": "{{count}} Pflanze",
@@ -652,6 +653,7 @@
     "cropListHarvest": "Ernte {{range}}",
     "cropListHarvestOver": "Ernte vorbei ({{range}})",
     "cropListHarvestLate": "Ernte {{range}} · Zügig ernten",
+    "cropListUndated": "ohne Pflanzdatum, übliche Zeiten",
     "cropListLegend": {
       "raising": "Anzucht",
       "stand": "Im Beet",
@@ -1419,7 +1421,11 @@
     "dueRelative": "{{date}} fällig",
     "emptyTextNoBeds": "Füge Aufgaben hinzu – oder ein Beet, dann erzeugt Gardener Aussaat- und Pflanztermine daraus.",
     "autumnPossible": "möglich",
-    "autumnPossibleLegend": "Mögliche Herbstkultur"
+    "autumnPossibleLegend": "Mögliche Herbstkultur",
+    "plannedSubtitle": "Plan für die Saison {{year}}: was du wann vorziehst, säst, pflanzt und erntest.",
+    "pastSubtitle": "Rückblick auf die Saison {{year}}.",
+    "seasonEmpty": "Für die Saison {{year}} ist noch nichts in den Beeten.",
+    "seasonUndated": "Für {{year}} sind keine Pflanzdaten erfasst. Die Balken zeigen die üblichen Zeiträume."
   },
   "settings": {
     "title": "Einstellungen",
@@ -1652,7 +1658,10 @@
     "weightIn": "Gewicht ({{unit}})",
     "prev30": "30 Tage davor: {{weight}}",
     "qualityScaleLow": "Schlecht",
-    "qualityScaleHigh": "Top"
+    "qualityScaleHigh": "Top",
+    "seasonEmptyTitle": "{{year}} noch keine Ernte erfasst",
+    "seasonEmptyText": "Die Ernten früherer Jahre bleiben in ihrer Saison.",
+    "toSeason": "Zur Saison {{year}}"
   },
   "journal": {
     "title": "Tagebuch",
@@ -1800,6 +1809,23 @@
     "itemsHeading": "Posten"
   },
   "season": {
+    "pick": "Saison wählen",
+    "viewing": "Du siehst die Saison {{year}}. Nur ansehen.",
+    "back": "Zurück zu {{year}}",
+    "older": "Vorherige Saison ({{year}})",
+    "newer": "Nächste Saison ({{year}})",
+    "harvest": "Ernte {{year}}",
+    "size": "Größe",
+    "amount": "Menge",
+    "spacing": "Abstand",
+    "position": "Platz",
+    "cleared": "Geräumt",
+    "harvestWindow": "Erntefenster (berechnet)",
+    "notes": "Notiz",
+    "noPlantedDate": "Kein Pflanzdatum erfasst",
+    "tapHint": "Wähle eine Pflanzung im Beet, um ihre Daten zu sehen.",
+    "emptyBed": "In dieser Saison stand hier nichts.",
+    "noBeds": "Diese Saison hat keine Beete.",
     "current": "Saison {{year}}",
     "archive": "Saison archivieren",
     "archiveConfirm": "Aktuelle Saison archivieren und neu starten? Die Beete werden geleert – nur Pflanzungen mit einem Räumtermin im nächsten Jahr bleiben stehen. Erntedaten und Tagebuch bleiben erhalten.",
@@ -1808,7 +1834,9 @@
     "beds_one": "{{count}} Beet",
     "beds_other": "{{count}} Beete",
     "plants_one": "{{count}} Pflanze",
-    "plants_other": "{{count}} Pflanzen"
+    "plants_other": "{{count}} Pflanzen",
+    "option_planned": "{{year}} (geplant)",
+    "option_current": "{{year}} (aktuell)"
   },
   "foodplan": {
     "title": "Ernährungsplan",

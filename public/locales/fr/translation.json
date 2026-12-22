@@ -173,6 +173,7 @@
     "clearedDate": "Retiré le",
     "clearedFuture": "La date est dans le futur.",
     "clearedOrder": "La date doit être après la plantation et pas après la culture suivante sur cette surface.",
+    "clearedLeavesPlan": "{{name}} figure aussi dans le plan {{year}} et en sera retiré également.",
     "clearedInvalid": "Choisissez une date.",
     "clearedDone": "{{name}} marqué comme retiré",
     "plantCount_one": "{{count}} plant",
@@ -679,6 +680,7 @@
     "cropListHarvest": "récolte {{range}}",
     "cropListHarvestOver": "récolte terminée ({{range}})",
     "cropListHarvestLate": "récolte {{range}} · à récolter vite",
+    "cropListUndated": "sans date de plantation, périodes habituelles",
     "cropListLegend": {
       "raising": "Semis abrité",
       "stand": "En place",
@@ -1464,7 +1466,11 @@
     "dueRelative": "prévue {{dateInline}}",
     "emptyTextNoBeds": "Ajoutez des tâches – ou une planche, et Gardener en tirera les dates de semis et de plantation.",
     "autumnPossible": "possible",
-    "autumnPossibleLegend": "Culture d’automne possible"
+    "autumnPossibleLegend": "Culture d’automne possible",
+    "plannedSubtitle": "Plan de la saison {{year}} : quand semer au chaud, semer, planter et récolter.",
+    "pastSubtitle": "Retour sur la saison {{year}}.",
+    "seasonEmpty": "Rien dans les planches pour la saison {{year}} pour l’instant.",
+    "seasonUndated": "Aucune date de plantation n’est enregistrée pour {{year}}. Les barres montrent les périodes habituelles."
   },
   "settings": {
     "title": "Paramètres",
@@ -1712,7 +1718,10 @@
     "weightIn": "Poids ({{unit}})",
     "prev30": "30 jours avant : {{weight}}",
     "qualityScaleLow": "Mauvaise",
-    "qualityScaleHigh": "Top"
+    "qualityScaleHigh": "Top",
+    "seasonEmptyTitle": "Aucune récolte enregistrée en {{year}} pour l’instant",
+    "seasonEmptyText": "Les récoltes des années précédentes restent dans leur saison.",
+    "toSeason": "Aller à la saison {{year}}"
   },
   "journal": {
     "title": "Journal",
@@ -1871,6 +1880,23 @@
     "itemsHeading": "Articles"
   },
   "season": {
+    "pick": "Choisir la saison",
+    "viewing": "Vous consultez la saison {{year}}. Lecture seule.",
+    "back": "Retour à {{year}}",
+    "older": "Saison précédente ({{year}})",
+    "newer": "Saison suivante ({{year}})",
+    "harvest": "Récolte {{year}}",
+    "size": "Taille",
+    "amount": "Quantité",
+    "spacing": "Espacement",
+    "position": "Emplacement",
+    "cleared": "Retirée",
+    "harvestWindow": "Période de récolte (calculée)",
+    "notes": "Note",
+    "noPlantedDate": "Aucune date de plantation enregistrée",
+    "tapHint": "Choisissez une plantation de la parcelle pour voir ses données.",
+    "emptyBed": "Rien n’a poussé ici cette saison.",
+    "noBeds": "Cette saison n’a pas de parcelle.",
     "current": "Saison {{year}}",
     "archive": "Archiver la saison",
     "archiveConfirm": "Archiver la saison en cours et repartir à zéro ? Les parcelles seront vidées ; seules les plantations à retirer l’an prochain restent. Vos données de récolte et votre journal seront conservés.",
@@ -1881,7 +1907,9 @@
     "beds_other": "{{count}} parcelles",
     "plants_one": "{{count}} plante",
     "plants_many": "{{count}} plantes",
-    "plants_other": "{{count}} plantes"
+    "plants_other": "{{count}} plantes",
+    "option_planned": "{{year}} (prévue)",
+    "option_current": "{{year}} (en cours)"
   },
   "foodplan": {
     "title": "Plan alimentaire",

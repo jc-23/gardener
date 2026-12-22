@@ -36,7 +36,7 @@ function lazyRetry<T extends Record<string, unknown>>(
   });
 }
 
-const GardenPlanner = lazy(() => lazyRetry(() => import("@/components/planner/GardenPlanner")).then((m) => ({ default: m.GardenPlanner })));
+const PlannerPage = lazy(() => lazyRetry(() => import("@/components/planner/PlannerPage")).then((m) => ({ default: m.PlannerPage })));
 const PlantList = lazy(() => lazyRetry(() => import("@/components/plants/PlantList")).then((m) => ({ default: m.PlantList })));
 const CalendarPage = lazy(() => lazyRetry(() => import("@/components/calendar/CalendarPage")).then((m) => ({ default: m.CalendarPage })));
 const TaskCalendar = lazy(() => lazyRetry(() => import("@/components/calendar/TaskCalendar")).then((m) => ({ default: m.TaskCalendar })));
@@ -93,7 +93,7 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
-          <Route path="planner" element={<L><GardenPlanner /></L>} />
+          <Route path="planner" element={<L><PlannerPage /></L>} />
           <Route path="plants" element={<L><PlantList /></L>} />
           <Route path="plants/:id" element={<PlantRedirect />} />
           <Route path="companions" element={<L><CompanionMatrix /></L>} />
