@@ -241,7 +241,7 @@ export function GardenPlanner() {
     }
     const gid = activeGardenId;
     const previous = bed.cells.find((c) => c.cellX === x && c.cellY === y);
-    setCell(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() });
+    setCell(gid, bed.id, { cellX: x, cellY: y, plantId });
     const revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
     pushUndo({ label: "place", undo: revert });
     // Unfavourable neighbours: placed anyway, with a hint and a one-tap undo.
