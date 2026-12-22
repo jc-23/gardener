@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, Bug, ChevronDown, ChevronUp, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { Apple, Bug, ChevronDown, ChevronUp, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/Input";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Textarea } from "@/components/ui/Textarea";
 import { PlantInfoPanel } from "./PlantInfoPanel";
+import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
   onClose: () => void;
   onPlantMore: (plant: Plant) => void;
   onRemove: (cell: CellPlanting) => void;
+  /** Starts move mode for this cell: the next tap on a free cell moves the planting there. */
+  onMove: () => void;
   onUpdate: (updates: Partial<CellPlanting>) => void;
   /** In the mobile sheet the sheet header already names the plant. */
   hideHeader?: boolean;
@@ -36,15 +39,18 @@ interface Props {
 /**
  * Inspect mode: what is planted in the selected cell, its notes, and the
  * things you do with a planting — log a harvest, report a problem, write a
- * journal note (deep links into those pages, pre-filled), plant more of it.
+ * journal note (deep links into those pages, pre-filled), plant more of it,
+ * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onUpdate, hideHeader = false, compact = false, onExpand,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onUpdate, hideHeader = false, compact = false, onExpand,
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
+  // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
+  const moveTitle = usePointerFine() ? t("planner.moveCellShortcut") : undefined;
 
   // Deep links that open the target page's add dialog pre-filled (?plant=…&bed=…).
   const go = (to: string) => {
@@ -109,14 +115,20 @@ export const CellInspector = memo(function CellInspector({
       </div>
 
       {compact ? (
-        <button
-          type="button"
-          onClick={onExpand}
-          className="flex min-h-11 w-full items-center justify-between rounded-lg px-1 text-sm font-medium text-garden-700 dark:text-garden-300"
-        >
-          {t("planner.sheetMore")}
-          <ChevronUp size={18} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
+            <Move size={16} aria-hidden="true" />
+            {t("planner.moveCell")}
+          </Button>
+          <button
+            type="button"
+            onClick={onExpand}
+            className="flex min-h-11 flex-1 items-center justify-end gap-1 rounded-lg px-1 text-sm font-medium text-garden-700 dark:text-garden-300"
+          >
+            {t("planner.sheetMore")}
+            <ChevronUp size={18} aria-hidden="true" />
+          </button>
+        </div>
       ) : <>
       <div className="space-y-3">
         <Input
@@ -143,7 +155,11 @@ export const CellInspector = memo(function CellInspector({
         </div>
       </details>
 
-      <div className="border-t border-gray-100 pt-3 dark:border-white/5">
+      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-white/5">
+        <Button variant="ghost" size="sm" onClick={onMove} aria-keyshortcuts="M" title={moveTitle}>
+          <Move size={16} aria-hidden="true" />
+          {t("planner.moveCell")}
+        </Button>
         <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}

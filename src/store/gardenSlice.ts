@@ -1,5 +1,6 @@
 import type { StateCreator } from "zustand";
 import type { Garden, Bed, CellPlanting } from "@/types/garden";
+import { moveRefusal, type CellPos } from "@/lib/moveCell";
 
 export interface GardenSlice {
   gardens: Garden[];
@@ -13,6 +14,8 @@ export interface GardenSlice {
   setCell: (gardenId: string, bedId: string, cell: CellPlanting) => void;
   updateCell: (gardenId: string, bedId: string, cellX: number, cellY: number, updates: Partial<CellPlanting>) => void;
   removeCell: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
+  /** Moves a planting within its bed to a free cell, keeping all fields. Returns false (and changes nothing) when refused. */
+  moveCell: (gardenId: string, bedId: string, from: CellPos, to: CellPos) => boolean;
   togglePath: (gardenId: string, bedId: string, cellX: number, cellY: number) => void;
   duplicateGarden: (gardenId: string) => string;
   duplicateBed: (gardenId: string, bedId: string) => void;
@@ -25,7 +28,7 @@ export interface GardenSlice {
 let nextId = Date.now();
 const genId = () => String(nextId++);
 
-export const createGardenSlice: StateCreator<GardenSlice> = (set) => ({
+export const createGardenSlice: StateCreator<GardenSlice> = (set, get) => ({
   gardens: [],
   activeGardenId: null,
 
@@ -132,6 +135,27 @@ export const createGardenSlice: StateCreator<GardenSlice> = (set) => ({
           : g
       ),
     })),
+
+  moveCell: (gardenId, bedId, from, to) => {
+    const bed = get().gardens.find((g) => g.id === gardenId)?.beds.find((b) => b.id === bedId);
+    if (!bed || moveRefusal(bed, from, to)) return false;
+    set((state) => ({
+      gardens: state.gardens.map((g) =>
+        g.id === gardenId
+          ? {
+              ...g,
+              beds: g.beds.map((b) =>
+                b.id === bedId
+                  ? { ...b, cells: b.cells.map((c) => (c.cellX === from.x && c.cellY === from.y ? { ...c, cellX: to.x, cellY: to.y } : c)) }
+                  : b
+              ),
+              updatedAt: new Date().toISOString(),
+            }
+          : g
+      ),
+    }));
+    return true;
+  },
 
   togglePath: (gardenId, bedId, cellX, cellY) =>
     set((state) => ({
