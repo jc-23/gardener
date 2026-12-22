@@ -61,3 +61,26 @@ describe("Plant database", () => {
     }
   });
 });
+
+describe("sowing and planting depth", () => {
+  const byId = new Map(plants.map((p) => [p.id, p]));
+
+  it("has the approved catalogue values", () => {
+    expect(byId.get("onion")).toMatchObject({ sowDepthCm: 1, plantDepthCm: 2 });
+    expect(byId.get("lettuce")?.sowDepthCm).toBe(0);
+    expect(byId.get("potato")?.sowDepthCm).toBeUndefined();
+    expect(byId.get("potato")?.plantDepthCm).toBe(10);
+    expect(byId.get("asparagus")?.plantDepthCm).toBe(20);
+  });
+
+  it("depths are steps of 0.5 cm up to 50", () => {
+    for (const p of plants) {
+      for (const d of [p.sowDepthCm, p.plantDepthCm]) {
+        if (d === undefined || d === null) continue;
+        expect(d * 2).toBe(Math.round(d * 2));
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThanOrEqual(50);
+      }
+    }
+  });
+});
