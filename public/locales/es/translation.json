@@ -535,6 +535,7 @@
     "spots_other": "{{count}} lugares",
     "legendGood": "Buen vecino al lado",
     "legendBad": "Vecino desfavorable: se puede plantar",
+    "legendPause": "Descanso de la familia",
     "legendConflict": "Borde de color con señal de aviso = vecinos desfavorables",
     "paletteTitle": "Elegir planta",
     "sheetPickHint": "Toca una y luego casillas del bancal",
@@ -617,7 +618,29 @@
       "fixed": {
         "container": "Maceta: renueva el sustrato cada año en lugar de rotar",
         "perennial": "Cultivo perenne: sin rotación"
-      }
+      },
+      "examples": {
+        "heavy": "p. ej. tomate, patata, col, puerro, calabaza, maíz",
+        "medium": "p. ej. zanahoria, remolacha, lechuga, cebolla, colinabo",
+        "light": "p. ej. rábano, canónigos, rúcula, hierbas",
+        "improver": "judía, guisante"
+      },
+      "free": "libre elección",
+      "thisYear": "Toca en {{year}}:",
+      "match": "encaja",
+      "mismatch": "previsto: {{feeder}}",
+      "share": "{{percent}} de la superficie plantada",
+      "shareTimed": "Proporciones según superficie y tiempo en el bancal durante la temporada",
+      "previousYear": "{{year}}",
+      "planned": "{{year}} previsto",
+      "notInArchive": "No está en el archivo {{year}}",
+      "pauseLine": "{{plant}}: aquí hubo {{family}} en {{year}} – no antes de {{until}}",
+      "descriptionThisYear": "Qué corresponde a cada bancal este año, según la temporada {{year}}.",
+      "pauseHint": "Aquí hubo {{family}} en {{year}} – {{plant}} no antes de {{until}}",
+      "editorLine": "Rotación {{year}}: {{feeder}} (tras {{previous}} {{previousYear}})",
+      "editorPauses_one": "{{count}} pausa de cultivo no respetada",
+      "editorPauses_many": "{{count}} pausas de cultivo no respetadas",
+      "editorPauses_other": "{{count}} pausas de cultivo no respetadas"
     },
     "families": {
       "solanaceae": "Solanáceas",
@@ -1115,7 +1138,16 @@
       "customDate": "Fecha propia …",
       "customDateLabel": "Fecha (DD.MM.)",
       "customDateHint": "= {{weeks}} (última helada {{frost}})",
-      "customDateError": "Introduce una fecha como 10.03."
+      "customDateError": "Introduce una fecha como 10.03.",
+      "feeder": "Demanda de nutrientes",
+      "feederFromFamily": "Según la familia ({{feeder}})",
+      "feeders": {
+        "heavy": "Muy exigente",
+        "medium": "Exigencia media",
+        "light": "Poco exigente",
+        "improver": "Mejorador del suelo",
+        "none": "No cuenta (planta acompañante)"
+      }
     },
     "detail": {
       "today": "Hoy",
@@ -1174,7 +1206,14 @@
       "sameBedConflict": "Mismo bancal · {{plants}}",
       "sowDepth": "Profundidad de siembra {{value}} cm",
       "plantDepth": "Profundidad de plantación {{value}} cm",
-      "lightGerminator": "Necesita luz – no cubrir"
+      "lightGerminator": "Necesita luz – no cubrir",
+      "feeder": "Demanda de nutrientes: {{feeder}}",
+      "feederNone": "No cuenta para la rotación",
+      "pause_one": "Pausa de cultivo {{count}} año ({{family}})",
+      "pause_other": "Pausa de cultivo {{count}} años ({{family}})",
+      "pause_many": "Pausa de cultivo {{count}} años ({{family}})",
+      "noPause": "sin pausa de cultivo",
+      "perennialNoRotation": "Perenne, sin rotación"
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",
@@ -2582,7 +2621,8 @@
       "transplant": "Trasplantar hasta {{date}}",
       "plant_autumn": "Época de plantación hasta {{date}}",
       "sow_autumn": "Siembra de otoño hasta {{date}}",
-      "fitsBed": "Encaja bien en este bancal"
+      "fitsBed": "Encaja bien en este bancal",
+      "due": "toca {{feeder}}"
     }
   },
   "bedStats": {
