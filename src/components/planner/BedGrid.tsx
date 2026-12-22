@@ -7,6 +7,7 @@ import type { Plant } from "@/types/plant";
 import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { cn } from "@/lib/cn";
+import { miniCellPx } from "@/lib/overviewWide";
 import { familyColors, familyOf } from "@/data/plantFamilies";
 
 /**
@@ -251,14 +252,16 @@ interface MiniGridProps {
   bed: Bed;
   plantMap: Map<string, Plant>;
   conflicts: Map<string, CellConflict>;
-  /** Available width in px; the cell size adapts (14–26 px). */
+  /** Available width in px; the cell size adapts (12–40 px). */
   maxWidth?: number;
+  /** Available height in px; unlimited when omitted. */
+  maxHeight?: number;
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
-export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300 }: MiniGridProps) {
-  const cell = Math.max(14, Math.min(26, Math.floor((maxWidth - 8) / bed.width) - 2));
-  const icon = Math.round(cell * 0.72);
+export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, maxHeight }: MiniGridProps) {
+  const cell = miniCellPx(bed, maxWidth, maxHeight);
+  const icon = Math.min(28, Math.round(cell * 0.72));
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
 

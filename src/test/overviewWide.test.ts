@@ -1,0 +1,58 @@
+import { describe, it, expect } from "vitest";
+import { MINI_WIDTH_PX, miniCellPx, miniMaxWidth, wideBeds } from "@/lib/overviewWide";
+
+const bed = (id: string, width: number, height: number) => ({ id, width, height });
+
+describe("wide beds in the overview", () => {
+  it("a bed wider than long takes two columns", () => {
+    // The merged bed 3+4: 280 x 180 cm, next to long beds.
+    const beds = [bed("1", 12, 26), bed("3+4", 28, 18), bed("5", 16, 48)];
+    expect([...wideBeds(beds)]).toEqual(["3+4"]);
+  });
+
+  it("eight beds longer than wide all stay in one column (Beet 4 is only 80 cm wide)", () => {
+    const beds = [bed("1", 14, 26), bed("2", 13, 26), bed("3", 18, 18), bed("4", 8, 18), bed("5", 16, 48), bed("6", 12, 48), bed("7", 16, 48), bed("8", 12, 48)];
+    expect(wideBeds(beds).size).toBe(0);
+  });
+
+  it("a square bed stays in one column", () => {
+    expect(wideBeds([bed("a", 6, 6), bed("b", 4, 16)]).size).toBe(0);
+  });
+
+  it("a wide card's miniature may use both columns and the gap between them", () => {
+    expect(miniMaxWidth(false)).toBe(MINI_WIDTH_PX);
+    expect(miniMaxWidth(true)).toBe(2 * MINI_WIDTH_PX + 16);
+  });
+});
+
+describe("miniature cell size", () => {
+  // Frame: p-1 (8 px) plus gap-0.5 (2 px) between cells.
+  it("fits the width: 12 cells in 340 px", () => {
+    expect(miniCellPx({ width: 12, height: 4 }, 340)).toBe(Math.floor((340 - 8 - 22) / 12));
+  });
+
+  it("fits the height when the bed is long", () => {
+    // 4 x 16 in 340 x 340: height limits (340 - 8 - 30) / 16 = 18.
+    expect(miniCellPx({ width: 4, height: 16 }, 340, 340)).toBe(18);
+  });
+
+  it("no height limit without a measurement", () => {
+    expect(miniCellPx({ width: 12, height: 40 }, 340)).toBe(Math.floor((340 - 8 - 22) / 12));
+  });
+
+  it("clamps grid beds to 14-40 px", () => {
+    expect(miniCellPx({ width: 4, height: 4 }, 1000)).toBe(40);
+    expect(miniCellPx({ width: 30, height: 4 }, 200)).toBe(14);
+  });
+
+  it("clamps free beds to 3-40 px", () => {
+    expect(miniCellPx({ width: 12, height: 80 }, 300, 220, true)).toBe(3);
+    expect(miniCellPx({ width: 12, height: 12 }, 1000, 1000, true)).toBe(40);
+    expect(miniCellPx({ width: 30, height: 30 }, 300, 300, true)).toBe(Math.floor((300 - 8) / 30));
+  });
+
+  it("counts no gaps between free-bed cells", () => {
+    // 120 x 500 cm free bed (10-cm cells) in a 300 px card: the height decides, without 98 px of gaps.
+    expect(miniCellPx({ width: 12, height: 50 }, 300, 300, true)).toBe(Math.floor((300 - 8) / 50));
+  });
+});
