@@ -25,9 +25,51 @@ export function sowingFields(s: SowingDraft): Pick<Plant, "sowIndoorsWeeks" | "s
 /** Back from a stored plant to the form (older custom plants without timing read as direct at the frost date). */
 export function sowingDraftOf(p: Pick<Plant, "sowIndoorsWeeks" | "sowOutdoorsWeeks" | "transplantWeeks">): SowingDraft {
   if (p.sowIndoorsWeeks !== null && p.sowIndoorsWeeks !== undefined) {
-    return { ...DEFAULT_SOWING, mode: "indoors", indoorsWeeks: p.sowIndoorsWeeks, transplantWeeks: p.transplantWeeks ?? 0 };
+    // Catalogue plants may have both modes: keep the direct-sowing week for a switch to "direct".
+    return { ...DEFAULT_SOWING, mode: "indoors", indoorsWeeks: p.sowIndoorsWeeks, transplantWeeks: p.transplantWeeks ?? 0, sowWeeks: p.sowOutdoorsWeeks ?? 0 };
   }
   return { ...DEFAULT_SOWING, mode: "direct", sowWeeks: p.sowOutdoorsWeeks ?? 0 };
+}
+
+/** Row spacing a plant gets unless set on its own: the plant spacing plus this. */
+export const ROW_SPACING_EXTRA_CM = 10;
+
+export function defaultRowSpacing(spacingCm: number): number {
+  return spacingCm + ROW_SPACING_EXTRA_CM;
+}
+
+/** A stored row spacing that is not the default counts as set on purpose (e.g. corn 30 × 75). */
+export function isCustomRowSpacing(spacingCm: number, rowSpacingCm: number): boolean {
+  return rowSpacingCm !== defaultRowSpacing(spacingCm);
+}
+
+/** What the plant form edits: the shown name plus the stored fields it has inputs for. */
+export type PlantFormValues = Pick<
+  Plant,
+  "category" | "icon" | "sunRequirement" | "waterNeed" | "spacingCm" | "rowSpacingCm"
+  | "harvestDaysMin" | "harvestDaysMax" | "family" | "sowIndoorsWeeks" | "sowOutdoorsWeeks" | "transplantWeeks"
+> & { name: string };
+
+const SOWING_KEYS = ["sowIndoorsWeeks", "sowOutdoorsWeeks", "transplantWeeks"] as const;
+const SINGLE_KEYS = ["category", "icon", "sunRequirement", "waterNeed", "spacingCm", "rowSpacingCm", "harvestDaysMin", "harvestDaysMax", "family"] as const;
+
+/**
+ * A catalogue plant after editing: `base` plus only what the form changed. The
+ * sowing counts as one group, because the form shows a single sowing mode while
+ * many catalogue plants have both (untouched, all three catalogue values stay).
+ * The name becomes `displayName` only when changed, so it stays translated otherwise.
+ */
+export function applyEdits(base: Plant, initial: PlantFormValues, edited: PlantFormValues): Plant {
+  const out: Plant = { ...base };
+  const target = out as unknown as Record<string, unknown>;
+  for (const key of SINGLE_KEYS) {
+    if (edited[key] !== initial[key]) target[key] = edited[key];
+  }
+  if (SOWING_KEYS.some((key) => edited[key] !== initial[key])) {
+    for (const key of SOWING_KEYS) target[key] = edited[key];
+  }
+  if (edited.name !== initial.name) out.displayName = edited.name;
+  return out;
 }
 
 /** Symbol a new custom plant starts with, by category, until the user picks one. */

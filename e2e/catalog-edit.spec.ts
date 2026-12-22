@@ -1,0 +1,46 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/**
+ * A catalogue plant can be edited (saved as an override with its id) and reset
+ * to the catalogue values from the same dialog.
+ */
+
+const demoState = JSON.parse(readFileSync(new URL("./fixtures/demo-state.json", import.meta.url), "utf8")) as Record<string, unknown>;
+
+async function seed(page: Page) {
+  await page.route(/open-meteo\.com|openweathermap\.org/, (r) => r.abort());
+  await page.addInitScript((state) => {
+    if (sessionStorage.getItem("__seeded")) return;
+    sessionStorage.setItem("__seeded", "1");
+    localStorage.clear();
+    localStorage.setItem("gardener-storage", JSON.stringify({ state, version: 4 }));
+  }, demoState);
+}
+
+test.describe("catalogue plant editing", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("edit corn spacing, then reset to the catalogue values", async ({ page }) => {
+    await seed(page);
+    await page.goto("/#/plants?plant=corn");
+    const main = page.locator("main");
+    await expect(main.getByText("Reihenabstand 75 cm")).toBeVisible({ timeout: 10_000 });
+
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Pflanzabstand (cm)").fill("20");
+    // Corn's 30 × 75 counts as set by hand: the row spacing does not follow.
+    await expect(dialog.getByLabel("Reihenabstand (cm)")).toHaveValue("75");
+    await dialog.getByLabel("Reihenabstand (cm)").fill("40");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(main.getByText("Reihenabstand 40 cm")).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Mais" })).toBeVisible();
+
+    await main.getByRole("button", { name: "Bearbeiten" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).click();
+    // The confirmation is its own dialog with the same action label.
+    await page.getByRole("button", { name: "Auf Katalogwerte zurücksetzen" }).last().click();
+    await expect(main.getByText("Reihenabstand 75 cm")).toBeVisible();
+  });
+});
