@@ -1,4 +1,6 @@
 import { memo, useMemo, useState } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
+import { expandGroups } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { CalendarRange, Plus } from "lucide-react";
@@ -75,7 +77,7 @@ export function SeasonTimeline() {
           id: b.id,
           name: gardens.length > 1 ? `${g.name} · ${b.name}` : b.name,
           envType: b.environmentType ?? "outdoor_bed",
-          plantCount: new Set(b.cells.map((c) => c.plantId)).size,
+          plantCount: new Set(b.cells.flatMap(cropIdsOf)).size,
         });
       }
     }
@@ -88,7 +90,9 @@ export function SeasonTimeline() {
       for (const bed of g.beds) {
         if (filter !== "all" && bed.id !== filter) continue;
         const protection = getFrostProtectionWeeks(bed);
-        for (const plantId of new Set(bed.cells.map((c) => c.plantId))) {
+        // A plant group counts as its crops, each with its own planting date.
+        const cells = expandGroups(bed, plantMap).cells;
+        for (const plantId of new Set(cells.map((c) => c.plantId))) {
           const plant = plantMap.get(plantId);
           if (!plant) continue;
           const phases: PlantTimeline["phases"] = {};
@@ -97,7 +101,7 @@ export function SeasonTimeline() {
           // planting dates (as the bed list and the harvest log do), not the
           // frost-date estimate; autumn "possible" windows then drop out.
           const year = frostDate.getFullYear();
-          const plantedDates = bed.cells.filter((c) => c.plantId === plantId && c.plantedDate?.startsWith(String(year))).map((c) => c.plantedDate!);
+          const plantedDates = cells.filter((c) => c.plantId === plantId && c.plantedDate?.startsWith(String(year))).map((c) => c.plantedDate!);
           let autumn = autumnPhaseWindows(plantId, year, protection, bed.environmentType, plant).map((w) => ({ phase: w.phase, range: { start: w.start, end: w.end } }));
           const times = plantedDates.flatMap((d) => toDate(d)?.getTime() ?? []);
           let done: Phase | undefined;

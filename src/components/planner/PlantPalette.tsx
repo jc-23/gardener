@@ -24,7 +24,35 @@ interface Props {
   plantableNow: PlantableNow[];
   /** Fallback when nothing is in season: plants that suit the bed. */
   bedFitIds: string[];
+  /** A plant group to place (free beds with advanced features): its entry on top, chosen or not. */
+  group?: { selected: boolean; onSelect: () => void };
   className?: string;
+}
+
+/** Names the milpa group is found by in every app language (besides its own translated name). */
+const MILPA_SEARCH = ["milpa", "drei schwestern", "three sisters", "tres hermanas", "trois sœurs", "trois soeurs"];
+
+/** The palette entry of the milpa group: corn, bean and squash icons, the group's name. */
+function GroupItem({ name, selected, onSelect }: { name: string; selected: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      title={name}
+      onClick={(e) => { e.stopPropagation(); onSelect(); }}
+      className={cn(
+        "flex min-h-11 w-full touch-manipulation items-center gap-2 rounded-lg border px-2 text-left text-sm select-none sm:min-h-10",
+        selected
+          ? "border-garden-600 bg-garden-50 text-garden-800 ring-1 ring-garden-600 dark:border-garden-400 dark:bg-garden-500/15 dark:text-garden-200 dark:ring-garden-400"
+          : "border-gray-200 bg-white text-gray-800 hover:border-gray-300 hover:bg-gray-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/5",
+      )}
+    >
+      <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
+        {["corn", "bean", "pumpkin"].map((id) => <PlantIconDisplay key={id} plantId={id} emoji="" size={18} />)}
+      </span>
+      <span className="block min-w-0 flex-1 truncate font-medium">{name}</span>
+    </button>
+  );
 }
 
 const PaletteItem = memo(function PaletteItem({ plant, name, reason, isSelected, onSelect }: {
@@ -68,7 +96,7 @@ const PaletteItem = memo(function PaletteItem({ plant, name, reason, isSelected,
  * placement mode; the default tab lists what can go into the ground now, with
  * the reason ("Direktsaat bis 19. Okt.").
  */
-export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bedFitIds, className = "" }: Props) {
+export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bedFitIds, group, className = "" }: Props) {
   const { t } = useTranslation();
   const { formatDate, formatDateRange } = useFormat();
   const { lastFrostNight, holds } = useFrostHold();
@@ -144,6 +172,8 @@ export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bed
     if (search) list = list.filter(({ plant }) => (names.get(plant.id) ?? plant.id).toLowerCase().includes(search));
     return list;
   }, [category, search, recommended, plants, names]);
+  const groupName = t("planner.group.milpa");
+  const groupShown = !!group && (!search || [groupName.toLowerCase(), ...MILPA_SEARCH].some((n) => n.includes(search)));
 
   return (
     <div className={className}>
@@ -182,6 +212,11 @@ export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bed
       )}
 
       <ul className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-2 md:grid-cols-1" aria-label={t("palette.listLabel")}>
+        {groupShown && (
+          <li>
+            <GroupItem name={groupName} selected={group.selected} onSelect={group.onSelect} />
+          </li>
+        )}
         {items.map(({ plant, reason }) => (
           <li key={plant.id}>
             <PaletteItem
@@ -194,7 +229,7 @@ export function PlantPalette({ selectedPlantId, onSelectPlant, plantableNow, bed
           </li>
         ))}
       </ul>
-      {items.length === 0 && <p className="py-3 text-center text-sm text-gray-500 dark:text-gray-400">{t("common.noResults")}</p>}
+      {items.length === 0 && !groupShown && <p className="py-3 text-center text-sm text-gray-500 dark:text-gray-400">{t("common.noResults")}</p>}
     </div>
   );
 }

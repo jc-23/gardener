@@ -1,4 +1,7 @@
+import { groupName } from "./groupText";
+import { isGroup } from "@/lib/plantGroup";
 import { useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -90,7 +93,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
             const view = bedInSeason(fullBed, seasonSpanOf(fullBed, plantMap, lastFrostDate, now), Number(garden.season) || now.getFullYear(), lastFrostDate);
             const bed = view.bed;
             const spanOf = seasonSpanOf(fullBed, plantMap, lastFrostDate, now);
-            const name = (c: CellPlanting) => [getPlantName(c.plantId), c.variety].filter(Boolean).join(" ");
+            const name = (c: CellPlanting) => (isGroup(c) ? groupName(t, c) : [getPlantName(c.plantId), c.variety].filter(Boolean).join(" "));
             const chains: MiniChain[] = view.chains.map((raw) => {
               const ch = dedupeChain(raw);
               return { ...ch, title: chainTitle(ch, spanOf, name, (d) => day.format(d), (date) => t("planner.sequence.from", { date })) };
@@ -108,7 +111,7 @@ export function PrintBedLayout({ garden, plants, gridCellSizeCm, getPlantName }:
 
             // Collect unique plants in this bed
             const bedPlantIds = new Set<string>();
-            for (const cell of fullBed.cells) bedPlantIds.add(cell.plantId);
+            for (const cell of fullBed.cells) for (const id of cropIdsOf(cell)) bedPlantIds.add(id);
 
             // Build cell lookup
             const cellMap = new Map<string, string>();
