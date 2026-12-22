@@ -807,7 +807,11 @@
       "timingChoose": "Zeitpunkt wählen …",
       "iconNeutral": "Neutral",
       "iconsAll": "Alle Symbole",
-      "iconsFewer": "Weniger Symbole"
+      "iconsFewer": "Weniger Symbole",
+      "customDate": "Eigenes Datum …",
+      "customDateLabel": "Datum (TT.MM.)",
+      "customDateHint": "= {{weeks}} (letzter Frost {{frost}})",
+      "customDateError": "Bitte ein Datum wie 10.03. eingeben"
     },
     "detail": {
       "today": "Heute",

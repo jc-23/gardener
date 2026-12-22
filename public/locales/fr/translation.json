@@ -830,7 +830,11 @@
       "timingChoose": "Choisir le moment…",
       "iconNeutral": "Neutre",
       "iconsAll": "Tous les symboles",
-      "iconsFewer": "Moins de symboles"
+      "iconsFewer": "Moins de symboles",
+      "customDate": "Date personnalisée …",
+      "customDateLabel": "Date (JJ.MM.)",
+      "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",
+      "customDateError": "Saisissez une date comme 10.03."
     },
     "detail": {
       "today": "Aujourd’hui",
