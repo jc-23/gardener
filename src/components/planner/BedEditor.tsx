@@ -5,6 +5,7 @@ import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, ConflictPair } from "@/lib/placementValidation";
+import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
 import { useFormat } from "@/hooks/useFormat";
 import { usePlantName } from "@/hooks/usePlantName";
 import { Badge } from "@/components/ui/Badge";
@@ -13,6 +14,8 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Menu } from "@/components/ui/Menu";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { EnvironmentChip } from "./environment";
+import type { PlantingPreview, Rect } from "@/lib/blocks";
+import type { CellPos } from "@/lib/moveCell";
 import { EditableBedGrid, heightBoundBedWidth, type GridMode } from "./BedGrid";
 import { BedStats } from "./BedStats";
 import { BedCropList } from "./BedCropList";
@@ -45,6 +48,20 @@ interface Props {
   feedback: string | null;
   onZoom: (zoom: number) => void;
   onActivate: (x: number, y: number) => void;
+  /** Free beds, mouse: a handle drag gave the block at `at` a new rect. */
+  onResizeBlock?: (at: CellPos, rect: Rect) => void;
+  /** Free beds, mouse: a path rectangle in path mode. */
+  onPathRect?: (rect: Rect, on: boolean) => void;
+  /** Free beds, mouse: the row button on the selected block. */
+  onRotate?: (at: CellPos) => void;
+  /** Free beds, touch: the first corner of a path rectangle. */
+  pathCorner?: CellPos | null;
+  /** Free beds: the placement preview (see EditableBedGrid). */
+  preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
+  /** Free beds, touch: the first tap's cell, shown as the preview until the second tap. */
+  previewAt?: CellPos | null;
+  /** Free beds, touch: what the shown preview means ("tap again" / "does not fit here"). */
+  previewHint?: "again" | "noFit" | null;
   onBack: () => void;
   onStopMode: () => void;
   onSelectCell: (x: number, y: number) => void;
@@ -109,7 +126,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, zoom, feedback, onZoom, onActivate, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -120,7 +137,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
   const sideBySide = bed.height > bed.width;
-  const size = `${formatNumber((bed.width * gridCellSizeCm) / 100)} × ${formatNumber((bed.height * gridCellSizeCm) / 100)} m`;
+  // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
+  const free = isFreeBed(bed);
+  const hintText = previewHint === "again" ? t("planner.tapAgain") : previewHint === "noFit" ? t("planner.previewNoFit") : null;
+  const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
   const conflictGroups = useMemo(() => {
@@ -151,7 +171,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           <h2 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{bed.name}</h2>
           {/* Wraps instead of truncating; each part stays whole ("1,2 × 2,4 m", "32 Pflanzen"). */}
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {[size, t(`planner.environmentTypes.${envType}`), bed.cells.length > 0 ? t("season.plants", { count: bed.cells.length }) : null]
+            {[size, free ? t("planner.bedLayoutFree") : null, t(`planner.environmentTypes.${envType}`), bed.cells.length > 0 ? t("season.plants", { count: bedPlantTotal(bed, plantMap, gridCellSizeCm) }) : null]
               .filter((part): part is string => !!part)
               .map((part) => part.replace(/ /g, " "))
               .join(" · ")}
@@ -172,7 +192,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
                 "separator" as const,
               ]),
               { label: t("planner.editBed"), icon: Pencil, onSelect: onEdit },
-              { label: t("planner.autoFill"), icon: Wand2, onSelect: onAutoFill },
+              ...(free ? [] : [{ label: t("planner.autoFill"), icon: Wand2, onSelect: onAutoFill }]),
               { label: mode === "path" ? t("planner.pathModeDone") : t("planner.pathMode"), icon: Footprints, onSelect: onPathMode },
               { label: t("common.duplicate"), icon: Copy, onSelect: onDuplicate },
               "separator",
@@ -202,9 +222,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
             <ModeText
-              title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
+              title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
               name={t("planner.placing", { plant: getPlantName(placingPlant.id) })}
-              hint={<Trans
+              hint={previewHint ? hintText : <Trans
                 i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                 components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
               />}
@@ -220,9 +240,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           <>
             <Move size={18} aria-hidden="true" className="shrink-0" />
             <ModeText
-              title={`${t("planner.moving", { plant: getPlantName(movingPlant.id) })} ${plainText(t(fine ? "planner.moveHintClick" : "planner.moveHint"))}`}
+              title={`${t("planner.moving", { plant: getPlantName(movingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.moveHintClick" : "planner.moveHint"))}`}
               name={t("planner.moving", { plant: getPlantName(movingPlant.id) })}
-              hint={<Trans
+              hint={previewHint ? hintText : <Trans
                 i18nKey={fine ? "planner.moveHintClick" : "planner.moveHint"}
                 components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
               />}
@@ -235,9 +255,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         ) : mode === "path" ? (
           <>
             <Footprints size={18} aria-hidden="true" className="shrink-0" />
-            {feedback ? <FeedbackText text={feedback} /> : (
-              <span data-mode-text className="line-clamp-2 min-w-0 flex-1" title={t("planner.pathModeHint")}>{t("planner.pathModeHint")}</span>
-            )}
+            {feedback ? <FeedbackText text={feedback} /> : (() => {
+              // Free beds on touch span a rectangle by two taps (the mouse drags it).
+              const text = free && !fine ? t(pathCorner ? "planner.pathCornerSecond" : "planner.pathCornerHint") : t("planner.pathModeHint");
+              return <span data-mode-text className="line-clamp-2 min-w-0 flex-1" title={text}>{text}</span>;
+            })()}
             <Button size="sm" onClick={onStopMode} className="shrink-0">
               <Check size={16} aria-hidden="true" />
               {t("planner.pathModeDone")}
@@ -264,7 +286,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* The grid column is as wide as the height-bound grid (+ its padding), so the side pane gets the rest instead of empty space around the bed. */}
       <div
         className={sideBySide ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start" : undefined}
-        style={sideBySide ? ({ "--bed-col": `${heightBoundBedWidth(bed.width, bed.height) + 32}px` } as CSSProperties) : undefined}
+        style={sideBySide ? ({ "--bed-col": `${heightBoundBedWidth(bed.width, bed.height, free) + 32}px` } as CSSProperties) : undefined}
       >
       {/* Cells scrolled into view (focus, tests) keep clear of the sticky header block above. */}
       <div className="px-3 py-4 sm:px-4 [&_[data-x]]:scroll-mt-16 md:[&_[data-x]]:scroll-mt-40">
@@ -278,8 +300,15 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           selectedKey={selectedKey}
           movingKey={movingKey}
           dragCells={fine && mode !== "path"}
+          finePointer={fine}
           zoom={zoom}
           onActivate={onActivate}
+          onResizeBlock={onResizeBlock}
+          onPathRect={onPathRect}
+          onRotate={onRotate}
+          pathCorner={pathCorner}
+          preview={preview}
+          previewAt={previewAt}
         />
 
         {(mode === "place" || mode === "move" || conflicts.length > 0) && (
@@ -342,7 +371,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
           <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} />
         </div>
-      ) : (
+      ) : free ? null : (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
           <GuildPicker gardenId={gardenId} bedId={bed.id} bedWidth={bed.width} bedHeight={bed.height} />
         </div>
