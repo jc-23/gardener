@@ -6,13 +6,16 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, CellSide } from "@/lib/placementValidation";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
+import { Menu } from "@/components/ui/Menu";
 import { cn } from "@/lib/cn";
 import { miniCellPx } from "@/lib/overviewWide";
 import { familyColors, familyOf } from "@/data/plantFamilies";
-import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, minimumSpans, plantCount, rectOf, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, blockSpacing, canRotate, clampBlockResize, cellSizeOf, clampRowResize, isFreeBed, kindOf, minimumSpans, plantCount, rectOf, rectsOverlap, spanRect, stationCentresCm, tooTight, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import type { CellPos } from "@/lib/moveCell";
+import { plantingKey } from "@/lib/plantingRef";
+import type { Layer } from "@/lib/sequence";
 import { BlockHandles } from "./BlockHandles";
 import { blockSizeText } from "./BlockInspector";
 import { useFormat } from "@/hooks/useFormat";
@@ -53,6 +56,48 @@ function PathMark({ size }: { size: number }) {
 
 // --- Editable cell ----------------------------------------------------------
 
+/** A planting shown as a small round badge on the ground of another (crop sequences). */
+interface SeqBadge {
+  key: string;
+  plantId: string;
+  emoji: string;
+  label: string;
+  leaving: boolean;
+  selected: boolean;
+}
+
+/** Crop sequences: how one shown planting is drawn in the chosen section. */
+interface SeqMarks {
+  leaving: boolean;
+  tagText: string | null;
+  more: number;
+  badges: SeqBadge[];
+}
+
+const HATCH = "repeating-linear-gradient(45deg, transparent 0 6px, rgb(0 0 0 / 0.09) 6px 12px)";
+
+function SeqBadgeButton({ badge, onSelectKey, className }: { badge: SeqBadge; onSelectKey?: (key: string) => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      data-badge
+      data-leaving={badge.leaving ? "true" : undefined}
+      aria-label={badge.label}
+      aria-pressed={badge.selected}
+      title={badge.label}
+      onClick={(e) => { e.stopPropagation(); onSelectKey?.(badge.key); }}
+      className={cn(
+        "z-20 flex size-6 items-center justify-center rounded-full border border-white bg-white shadow-xs dark:border-gray-900 dark:bg-gray-800",
+        badge.selected && "ring-2 ring-garden-600 dark:ring-garden-300",
+        className,
+      )}
+      style={badge.leaving ? { backgroundImage: HATCH } : undefined}
+    >
+      <PlantIconDisplay plantId={badge.plantId} emoji={badge.emoji} size={14} />
+    </button>
+  );
+}
+
 interface CellProps {
   bedId: string;
   x: number;
@@ -75,17 +120,23 @@ interface CellProps {
   cellSize: number;
   iconSize: number;
   onActivate: (x: number, y: number) => void;
+  /** Crop sequences: hatching, date tag and badges of the chosen section. */
+  seq?: SeqMarks;
+  onSelectKey?: (key: string) => void;
+  /** Planting date of the shown planting: a drag names it, as one corner may hold several crops of a sequence. */
+  planted?: string;
 }
 
 const PlannerCell = memo(function PlannerCell({
-  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate,
+  bedId, x, y, plant, label, title, hasNotes, isPath, perStation, mode, hint, conflict, selected, moving, draggable, cellSize, iconSize, onActivate, seq, onSelectKey, planted,
 }: CellProps) {
+  const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: `cell-${bedId}-${x}-${y}`, data: { bedId, x, y } });
   const canDrag = draggable && !!plant && !isPath;
   const { setNodeRef: setDragRef, listeners } = useDraggable({
     id: `move-${bedId}-${x}-${y}`,
-    data: { kind: "cell", bedId, x, y, plantId: plant?.id },
+    data: { kind: "cell", bedId, x, y, planted, plantId: plant?.id },
     disabled: !canDrag,
   });
   const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
@@ -96,12 +147,14 @@ const PlannerCell = memo(function PlannerCell({
   const style: CSSProperties & Record<"--tint", string> = { width: cellSize, height: cellSize, "--tint": familyTint(plant) };
   const shadow = conflictShadow(conflict);
   if (shadow) style.boxShadow = shadow;
+  if (seq?.leaving) style.backgroundImage = HATCH;
 
-  return (
+  const cell = (
     <button
       ref={setNodeRef}
       type="button"
       data-planted={plant ? "true" : undefined}
+      data-leaving={seq?.leaving ? "true" : undefined}
       data-x={x}
       data-y={y}
       data-moving={moving ? "true" : undefined}
@@ -154,9 +207,44 @@ const PlannerCell = memo(function PlannerCell({
           <NotebookText size={10} />
         </span>
       )}
+      {seq?.tagText && <SeqTag text={seq.tagText} leaving={seq.leaving} />}
+      {!!seq?.more && seq.badges.length < 2 && <span aria-hidden="true" className="absolute bottom-0 left-0.5 text-overline font-medium text-gray-700 dark:text-gray-300">+{seq.more}</span>}
     </button>
   );
+  if (!seq || seq.badges.length === 0) return cell;
+  // A badge is a button of its own: next to the cell button, never inside it.
+  return (
+    <div className="relative" style={{ width: cellSize, height: cellSize }}>
+      {cell}
+      <SeqBadgeButton badge={seq.badges[0]} onSelectKey={onSelectKey} className="absolute -right-1 -bottom-1" />
+      {seq.badges.length > 1 && (
+        // The crops without a badge of their own: "+N" opens their list (a grid cell has room for one badge).
+        <Menu
+          label={t("planner.sequence.moreCrops", { count: seq.badges.length - 1 })}
+          trigger={<>+{seq.badges.length - 1}</>}
+          triggerClassName="rounded-full bg-white/90 px-1 text-overline font-medium text-gray-700 shadow-xs hover:bg-white dark:bg-gray-800/90 dark:text-gray-300"
+          align="start"
+          className="!absolute bottom-0 left-0.5 z-20"
+          items={seq.badges.slice(1).map((b) => ({ label: b.label, onSelect: () => onSelectKey?.(b.key) }))}
+        />
+      )}
+    </div>
+  );
 });
+
+const seqTagColors = (leaving: boolean) =>
+  leaving ? "border-red-400 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" : "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
+
+/** "bis 20.07." (red, the crop leaves) / "ab 20.07." (green, it comes). `className` places it. */
+function SeqTag({ text, leaving, className = "top-0.5 left-0.5" }: { text: string; leaving: boolean; className?: string }) {
+  return (
+    <span data-seq-tag className={cn(
+      "pointer-events-none absolute z-10 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap",
+      className,
+      seqTagColors(leaving),
+    )}>{text}</span>
+  );
+}
 
 interface EditableGridProps {
   bed: Bed;
@@ -191,6 +279,47 @@ interface EditableGridProps {
   preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
   /** Free beds, touch: show the preview at this cell (the first of two taps). */
   previewAt?: CellPos | null;
+  /** Crop sequences: the plantings of the chosen section (fill or badge); without it every planting is shown. */
+  layers?: Layer[];
+  /** Crop sequences: a badge was tapped; `key` as plantingKey. */
+  onSelectKey?: (key: string) => void;
+}
+
+interface SeqView {
+  /** The plantings that fill their ground (drawn as today). */
+  shown: CellPlanting[];
+  marks: Map<CellPlanting, SeqMarks>;
+  /** Badges with the planting they stand for (free beds draw them at its own ground). */
+  badges: Array<{ planting: CellPlanting; badge: SeqBadge }>;
+}
+
+function useSeqView(bed: Bed, layers: Layer[] | undefined, selectedKey: string | null, getPlantName: (id: string) => string, plantMap: Map<string, Plant>): SeqView | null {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  return useMemo(() => {
+    if (!layers) return null;
+    const day = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" });
+    const tagText = (l: Layer) => {
+      const date = l.tag === "until" ? l.span.end : l.tag === "from" ? l.span.start : null;
+      return date ? t(l.tag === "until" ? "planner.sequence.until" : "planner.sequence.from", { date: day.format(date) }) : null;
+    };
+    const fills = layers.filter((l) => l.role === "fill");
+    const marks = new Map<CellPlanting, SeqMarks>();
+    for (const l of fills) marks.set(l.planting, { leaving: l.leaving, tagText: tagText(l), more: l.more, badges: [] });
+    const badges: SeqView["badges"] = [];
+    for (const l of layers) {
+      if (l.role !== "badge") continue;
+      const c = l.planting;
+      const text = tagText(l);
+      const name = getPlantName(c.plantId) + (c.variety ? ` ${c.variety}` : "");
+      const key = plantingKey(bed, c);
+      const badge: SeqBadge = { key, plantId: c.plantId, emoji: plantMap.get(c.plantId)?.icon ?? "", label: text ? `${name} ${text}` : name, leaving: l.leaving, selected: selectedKey === key };
+      badges.push({ planting: c, badge });
+      const host = fills.find((f) => rectsOverlap(rectOf(f.planting), rectOf(c)));
+      if (host) marks.get(host.planting)!.badges.push(badge);
+    }
+    return { shown: fills.map((l) => l.planting), marks, badges };
+  }, [bed, layers, selectedKey, getPlantName, plantMap, t, lang]);
 }
 
 const GAP = 4;
@@ -253,7 +382,7 @@ export function heightBoundBedWidth(cols: number, rows: number, free = false): n
 }
 
 /** The bed grid in the editor: every cell is a button and a drop target. */
-export const EditableBedGrid = memo(function EditableBedGrid({ bed, fillWidth = false, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null }: EditableGridProps) {
+export const EditableBedGrid = memo(function EditableBedGrid({ bed, fillWidth = false, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey = null, dragCells = false, finePointer = false, zoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, layers, onSelectKey }: EditableGridProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -277,14 +406,18 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, fillWidth = 
   const cellSize = Math.round(base * zoom);
   const iconSize = Math.round(cellSize / 2);
 
-  const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c])), [bed.cells]);
+  const seqView = useSeqView(bed, layers, selectedKey, getPlantName, plantMap);
+  const shownCells = seqView ? seqView.shown : bed.cells;
+  const byKey = useMemo(() => new Map(shownCells.map((c) => [`${c.cellX}-${c.cellY}`, c])), [shownCells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+  const shownBed = useMemo(() => (seqView ? { ...bed, cells: seqView.shown } : bed), [bed, seqView]);
 
   if (free) {
     return (
       <div ref={wrapRef} data-bed-grid className="flex scroll-mt-32 overflow-x-auto overscroll-x-contain pb-1" style={{ touchAction: "pan-x pan-y pinch-zoom" }}>
         <FreeBedCells
-          bed={bed}
+          bed={shownBed}
+          seq={seqView ? { view: seqView, keyOf: (c) => plantingKey(bed, c), onSelectKey } : undefined}
           plantMap={plantMap}
           getPlantName={getPlantName}
           mode={mode}
@@ -342,12 +475,15 @@ export const EditableBedGrid = memo(function EditableBedGrid({ bed, fillWidth = 
           mode={mode}
           hint={hints?.get(key)}
           conflict={conflict}
-          selected={selectedKey === key}
-          moving={movingKey === key}
+          selected={selectedKey === (cell && seqView ? plantingKey(bed, cell) : key)}
+          moving={movingKey === (cell && seqView ? plantingKey(bed, cell) : key)}
           draggable={dragCells}
           cellSize={cellSize}
           iconSize={iconSize}
           onActivate={onActivate}
+          seq={cell ? seqView?.marks.get(cell) : undefined}
+          onSelectKey={onSelectKey}
+          planted={cell?.plantedDate}
         />,
       );
     }
@@ -457,6 +593,10 @@ interface BlockCardProps {
   draggable: boolean;
   cellSize: number;
   onActivate: (x: number, y: number) => void;
+  /** Crop sequences: the planting leaves in the chosen section (hatched), its date tag, further crops on its ground. */
+  leaving?: boolean;
+  tagText?: string | null;
+  more?: number;
 }
 
 /** Below this many px per plant along a row, the row is drawn as one strip instead of tiles. */
@@ -466,6 +606,8 @@ const ROW_LABEL_MIN_PX = 14;
 const ROW_LABEL_UPRIGHT_PX = 56;
 /** Airy row tags: the free height they need above the first tile's icon. */
 const ROW_TAG_AIRY_PX = 22;
+/** A row lower than this has no room for the name tag at the top and the date tag at the bottom. */
+const SEQ_TAG_STACK_PX = 40;
 /** Small singles: from this width the tag runs across the top, narrower ones write it upright. */
 const SINGLE_TAG_ACROSS_PX = 32;
 /** The card sits 1 px inside its cells (m-px) and has a 1 px border: its content starts 2 px in. */
@@ -502,7 +644,7 @@ export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cel
  * planting's top-left cell; while it is being moved, the tapped cell.
  */
 export const BlockCard = memo(function BlockCard({
-  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate,
+  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate, leaving = false, tagText = null, more = 0,
 }: BlockCardProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -517,7 +659,7 @@ export const BlockCard = memo(function BlockCard({
   // Moving by mouse: the same drag kind as a grid planting; the planner works out the grab offset from the card.
   const { setNodeRef: setDragRef, listeners } = useDraggable({
     id: `move-${bedId}-${x}-${y}`,
-    data: { kind: "cell", bedId, x, y, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
+    data: { kind: "cell", bedId, x, y, planted: cell.plantedDate, plantId: plant?.id, cellPx: cellSize, w, h, bedW: bedWidth, bedH: bedHeight },
     disabled: !draggable,
   });
   const setNodeRef = useCallback((el: HTMLElement | null) => { setDropRef(el); setDragRef(el); }, [setDropRef, setDragRef]);
@@ -547,6 +689,8 @@ export const BlockCard = memo(function BlockCard({
       ? "across"
       : hPx - singleIconSize - 6 - badgeRoom >= 24 ? "upright" : null;
 
+  // The date tag sits bottom right, away from the name tag; a flat row takes it into the name tag's line.
+  let dateInName = false;
   let body: ReactNode = null;
   if (single) {
     const iconSize = singleIconSize;
@@ -594,6 +738,7 @@ export const BlockCard = memo(function BlockCard({
     const upright = along && acrossPx < ROW_LABEL_UPRIGHT_PX;
     if (centres.length > 0 && stepPx < MIN_TILE_PX) {
       const iconSize = Math.max(12, Math.min(24, Math.round(acrossPx * 0.4)));
+      dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX;
       body = (
         <span
           data-strip
@@ -607,6 +752,7 @@ export const BlockCard = memo(function BlockCard({
             className={cn("truncate text-[11px] leading-tight text-gray-800 tabular-nums dark:text-gray-200", upright ? "max-h-full" : "max-w-full")}
             style={upright ? { writingMode: "vertical-rl" } : undefined}
           >{`${cell.variety || name} · ${t("planner.blockPlants", { count: plants })}`}</span>
+          {dateInName && <span data-seq-tag className={cn("shrink-0 rounded-sm border px-0.5 text-overline leading-tight whitespace-nowrap", seqTagColors(leaving))}>{tagText}</span>}
         </span>
       );
     } else if (centres.length > 0) {
@@ -614,6 +760,7 @@ export const BlockCard = memo(function BlockCard({
       const showIcon = Math.min(stepPx, acrossPx) >= 20;
       // One form for every row tag of the bed (see rowTagRoom): airy where it fits above the icon in all rows.
       const airy = airyRowTags && !upright;
+      dateInName = !!tagText && !upright && hPx < SEQ_TAG_STACK_PX && acrossPx >= ROW_LABEL_MIN_PX;
       body = (
         <span aria-hidden="true" className="contents">
           {centres.map((p, i) => {
@@ -649,12 +796,14 @@ export const BlockCard = memo(function BlockCard({
                   ? cn("top-1 truncate rounded-md px-1.5 py-px text-xs leading-tight shadow-xs", along ? "inset-x-1 text-center" : "left-1 max-w-[60%]")
                   // Tight: compact. East–west: the top-left corner, one tight line, so the first tile's icon stays visible below it.
                   : cn("truncate rounded-[3px] px-0.5 text-[11px]", !along ? "top-0.5 left-0.5 max-w-[60%] leading-none" : upright ? "top-0.5 left-0.5 py-0.5 leading-tight" : "inset-x-0.5 top-0.5 leading-tight"),
+                dateInName && "max-w-[calc(100%-0.25rem)]",
                 // Upright: stop short of the too-tight badge at the row's end (bottom).
                 upright && (tooTight ? "max-h-[calc(100%-1.5rem)]" : "max-h-[60%]"),
               )}
               style={upright ? { writingMode: "vertical-rl" } : undefined}
             >
               {cell.variety || name}
+              {dateInName && <span data-seq-tag className={cn("ml-1 rounded-sm border px-0.5", seqTagColors(leaving))}>{tagText}</span>}
             </span>
           )}
         </span>
@@ -677,6 +826,7 @@ export const BlockCard = memo(function BlockCard({
       data-too-tight={tooTight ? "true" : undefined}
       data-conflict={conflict ? "true" : undefined}
       data-moving={moving ? "true" : undefined}
+      data-leaving={leaving ? "true" : undefined}
       aria-label={label}
       aria-pressed={selected}
       title={title}
@@ -746,6 +896,16 @@ export const BlockCard = memo(function BlockCard({
           <NotebookText size={10} />
         </span>
       )}
+      {leaving && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: HATCH }} />}
+      {tagText && !dateInName && (
+        <SeqTag
+          text={tagText}
+          leaving={leaving}
+          // Left of the notes mark and of the too-tight badge where those sit at the bottom right.
+          className={cn("bottom-0.5", tooTight && !single && !along ? (notesShown ? "right-16" : "right-11") : notesShown ? "right-5.5" : "right-0.5")}
+        />
+      )}
+      {more > 0 && <span aria-hidden="true" className="absolute bottom-0.5 left-0.5 z-10 text-overline font-medium text-gray-700 dark:text-gray-300">+{more}</span>}
     </button>
   );
 });
@@ -794,6 +954,8 @@ interface FreeBedCellsProps {
   pathCorner: CellPos | null;
   preview?: (tap: CellPos, plantId?: string) => PlantingPreview | null;
   previewAt: CellPos | null;
+  /** Crop sequences: marks and badges of the chosen section; keys of shown plantings. */
+  seq?: { view: SeqView; keyOf: (c: CellPlanting) => string; onSelectKey?: (key: string) => void };
 }
 
 /**
@@ -801,7 +963,7 @@ interface FreeBedCellsProps {
  * stronger every 50 cm); each planting is one card over its cells inside the bed.
  */
 function FreeBedCells({
-  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt,
+  bed, plantMap, getPlantName, mode, hints, conflicts, selectedKey, movingKey, dragCells, finePointer, cellSize, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner, preview, previewAt, seq,
 }: FreeBedCellsProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -953,7 +1115,10 @@ function FreeBedCells({
   const airyRowTags = tagRooms.length > 0 && Math.min(...tagRooms) >= ROW_TAG_AIRY_PX;
   for (const stored of bed.cells) {
     const key = `${stored.cellX}-${stored.cellY}`;
-    const previewing = selectedKey === key && resizePreview;
+    // Selection and move compare the planting's key (with its date for a later crop of a sequence).
+    const pk = seq ? seq.keyOf(stored) : key;
+    const marks = seq?.view.marks.get(stored);
+    const previewing = selectedKey === pk && resizePreview;
     // While its handle is dragged, the planting is drawn (and counted) at the preview rect.
     const c: CellPlanting = previewing
       ? { ...stored, cellX: resizePreview.x, cellY: resizePreview.y, spanX: resizePreview.w, spanY: resizePreview.h, rowDir: stored.rowDir ?? "length" }
@@ -986,11 +1151,14 @@ function FreeBedCells({
         tooTight={tight}
         airyRowTags={airyRowTags}
         conflict={!!conflict}
-        selected={selectedKey === key}
-        moving={movingKey === key}
+        selected={selectedKey === pk}
+        moving={movingKey === pk}
         draggable={dragCells}
         cellSize={cellSize}
         onActivate={onActivate}
+        leaving={marks?.leaving}
+        tagText={marks?.tagText}
+        more={marks?.more}
       />,
     );
     if (sizeHandles && selectedKey === key && plant) {
@@ -1007,7 +1175,7 @@ function FreeBedCells({
         </div>,
       );
     }
-    if (handlesOn && selectedKey === key && plant) {
+    if (handlesOn && selectedKey === pk && plant) {
       const own = rectOf(stored);
       const row = !single;
       const along = (stored.rowDir ?? "length") === "length";
@@ -1028,6 +1196,21 @@ function FreeBedCells({
         />,
       );
     }
+  }
+  // Crop sequences: a badge planting keeps a dashed outline on its own ground and a badge at its bottom-right cell.
+  for (const { planting, badge } of seq?.view.badges ?? []) {
+    const r = rectOf(planting);
+    const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);
+    const x1 = Math.min(bed.width, r.x + r.w), y1 = Math.min(bed.height, r.y + r.h);
+    if (x1 <= x0 || y1 <= y0) continue;
+    children.push(
+      <div key={`badge-outline-${badge.key}`} data-badge-outline aria-hidden="true"
+        className="pointer-events-none z-10 m-px rounded-md border-2 border-dashed border-gray-500/70 dark:border-gray-300/60"
+        style={{ gridColumn: `${x0 + 1} / ${x1 + 1}`, gridRow: `${y0 + 1} / ${y1 + 1}` }} />,
+      <div key={`badge-${badge.key}`} className="pointer-events-none z-20 flex items-end justify-end" style={{ gridColumn: x1, gridRow: y1 }}>
+        <SeqBadgeButton badge={badge} onSelectKey={seq?.onSelectKey} className="pointer-events-auto" />
+      </div>,
+    );
   }
   if (pathCorner && mode === "path") {
     children.push(
@@ -1147,16 +1330,49 @@ interface MiniGridProps {
   maxWidth?: number;
   /** Available height in px; unlimited when omitted. */
   maxHeight?: number;
+  /** Crop sequences: the season's other crops (before/after the main crop), drawn as small icons. */
+  badges?: CellPlanting[];
+}
+
+const NO_BADGES: CellPlanting[] = [];
+
+/** One badge icon of the mini view, "+N" for further badges with the same top-left cell. */
+function MiniBadge({ group, plantMap, size, pad = 4 }: { group: CellPlanting[]; plantMap: Map<string, Plant>; size: number; pad?: number }) {
+  const plant = plantMap.get(group[0].plantId);
+  return (
+    <span className="absolute top-0 left-0 flex items-center">
+      <span className="flex items-center justify-center rounded-full bg-white ring-1 ring-white dark:bg-gray-800 dark:ring-gray-900" style={{ width: size + pad, height: size + pad }}>
+        {plant && <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={size} />}
+      </span>
+      {group.length > 1 && (
+        <span data-season-more className="ml-px rounded-full bg-gray-100 px-0.5 text-overline leading-none font-semibold text-gray-600 tabular-nums ring-1 ring-white dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-900">
+          +{group.length - 1}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
-export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, maxHeight }: MiniGridProps) {
+export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, maxHeight, badges = NO_BADGES }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
   const cell = miniCellPx(bed, maxWidth, maxHeight, free);
   const icon = Math.min(28, Math.round(cell * 0.72));
   const byKey = useMemo(() => new Map(bed.cells.map((c) => [`${c.cellX}-${c.cellY}`, c.plantId])), [bed.cells]);
   const paths = useMemo(() => new Set(bed.paths ?? []), [bed.paths]);
+  // Badges by their top-left cell: one icon per cell, "+N" for the rest.
+  const badgeGroups = useMemo(() => {
+    const groups = new Map<string, CellPlanting[]>();
+    for (const c of badges) {
+      const key = `${c.cellX}-${c.cellY}`;
+      groups.set(key, [...(groups.get(key) ?? []), c]);
+    }
+    return groups;
+  }, [badges]);
+  const badgeIcon = Math.max(8, Math.min(14, icon));
+  // Grid beds: at most half a cell, so the main crop's icon stays visible.
+  const gridBadgeIcon = Math.max(5, Math.floor(cell / 2) - 2);
 
   if (free) {
     return (
@@ -1186,6 +1402,16 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
             </span>
           );
         })}
+        {[...badgeGroups].map(([key, group]) => (
+          <span
+            key={`badge-${key}`}
+            data-season-badge
+            className="relative z-10 overflow-visible"
+            style={{ gridColumn: `${group[0].cellX + 1}`, gridRow: `${group[0].cellY + 1}` }}
+          >
+            <MiniBadge group={group} plantMap={plantMap} size={badgeIcon} />
+          </span>
+        ))}
       </div>
     );
   }
@@ -1215,6 +1441,12 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
             </span>
           )}
           {isPath && cell >= 20 && <Footprints size={10} aria-hidden="true" className="text-gray-500 dark:text-earth-300" />}
+          {badgeGroups.has(key) && (
+            // Bottom left: the top right holds the ⚠.
+            <span data-season-badge className="absolute bottom-0 left-0 z-10" style={{ width: gridBadgeIcon + 2, height: gridBadgeIcon + 2 }}>
+              <MiniBadge group={badgeGroups.get(key)!} plantMap={plantMap} size={gridBadgeIcon} pad={2} />
+            </span>
+          )}
         </span>,
       );
     }
