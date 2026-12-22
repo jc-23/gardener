@@ -363,3 +363,162 @@ describe("row length up to the bed edge", () => {
     expect(onionNow()).toMatchObject({ cellY: 5, spanY: 20 });
   });
 });
+
+describe("inspector: size by hand (advanced features)", () => {
+  // Cabbage 50 × 60 cm → 5 × 6 cells; by hand 40–50 × 50–60 cm.
+  const kohl: CellPlanting = { cellX: 3, cellY: 5, plantId: "cabbage", kind: "single", rowDir: "length", spanX: 5, spanY: 6 };
+  const kohlNow = () => bedNow().cells.find((c) => c.plantId === "cabbage")!;
+  const WIDTH = /^Breite \(cm\)/;
+  const LENGTH = /^Länge \(cm\)/;
+  beforeEach(() => useStore.setState({ advancedFeatures: true }));
+  const selectKohl = async () => {
+    const view = renderPlanner();
+    await userEvent.click(view.block(kohlNow().cellX, kohlNow().cellY));
+    return view;
+  };
+
+  it("a single shows width and length with the least it may take", async () => {
+    seed([kohl, lettuce]);
+    await selectKohl();
+    expect(screen.getByLabelText(WIDTH)).toHaveValue(50);
+    expect(screen.getByLabelText(LENGTH)).toHaveValue(60);
+    expect(screen.getByText("ab 40 cm")).toBeInTheDocument();
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
+  });
+
+  it("Breite 40: too tight about the middle, with undo back to the exact rect", async () => {
+    seed([kohl, lettuce]);
+    const view = await selectKohl();
+    await setField(WIDTH, "40");
+    expect(kohlNow()).toMatchObject({ spanX: 4, spanY: 6, cellY: 5 });
+    expect([3, 4]).toContain(kohlNow().cellX);
+    expect(view.block(kohlNow().cellX, 5)).toHaveAttribute("data-too-tight", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
+    expect(kohlNow()).toEqual(kohl);
+  });
+
+  it("a value off the 10 cm grid is rounded; below the limit it is raised, with a hint", async () => {
+    seed([kohl, lettuce]);
+    await selectKohl();
+    await setField(WIDTH, "44");
+    expect(kohlNow().spanX).toBe(4);
+    await setField(WIDTH, "20");
+    expect(kohlNow().spanX).toBe(4);
+    expect(screen.getByText("Kleiner geht nicht – mindestens 40 cm.")).toBeInTheDocument();
+  });
+
+  it("grows above what the plant needs; the field names only the lower bound", async () => {
+    seed([{ ...kohl, spanY: 5 }, lettuce]);
+    await selectKohl();
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
+    await setField(LENGTH, "90");
+    expect(kohlNow().spanY).toBe(9);
+    expect(screen.queryByText(/Mehr braucht die Pflanze nicht/)).not.toBeInTheDocument();
+  });
+
+  it("a value beyond the bed is capped at the bed, with a hint", async () => {
+    seed([{ ...kohl, spanY: 5 }]);
+    await selectKohl();
+    await setField(LENGTH, "900");
+    expect(kohlNow()).toMatchObject({ cellY: 0, spanY: 25 });
+    expect(screen.getByText("Mehr Platz ist hier nicht – auf 250 cm begrenzt.")).toBeInTheDocument();
+  });
+
+  it("no room to grow anywhere around it: nothing changes, with a hint", async () => {
+    const wall = (x: number, y: number, w: number, h: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: h });
+    seed([{ ...kohl, spanY: 5 }, wall(0, 0, 12, 5), wall(0, 10, 12, 10), wall(0, 5, 3, 5), wall(8, 5, 4, 5)]);
+    await selectKohl();
+    await setField(LENGTH, "60");
+    expect(kohlNow()).toMatchObject({ cellY: 5, spanY: 5 });
+    expect(screen.getByText("Passt hier nicht – ringsum ist kein Platz.")).toBeInTheDocument();
+  });
+
+  it("a turned single keeps width east–west and length north–south", async () => {
+    seed([{ ...kohl, rowDir: "width", spanX: 6, spanY: 5 }, lettuce]);
+    await selectKohl();
+    expect(screen.getByLabelText(WIDTH)).toHaveValue(60);
+    expect(screen.getByText("ab 50 cm")).toBeInTheDocument();
+    expect(screen.getByLabelText(LENGTH)).toHaveValue(50);
+    expect(screen.getByText("ab 40 cm")).toBeInTheDocument();
+  });
+
+  it("a row gets a width field across it", async () => {
+    await selectOnion();
+    expect(screen.getByLabelText(WIDTH)).toHaveValue(30);
+    expect(screen.getByLabelText(FIELD)).toHaveValue(50);
+  });
+
+  it("the hint stays when the field moves the top-left; undo keeps the inspector on the planting", async () => {
+    // Zucchini 80 × 100 cm → 8 × 10 cells; Länge 50 is raised to 80 and moves the top-left down by one.
+    const zucchini: CellPlanting = { cellX: 2, cellY: 3, plantId: "zucchini", kind: "single", rowDir: "length", spanX: 8, spanY: 10 };
+    seed([zucchini]);
+    const view = renderPlanner();
+    await userEvent.click(view.block(2, 3));
+    await setField(LENGTH, "50");
+    const now = () => bedNow().cells[0];
+    expect(now()).toMatchObject({ spanY: 8 });
+    expect(now().cellY).not.toBe(3);
+    expect(screen.getByText("Kleiner geht nicht – mindestens 80 cm.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
+    expect(now()).toEqual(zucchini);
+    expect(screen.getByLabelText(LENGTH)).toHaveValue(100);
+  });
+
+  it("Originalmaße: only when the size differs; back to what the plant needs, with undo", async () => {
+    seed([kohl, lettuce]);
+    const view = await selectKohl();
+    expect(screen.queryByRole("button", { name: /Originalmaße/ })).not.toBeInTheDocument();
+    view.unmount();
+    seed([{ ...kohl, spanX: 7, spanY: 8 }, lettuce]);
+    await selectKohl();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    expect(kohlNow()).toMatchObject({ cellX: 4, cellY: 6, spanX: 5, spanY: 6 });
+    expect(screen.queryByRole("button", { name: /Originalmaße/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Rückgängig/ }));
+    expect(kohlNow()).toMatchObject({ cellX: 3, cellY: 5, spanX: 7, spanY: 8 });
+  });
+
+  it("Originalmaße sits in the minimum-size line, not as a button of its own", async () => {
+    seed([{ ...kohl, spanX: 7, spanY: 8 }, lettuce]);
+    await selectKohl();
+    const reset = screen.getByRole("button", { name: /Originalmaße/ });
+    expect(reset.closest("p")).toHaveTextContent(/Mindestens .* · einsparbar/);
+  });
+
+  it("Originalmaße without room around it: nothing changes, with a hint", async () => {
+    const wall = (x: number, y: number, w: number, h: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "bean", kind: "single", rowDir: "length", spanX: w, spanY: h });
+    seed([{ ...kohl, spanY: 5 }, wall(0, 0, 12, 5), wall(0, 10, 12, 10), wall(0, 5, 3, 5), wall(8, 5, 4, 5)]);
+    await selectKohl();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    expect(kohlNow()).toMatchObject({ cellY: 5, spanY: 5 });
+    expect(screen.getByText("Passt hier nicht – ringsum ist kein Platz.")).toBeInTheDocument();
+  });
+
+  it("Originalmaße on a row resets only the width across", async () => {
+    seed([{ ...onionBlock, spanX: 5, spanY: 8 }]);
+    await selectOnion();
+    await userEvent.click(screen.getByRole("button", { name: /Originalmaße/ }));
+    // The test's onion needs 20 cm across.
+    expect(onionNow()).toMatchObject({ spanX: 2, spanY: 8 });
+  });
+
+  it("names the minimum size and what could be saved; at minimum size says so", async () => {
+    seed([kohl, lettuce]);
+    const view = await selectKohl();
+    expect(screen.getByText("Mindestens 40 × 50 cm · einsparbar 0,1 m²")).toBeInTheDocument();
+    view.unmount();
+    seed([{ ...kohl, spanX: 4, spanY: 5 }, lettuce]);
+    await selectKohl();
+    // Smaller than the plant needs: the line also offers the way back.
+    expect(screen.getByText(/^Auf Mindestgröße/)).toHaveTextContent("Auf Mindestgröße · Originalmaße");
+  });
+
+  it("without the setting: no width or length field", async () => {
+    useStore.setState({ advancedFeatures: false });
+    seed([kohl, lettuce]);
+    await selectKohl();
+    expect(screen.queryByText(/^Mindestens/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(WIDTH)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(LENGTH)).not.toBeInTheDocument();
+  });
+});

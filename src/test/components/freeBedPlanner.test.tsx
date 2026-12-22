@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { act, render, screen, within, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import i18next from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -321,7 +321,8 @@ describe("desktop gestures (fine pointer)", () => {
   const rowNow = () => bedNow().cells.find((c) => c.plantId === "potato")!;
   const handle = (name: string) => screen.getByRole("button", { name: `planner.resizeHandle.${name}` });
 
-  it("shows the two end handles only on the selected row, and only with a fine pointer", async () => {
+  it("shows the two end handles only on the selected row, and only with a fine pointer (without advanced features)", async () => {
+    useStore.setState({ advancedFeatures: false });
     const { blocks } = renderPlanner();
     expect(screen.queryAllByRole("button", { name: /planner\.resizeHandle/ })).toHaveLength(0);
     await userEvent.click(blocks()[0]);
@@ -566,6 +567,74 @@ describe("review fixes: block drag refusals, handles, Escape, neighbours", () =>
     await dragBlock(blocks, 400, 0);
     expect(cabbageNow()).toEqual(cabbageBlock);
     expect(screen.queryByText("planner.moveNoFit")).not.toBeInTheDocument();
+  });
+
+  describe("advanced features: size by hand with handles on all sides", () => {
+    const advanced = () => useStore.setState({ advancedFeatures: true });
+
+    it("a single gets four handles only with the setting", async () => {
+      useStore.setState({ advancedFeatures: false });
+      const { blocks } = renderPlanner();
+      await userEvent.click(blocks()[0]);
+      expect(screen.queryByRole("button", { name: "planner.resizeHandle.e" })).not.toBeInTheDocument();
+      act(() => advanced());
+      for (const h of ["n", "e", "s", "w"]) expect(screen.getByRole("button", { name: `planner.resizeHandle.${h}` })).toBeInTheDocument();
+    });
+
+    it("a row without the setting keeps only its ends, with it its sides too", async () => {
+      seed([{ ...freeBed, cells: [potatoRow] }]);
+      useStore.setState({ advancedFeatures: false });
+      const { blocks } = renderPlanner();
+      await userEvent.click(blocks()[0]);
+      expect(screen.getByRole("button", { name: "planner.resizeHandle.n" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "planner.resizeHandle.w" })).not.toBeInTheDocument();
+      act(() => advanced());
+      expect(screen.getByRole("button", { name: "planner.resizeHandle.w" })).toBeInTheDocument();
+    });
+
+    it("a selected planting shows its minimum area, also in the move preview; at minimum size or unselected none", async () => {
+      advanced();
+      const { grid, blocks } = renderPlanner();
+      const mark = (el: Element | null) => el?.querySelector<HTMLElement>("[data-min-area]") ?? null;
+      expect(mark(grid())).toBeNull();
+      await userEvent.click(blocks()[0]);
+      expect(mark(grid())).toHaveAttribute("data-min-w", "4");
+      expect(mark(grid())).toHaveAttribute("data-min-h", "5");
+      await userEvent.keyboard("m");
+      fireEvent.mouseMove(grid().querySelector<HTMLElement>("[role=group]")!, { clientX: 6 * 20 + 5, clientY: 20 * 20 + 5 });
+      expect(mark(grid().querySelector("[data-preview]"))).not.toBeNull();
+    });
+
+    it("no minimum area mark at minimum size or without the setting", async () => {
+      seed([{ ...freeBed, cells: [{ ...cabbageBlock, spanX: 4, spanY: 5 }] }]);
+      advanced();
+      const first = renderPlanner();
+      await userEvent.click(first.blocks()[0]);
+      expect(first.grid().querySelector("[data-min-area]")).toBeNull();
+      first.unmount();
+      seed([{ ...freeBed, cells: [cabbageBlock] }]);
+      useStore.setState({ advancedFeatures: false });
+      const second = renderPlanner();
+      await userEvent.click(second.blocks()[0]);
+      expect(second.grid().querySelector("[data-min-area]")).toBeNull();
+    });
+
+    it("the north handle one cell down: 5 × 5 too tight, the planting stays selected", async () => {
+      advanced();
+      const { blocks } = renderPlanner();
+      await userEvent.click(blocks()[0]);
+      screen.getByRole("button", { name: "planner.resizeHandle.n" }).focus();
+      await userEvent.keyboard("{ArrowDown}");
+      expect(cabbageNow()).toMatchObject({ cellX: 2, cellY: 4, spanX: 5, spanY: 5 });
+      expect(blocks()[0]).toHaveAttribute("aria-pressed", "true");
+      expect(blocks()[0]).toHaveAttribute("data-too-tight", "true");
+      // Not below the limit (5 cells for 60 cm); above what it needs it may grow.
+      await userEvent.keyboard("{ArrowDown}");
+      expect(cabbageNow()).toMatchObject({ cellY: 4, spanY: 5 });
+      screen.getByRole("button", { name: "planner.resizeHandle.e" }).focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(cabbageNow()).toMatchObject({ spanX: 6 });
+    });
   });
 
   it("an arrow step on the north handle keeps the focus on that handle", async () => {
