@@ -24,6 +24,8 @@ interface Props {
   section?: Section;
   /** … and a click on a month picks that month's section (as in the year strip it replaces here). */
   onSelectMonth?: (month: number) => void;
+  /** A season that is over: no today line, nothing is "late"; crops without a planting date say so. */
+  past?: boolean;
 }
 
 const pct = (v: number) => `${v * 100}%`;
@@ -34,7 +36,7 @@ const at = (s: Seg) => ({ left: pct(s.from), width: pct(s.to - s.from) });
  * year (raising, standing in the bed, harvest, today) – see `bedTimeline`. Fills the side pane next to a tall bed on
  * wide screens.
  */
-export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell, year: yearProp, section, onSelectMonth }: Props) {
+export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell, year: yearProp, section, onSelectMonth, past = false }: Props) {
   const { t, i18n } = useTranslation();
   const monthName = useMemo(() => new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, { month: "long" }), [i18n.resolvedLanguage, i18n.language]);
   const { formatDate, formatDateRange } = useFormat();
@@ -57,7 +59,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
     ? t("planner.cropListTip.standOpen", { date: formatDate(s.start, "short", mid) })
     : t(`planner.cropListTip.${kind}`, { range: formatDateRange(s.start, s.end, { now: mid }) });
   const inSection = (m: number) => !!section && section.from <= m && m <= section.to;
-  const todayShare = today.getFullYear() === year
+  const todayShare = !past && today.getFullYear() === year
     ? (today.getTime() - new Date(year, 0, 1).getTime()) / (new Date(year + 1, 0, 1).getTime() - new Date(year, 0, 1).getTime())
     : null;
 
@@ -92,7 +94,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
         })}
       </div>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {rows.map(({ key, plant, variety, count, x, y, window, raising, stand, harvest, runsOn }) => (
+        {rows.map(({ key, plant, variety, count, x, y, dated, window, raising, stand, harvest, runsOn }) => (
           <li key={key}>
             <button
               type="button"
@@ -108,12 +110,14 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                   {t("planner.cropListCount", { count })}
                   {/* A window (plus the late grace) that is over says so: the cells are free to clear. */}
                   {window && <> · {t(
-                    addDays(window.end, HARVEST_GRACE_DAYS) < today ? "planner.cropListHarvestOver"
+                    past ? "planner.cropListHarvest"
+                      : addDays(window.end, HARVEST_GRACE_DAYS) < today ? "planner.cropListHarvestOver"
                       // Past its window but still listed on Heute and Kalender: the same "Zügig ernten".
                       : window.end < today ? "planner.cropListHarvestLate"
                       : "planner.cropListHarvest",
                     { range: range(window.start, window.end) },
                   )}</>}
+                  {past && !dated && <> · {t("planner.cropListUndated")}</>}
                 </span>
                 {/* The dates are in the text above: the bar is a picture of them. */}
                 <span aria-hidden="true" className="relative mt-1.5 mb-0.5 block h-2.5 rounded-sm bg-gray-100 dark:bg-white/5">
@@ -138,7 +142,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
         <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm border border-dashed border-garden-600 bg-garden-50 dark:bg-garden-900/40" />{t("planner.cropListLegend.raising")}</li>
         <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm bg-garden-200 dark:bg-garden-700/60" />{t("planner.cropListLegend.stand")}</li>
         <li className="inline-flex items-center gap-1"><span className="h-2 w-4 rounded-sm bg-amber-600 dark:bg-amber-500" />{t("planner.cropListLegend.harvest")}</li>
-        <li className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-red-600" />{t("planner.cropListLegend.today")}</li>
+        {!past && <li className="inline-flex items-center gap-1"><span className="h-2.5 w-0.5 rounded-full bg-red-600" />{t("planner.cropListLegend.today")}</li>}
       </ul>
     </section>
   );
