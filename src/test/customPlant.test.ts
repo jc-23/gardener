@@ -57,6 +57,11 @@ describe("applyEdits", () => {
     expect(applyEdits(kale, initial, { ...initial })).toEqual(kale);
   });
 
+  it("takes only the frost switch when only that was edited", () => {
+    const out = applyEdits(kale, { ...initial, harvestEndsAtFrost: false }, { ...initial, harvestEndsAtFrost: true });
+    expect(out).toEqual({ ...kale, harvestEndsAtFrost: true });
+  });
+
   it("takes edited spacing and keeps untouched sowing and catalogue-only fields", () => {
     const out = applyEdits(kale, initial, { ...initial, spacingCm: 40, rowSpacingCm: 40 });
     expect(out).toMatchObject({ spacingCm: 40, rowSpacingCm: 40, sowIndoorsWeeks: -6, sowOutdoorsWeeks: -4, transplantWeeks: -2 });
