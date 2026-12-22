@@ -62,6 +62,8 @@ interface Props {
   feedback: string | null;
   onZoom: (zoom: number) => void;
   onActivate: (x: number, y: number) => void;
+  /** Mouse right click on a cell (see EditableBedGrid). */
+  onContextMenuAt?: (x: number, y: number, clientX: number, clientY: number) => boolean;
   /** Free beds, mouse: a handle drag gave the block at `at` a new rect. */
   onResizeBlock?: (at: CellPos, rect: Rect) => void;
   /** Free beds, mouse: a path rectangle in path mode. */
@@ -179,7 +181,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, year, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onContextMenuAt, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -428,6 +430,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           zoom={zoom}
           fillWidth={splitActive && share !== null}
           onActivate={onActivate}
+          onContextMenuAt={onContextMenuAt}
           onResizeBlock={onResizeBlock}
           onPathRect={onPathRect}
           onRotate={onRotate}

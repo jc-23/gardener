@@ -84,6 +84,20 @@ describe("Menu", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("opened with the mouse, ArrowDown/ArrowUp on the trigger move into the menu", async () => {
+    render(<Menu label="Mehr" items={[{ label: "Bearbeiten", onSelect: () => {} }, { label: "Löschen", onSelect: () => {} }]} />);
+    const trigger = screen.getByRole("button", { name: "Mehr" });
+    await userEvent.click(trigger);
+    expect(trigger).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    expect(screen.getByRole("menuitem", { name: "Bearbeiten" })).toHaveFocus();
+    trigger.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    expect(screen.getByRole("menuitem", { name: "Löschen" })).toHaveFocus();
+  });
+
   it("runs the selected item", async () => {
     const onEdit = vi.fn();
     render(<Menu label="Mehr" items={[{ label: "Bearbeiten", onSelect: onEdit }]} />);
