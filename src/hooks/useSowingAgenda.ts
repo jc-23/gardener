@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useStore } from "@/store";
-import { useShallow } from "zustand/react/shallow";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
+import { useToday } from "@/hooks/useToday";
 import { usePlants } from "@/hooks/usePlants";
 import { getGardenSowingAgenda, type AgendaBedContext } from "@/lib/advisor";
 import { getFrostProtectionWeeks } from "@/types/garden";
@@ -13,9 +14,10 @@ import { cropIdsAt, freeCellsAt, seasonSpanOf } from "@/lib/sequence";
  * the calendar show — a crop appears here exactly when a bed's palette offers it.
  */
 export function useSowingAgenda() {
-  const { lastFrostDate, gardens } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate, gardens: s.gardens })));
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const gardens = useSeasonGardens();
   const plants = usePlants();
-  const [now] = useState(() => new Date());
+  const now = useToday();
   const plantMap = useMemo(() => new Map(plants.map((p) => [p.id, p])), [plants]);
   const beds = useMemo<AgendaBedContext[]>(
     () => gardens.flatMap((g) => g.beds.map((b) => {

@@ -32,6 +32,8 @@ import { downloadIcal } from "@/lib/ical";
 import { getPlantingTaskDates } from "@/lib/advisor";
 import { groupTasksByDue, type TaskGroup } from "@/lib/tasks";
 import { useTaskActions } from "@/hooks/useTaskActions";
+import { seasonFrost } from "@/lib/season";
+import { useBeds } from "@/components/records/useBeds";
 import { TaskRow } from "./TaskRow";
 
 const TASK_TYPES: TaskType[] = ["sow_indoors", "sow_outdoors", "transplant", "water", "harvest", "fertilize", "scout", "preserve", "soil_test", "custom"];
@@ -107,11 +109,7 @@ export function TaskCalendar() {
   });
 
   // Bed names (prefixed with the garden when there are several gardens).
-  const bedNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const g of gardens) for (const b of g.beds) map.set(b.id, gardens.length > 1 ? `${g.name} · ${b.name}` : b.name);
-    return map;
-  }, [gardens]);
+  const { label: bedLabel } = useBeds();
 
   const todayKey = todayISO();
 
@@ -134,8 +132,11 @@ export function TaskCalendar() {
 
   const handleGenerateTasks = () => {
     let count = 0;
-    const frostDate = parseISO(lastFrostDate);
+    const today = new Date();
     for (const garden of gardens) {
+      // The plan may be next year's: its dates belong to that year, never to one that is over.
+      const season = /^\d{4}$/.test(garden.season) ? Number(garden.season) : 0;
+      const frostDate = seasonFrost(lastFrostDate, season > today.getFullYear() ? new Date(season, 0, 1) : today);
       const plantings: Array<{ plantId: string; bedId: string; type: TaskType; title: string; dueDate: string }> = [];
       for (const bed of garden.beds) {
         // Same windows as the bed's palette "Jetzt" (lib/advisor), incl. autumn sowing and planting.
@@ -313,7 +314,7 @@ export function TaskCalendar() {
                       task={task}
                       group={group}
                       plant={task.plantId ? plantMap.get(task.plantId) : undefined}
-                      bedName={task.bedId ? bedNames.get(task.bedId) : undefined}
+                      bedName={bedLabel(task.bedId)}
                       onComplete={handleComplete}
                       onReopen={reopen}
                       onOpen={openEdit}

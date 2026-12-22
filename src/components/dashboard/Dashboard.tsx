@@ -11,6 +11,8 @@ import { usePlantMap } from "@/hooks/usePlants";
 import { bedPlantTotal } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
+import { useToday } from "@/hooks/useToday";
 import { useHarvestReady } from "@/hooks/useHarvestReady";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
 import { useVisibleAgendaRows } from "@/components/calendar/PlantableNowList";
@@ -58,15 +60,16 @@ export function Dashboard() {
   // Self-sufficiency shares as on the analysis page: a decimal below 10 %, so
   // "2,5 % · Soll 3,5 %" does not round to "2 % · 4 %" here.
   const share = (r: number) => formatPercent(r, r < 0.1 ? 1 : 0);
-  const { gardens, activeGardenId, harvests, expenses, animals, gridCellSizeCm } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, activeGardenId: s.activeGardenId, harvests: s.harvests, expenses: s.expenses, animals: s.animals, gridCellSizeCm: s.gridCellSizeCm })),
+  // The season of the calendar year: next year's plan is the planner's business.
+  const gardens = useSeasonGardens();
+  const { activeGardenId, harvests, expenses, animals, gridCellSizeCm } = useStore(
+    useShallow((s) => ({ activeGardenId: s.activeGardenId, harvests: s.harvests, expenses: s.expenses, animals: s.animals, gridCellSizeCm: s.gridCellSizeCm })),
   );
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
 
-  // Fixed at mount: new Date() during render is impure and would invalidate
-  // every memo that depends on it on each render.
-  const [now] = useState(() => new Date());
+  const now = useToday();
+  const year = now.getFullYear();
   const steps = useGettingStartedSteps();
   const wide = useWide();
   const harvestReady = useHarvestReady(now);
@@ -91,8 +94,8 @@ export function Dashboard() {
   const layers = animals.filter((a) => ANNUAL_YIELD[a.type]?.some((y) => y.product === "eggs")).reduce((s, a) => s + a.count, 0);
 
   const recentHarvests = useMemo(
-    () => [...harvests].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4),
-    [harvests],
+    () => harvests.filter((h) => h.date.startsWith(`${year}-`)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4),
+    [harvests, year],
   );
 
   const dateLine = t("dashboard.dateLine", {
@@ -112,7 +115,7 @@ export function Dashboard() {
     <div>
       <PageHeader
         title={t("dashboard.title")}
-        description={firstGarden ? `${dateLine} · ${firstGarden}` : dateLine}
+        description={[dateLine, firstGarden, totalBeds > 0 && t("season.current", { year })].filter(Boolean).join(" · ")}
         actions={
           totalBeds > 0 && <span className="hidden sm:contents">
             <Button onClick={addHarvest}>

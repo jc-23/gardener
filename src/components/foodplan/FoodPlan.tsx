@@ -7,6 +7,7 @@ import { ChevronDown, LayoutGrid, Target, Plus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { useAnalysisPrefs } from "@/store/analysisPrefs";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -30,13 +31,14 @@ export function FoodPlan() {
   const f = useFormat();
   const navigate = useNavigate();
   const addBed = useAddBed();
-  const { gardens, gridCellSizeCm, harvests, animals } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, gridCellSizeCm: s.gridCellSizeCm, harvests: s.harvests, animals: s.animals })),
+  const { gridCellSizeCm, harvests, animals } = useStore(
+    useShallow((s) => ({ gridCellSizeCm: s.gridCellSizeCm, harvests: s.harvests, animals: s.animals })),
   );
   const householdSize = useAnalysisPrefs((s) => s.householdSize);
   const plantMap = usePlantMap();
   const plantName = usePlantName();
   const year = now.getFullYear();
+  const gardens = useSeasonGardens();
 
   const plan = useMemo(
     () => getCropPlan({ gardens, plants: plantMap, gridCellSizeCm, harvests, householdSize, period: year }),
