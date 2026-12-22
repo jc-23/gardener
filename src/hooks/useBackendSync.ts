@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useStore } from "@/store";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { migrateCatalogIds, type CatalogMigratable } from "@/lib/catalogMigration";
 import type { Garden } from "@/types/garden";
 
 /**
@@ -80,6 +81,13 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
 
   // Free-bed plantings from before the edge rule come into the bed (same array when nothing changes).
   if (Array.isArray(updates.gardens)) updates.gardens = normalizeFreeBedEdges(updates.gardens as Garden[]);
+
+  // Old own-plant ids (another device, an old snapshot) move to the catalogue ids. The own plants
+  // already here count too: a pull with plantings only still finds Pflücksalat by its name.
+  const ids = ["gardens", "tasks", "harvests", "journalEntries", "seeds", "pantryItems", "pests", "customPlants", "seasonArchives"] as const;
+  const before = Object.fromEntries(ids.map((k) => [k, k in updates ? updates[k] : state[k]])) as CatalogMigratable;
+  const after = migrateCatalogIds(before);
+  if (after !== before) for (const k of ids) if (after[k] !== before[k]) updates[k] = after[k];
 
   if (Object.keys(updates).length > 0) useStore.setState(updates);
 }
