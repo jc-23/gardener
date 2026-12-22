@@ -18,6 +18,8 @@ import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
+import { useFormat } from "@/hooks/useFormat";
+import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 import { dateFromWeeks, formatDayMonth, parseDayMonth, weeksFromDate } from "@/lib/sowDate";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
@@ -62,6 +64,12 @@ interface Draft {
   rowSpacingCustom: boolean;
   harvestMin: number;
   harvestMax: number;
+  /** Depths and viability as typed (decimal comma allowed); "" = no value. */
+  sowDepth: string;
+  plantDepth: string;
+  viability: string;
+  /** Viability that counts while the field is empty (catalogue/template value, else 3): its placeholder. */
+  viabilityDefault: number;
   /** Per timing list: the typed date while "Eigenes Datum …" is chosen, else null. */
   customDates: Record<TimingKey, string | null>;
 }
@@ -79,6 +87,7 @@ const CUSTOM = "custom";
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0,
+  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS,
   customDates: NO_CUSTOM_DATES,
 };
 
@@ -99,8 +108,9 @@ function customDatesOf(sowing: SowingDraft, frost: string): Record<TimingKey, st
   return out;
 }
 
-function toDraft(p: Plant | undefined, frost: string): Draft {
+function toDraft(p: Plant | undefined, num: (n: number) => string, frost: string): Draft {
   if (!p) return EMPTY;
+  const text = (n: number | undefined) => (n === undefined ? "" : num(n));
   const sowing = sowingDraftOf(p);
   return {
     customDates: customDatesOf(sowing, frost),
@@ -108,6 +118,9 @@ function toDraft(p: Plant | undefined, frost: string): Draft {
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
     harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
+    sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
+    viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
+    viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
   };
 }
 
@@ -118,8 +131,13 @@ function valuesOf(d: Draft): PlantFormValues {
     sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
     spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
     family: d.family || undefined, ...sowingFields(d.sowing),
+    sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
+    seedViabilityYears: parsed(parseViabilityInput(d.viability)),
   };
 }
+
+/** Empty and invalid both store nothing ("invalid" blocks saving before it gets here). */
+const parsed = (v: number | null | "invalid"): number | null => (v === "invalid" ? null : v);
 
 /**
  * One dialog for creating and editing custom plants and for editing catalogue
@@ -131,6 +149,8 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   const { t, i18n } = useTranslation();
   const { toast, confirm } = useToast();
   const getPlantName = usePlantName();
+  const { formatNumber } = useFormat();
+  const num = (n: number) => formatNumber(n, { maximumFractionDigits: 1 });
   const { customPlants, addCustomPlant, updateCustomPlant, deleteCustomPlant, lastFrostDate } = useStore(
     useShallow((s) => ({ customPlants: s.customPlants, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant, lastFrostDate: s.lastFrostDate })),
   );
@@ -142,9 +162,9 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   // template without a family leaves the field empty (required, so the choice is made on purpose).
   const [initial] = useState<Draft>(() => {
     if (template) {
-      return { ...toDraft(template, lastFrostDate), name: t("plants.copyName", { name: getPlantName(template.id) }), family: template.family ?? plantFamilyMap[template.id] ?? "", icon: copyBase(template).icon };
+      return { ...toDraft(template, num, lastFrostDate), name: t("plants.copyName", { name: getPlantName(template.id) }), family: template.family ?? plantFamilyMap[template.id] ?? "", icon: copyBase(template).icon };
     }
-    return builtin && plant ? { ...toDraft(plant, lastFrostDate), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant, lastFrostDate);
+    return builtin && plant ? { ...toDraft(plant, num, lastFrostDate), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant, num, lastFrostDate);
   });
   const [draft, setDraft] = useState<Draft>(initial);
   // All catalogue symbols, after a click; open from the start when the chosen one is not among the 16.
@@ -231,7 +251,10 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   // Only once both are filled: typing "ab" before "bis" is not an error yet.
   const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
-  const valid = name.length > 0 && !harvestError && !dateError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
+  const sowDepthError = parseDepthInput(draft.sowDepth) === "invalid" ? t("plants.form.depthError") : undefined;
+  const plantDepthError = parseDepthInput(draft.plantDepth) === "invalid" ? t("plants.form.depthError") : undefined;
+  const viabilityError = parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
+  const valid = name.length > 0 && !harvestError && !sowDepthError && !plantDepthError && !viabilityError && !dateError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
     && draft.category !== "" && draft.family !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
   // Save stays disabled until every required field is set: name what is still open.
@@ -262,6 +285,9 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       harvestDaysMax: draft.harvestMax,
       family: draft.family,
       ...sowingFields(draft.sowing),
+      sowDepthCm: parsed(parseDepthInput(draft.sowDepth)),
+      plantDepthCm: parsed(parseDepthInput(draft.plantDepth)),
+      seedViabilityYears: parsed(parseViabilityInput(draft.viability)),
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
@@ -438,6 +464,40 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
               {timingSelect("transplant", t("plants.form.transplantWhen"))}
             </div>
           )}
+        </div>
+        {/* Depths and seed viability: optional; an empty viability falls back to the catalogue (or 3 years). */}
+        <div className="grid gap-4">
+          <div className="grid grid-cols-2 items-start gap-4">
+            <Input
+              label={t("plants.form.sowDepthCm")}
+              optional
+              inputMode="decimal"
+              placeholder={t("common.examplePlaceholder", { value: num(1) })}
+              value={draft.sowDepth}
+              error={sowDepthError}
+              hint={sowDepthError ? undefined : t("plants.form.sowDepthHint")}
+              onChange={(e) => patch({ sowDepth: e.target.value })}
+            />
+            <Input
+              label={t("plants.form.plantDepthCm")}
+              optional
+              inputMode="decimal"
+              placeholder={t("common.examplePlaceholder", { value: num(5) })}
+              value={draft.plantDepth}
+              error={plantDepthError}
+              onChange={(e) => patch({ plantDepth: e.target.value })}
+            />
+          </div>
+          <Input
+            label={t("plants.form.viabilityYears")}
+            optional
+            inputMode="numeric"
+            placeholder={String(draft.viabilityDefault)}
+            value={draft.viability}
+            error={viabilityError}
+            hint={viabilityError ? undefined : t("plants.form.viabilityHint")}
+            onChange={(e) => patch({ viability: e.target.value.replace(/\s/g, "") })}
+          />
         </div>
         {/* The two harvest days form a pair with their shared hint; spacing and row
             spacing are the second pair. */}

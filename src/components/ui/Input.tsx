@@ -44,7 +44,9 @@ export function Input({ label, optional, hint, error, wrapperClassName, unit, st
           inputMode={inputMode}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(inputId, hint, error, ariaDescribedBy)}
-          className={`${CONTROL_CLASS} ${className}`}
+                  // An empty optional field is nothing "still missing": dialogs do not open on it (Modal initialFocus).
+        data-optional={optional ? "" : undefined}
+        className={`${CONTROL_CLASS} ${className}`}
           style={shownUnit ? { paddingRight: `calc(1.5rem + ${shownUnit.length}ch)`, ...style } : style}
           {...props}
         />
