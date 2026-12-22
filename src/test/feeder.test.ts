@@ -3,7 +3,7 @@ import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import { feederOf, nextFeeder, FEEDER_ORDER } from "@/lib/feeder";
 import { pauseYearsOf } from "@/data/plantFamilies";
-import { isPerennial } from "@/lib/season";
+import { fixedInBed } from "@/lib/standing";
 
 const catalog = plantsData as Plant[];
 const plantMap = new Map(catalog.map((p) => [p.id, p]));
@@ -30,7 +30,7 @@ describe("Nährstoffbedarf (feeder)", () => {
 
   it("every annual catalogue plant has a feeder, perennials none", () => {
     for (const plant of catalog) {
-      expect(plant.feeder === undefined, `${plant.id}: feeder ${plant.feeder}, perennial ${isPerennial(plant)}`).toBe(isPerennial(plant));
+      expect(plant.feeder === undefined, `${plant.id}: feeder ${plant.feeder}, fixed ${fixedInBed(plant)}`).toBe(fixedInBed(plant));
     }
   });
 
