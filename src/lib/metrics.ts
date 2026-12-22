@@ -21,6 +21,7 @@ import type { Expense, ExpenseCategory } from "@/types/expense";
 import type { Animal, AnimalProduct, FeedEntry, HealthEvent, ProductType } from "@/types/animal";
 import { ANNUAL_YIELD, EGG_WEIGHT_KG_BY_ANIMAL, PRODUCT_NUTRITION } from "@/types/animal";
 import { getFrostProtectionWeeks } from "@/types/garden";
+import { blockAreaM2, cellSizeOf, isFreeBed, stationCount } from "@/lib/blocks";
 
 // ------------------------------------------------------------------ prices
 
@@ -113,10 +114,19 @@ export function plantYieldKg(plant: Pick<Plant, "spacingCm" | "rowSpacingCm" | "
  * 8 tomatoes in a 2 m² greenhouse therefore forecast ~2 m² of tomato, not 2,8 m².
  */
 export function bedPlantAreas(
-  bed: Pick<Bed, "width" | "height" | "paths" | "cells">,
+  bed: Pick<Bed, "width" | "height" | "paths" | "cells" | "layout" | "cellSizeCm">,
   plantMap: Map<string, Plant> | null,
   gridCellSizeCm: number,
 ): Array<{ plantId: string; areaM2: number }> {
+  if (isFreeBed(bed)) {
+    // Free beds: the block's own area, not scaled (a block cannot exceed the bed), 0 without stations.
+    const size = cellSizeOf(bed, gridCellSizeCm);
+    return bed.cells.map((c) => {
+      const plant = plantMap?.get(c.plantId);
+      const stations = plant ? stationCount(c, plant, size) : 0;
+      return { plantId: c.plantId, areaM2: stations > 0 ? blockAreaM2(c, bed, size) : 0 };
+    });
+  }
   const cell = (gridCellSizeCm / 100) ** 2;
   const raw = bed.cells.map((c) => ({ plantId: c.plantId, areaM2: plantAreaM2(plantMap?.get(c.plantId), gridCellSizeCm) }));
   const usable = Math.max(1, bed.width * bed.height - new Set(bed.paths ?? []).size) * cell;
@@ -126,7 +136,7 @@ export function bedPlantAreas(
 }
 
 /** Expected yield of a bed in kg (bedPlantAreas × expected kg/m²). */
-export function bedForecastKg(bed: Pick<Bed, "width" | "height" | "paths" | "cells">, plantMap: Map<string, Plant>, gridCellSizeCm: number): number {
+export function bedForecastKg(bed: Pick<Bed, "width" | "height" | "paths" | "cells" | "layout" | "cellSizeCm">, plantMap: Map<string, Plant>, gridCellSizeCm: number): number {
   return bedPlantAreas(bed, plantMap, gridCellSizeCm).reduce((s, r) => s + r.areaM2 * (plantMap.get(r.plantId)?.expectedYieldKgPerM2 ?? 0), 0);
 }
 

@@ -17,6 +17,7 @@ import { TONE_SOFT } from "@/components/ui/tone";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
 import { ALL_NAV_ENTRIES, SECTIONS } from "./navigation";
 import { QUICK_ACTIONS } from "./quickActions";
+import { isFreeBed, plantCount } from "@/lib/blocks";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -83,10 +84,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [debounced, setDebounced] = useState("");
   const [active, setActive] = useState(0);
 
-  const { gardens, animals, tasks, journalEntries, theme, setTheme, setActiveGarden } = useStore(
+  const { gardens, animals, tasks, journalEntries, theme, setTheme, setActiveGarden, gridCellSizeCm } = useStore(
     useShallow((s) => ({
       gardens: s.gardens, animals: s.animals, tasks: s.tasks, journalEntries: s.journalEntries,
-      theme: s.theme, setTheme: s.setTheme, setActiveGarden: s.setActiveGarden,
+      theme: s.theme, setTheme: s.setTheme, setActiveGarden: s.setActiveGarden, gridCellSizeCm: s.gridCellSizeCm,
     })),
   );
   const plants = usePlants();
@@ -223,9 +224,12 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           });
           for (const g of gardens) {
             for (const b of g.beds) {
-              const count = b.cells.filter((c) => c.plantId === p.id).length;
-              if (!count || !cap("beds")) continue;
-              const cells = t("shell.command.cellCount", { count });
+              const mine = b.cells.filter((c) => c.plantId === p.id);
+              if (!mine.length || !cap("beds")) continue;
+              // A free bed holds blocks: its plants count, not its blocks.
+              const cells = isFreeBed(b)
+                ? t("shell.command.plantCount", { count: mine.reduce((n, c) => n + plantCount(c, p, b, gridCellSizeCm), 0) })
+                : t("shell.command.cellCount", { count: mine.length });
               out.push({
                 id: `bedplant:${b.id}:${p.id}`, group: "beds", // The bed leads (free text, never glued into a sentence, DS §14);
                 // the plant and its cell count are the hint.
@@ -278,7 +282,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       }
     }
     return out;
-  }, [go, debounced, plants, gardens, animals, tasks, journalEntries, getPlantName, t, formatDate, setActiveGarden]);
+  }, [go, debounced, plants, gardens, animals, tasks, journalEntries, getPlantName, t, formatDate, setActiveGarden, gridCellSizeCm]);
 
   const results = useMemo(() => {
     const q = normalize(query.trim());
