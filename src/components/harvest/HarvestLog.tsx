@@ -30,6 +30,9 @@ import { QualityInput, QualityStars, type Quality } from "@/components/records/Q
 import { useBeds } from "@/components/records/useBeds";
 import { useAddFromUrl, type AddParams } from "@/components/records/useAddFromUrl";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonChoice } from "@/hooks/useSeasonChoice";
+import { SeasonSelect } from "@/components/ui/SeasonSelect";
+import type { SeasonYear } from "@/lib/currentSeason";
 
 type Unit = "g" | "kg";
 
@@ -93,9 +96,20 @@ export function HarvestLog() {
   const { toast } = useToast();
   const confirmDelete = useConfirmDelete();
   const { formatDate, formatWeight, formatNumber, locale } = useFormat();
-  const { harvests, addHarvest, updateHarvest, deleteHarvest } = useStore(
+  const { harvests: allHarvests, addHarvest, updateHarvest, deleteHarvest } = useStore(
     useShallow((s) => ({ harvests: s.harvests, addHarvest: s.addHarvest, updateHarvest: s.updateHarvest, deleteHarvest: s.deleteHarvest })),
   );
+  // An entry belongs to the season (calendar year) of its harvest date; the page shows one season.
+  const year = now.getFullYear();
+  const seasons = useMemo<SeasonYear[]>(
+    () => [...new Set([year, ...allHarvests.map((h) => Number(h.date.slice(0, 4))).filter(Boolean)])]
+      .sort((a, b) => b - a).map((y) => ({ year: y, kind: y === year ? "current" : "past" })),
+    [allHarvests, year],
+  );
+  const { shown, choose } = useSeasonChoice(seasons);
+  const shownYear = shown.year;
+  const isCurrent = shown.kind === "current";
+  const harvests = useMemo(() => allHarvests.filter((h) => h.date.startsWith(`${shownYear}-`)), [allHarvests, shownYear]);
   const plants = usePlants();
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
@@ -192,15 +206,18 @@ export function HarvestLog() {
     };
     if (grams) rememberUnit(draft.plantId, draft.unit);
     const name = getPlantName(draft.plantId);
+    // Saved into another season than the one on the screen: say which, the entry does not show up here.
+    const saved = Number(fields.date.slice(0, 4));
+    const elsewhere = saved && saved !== shownYear ? ` · ${t("season.current", { year: saved })}` : "";
     if (editingId) {
-      const before = harvests.find((h) => h.id === editingId);
+      const before = allHarvests.find((h) => h.id === editingId);
       updateHarvest(editingId, fields);
-      toast(t("harvest.updated"), "success", before ? { action: { label: t("common.undo"), onClick: () => updateHarvest(before.id, before) } } : undefined);
+      toast(t("harvest.updated") + elsewhere, "success", before ? { action: { label: t("common.undo"), onClick: () => updateHarvest(before.id, before) } } : undefined);
     } else {
       addHarvest(fields);
       const added = useStore.getState().harvests.at(-1);
       const amount = amountText(fields.weightGrams, fields.count);
-      toast(t("harvest.saved", { name, amount }), "success", {
+      toast(t("harvest.saved", { name, amount }) + elsewhere, "success", {
         action: added ? { label: t("common.undo"), onClick: () => deleteHarvest(added.id) } : undefined,
       });
     }
@@ -219,15 +236,18 @@ export function HarvestLog() {
   // ---------------------------------------------------------------- stats
   const stats = useMemo(() => {
     let total = 0, last30 = 0, prev30 = 0, qualitySum = 0, rated = 0;
+    // The trend counts days, also across New Year; everything else belongs to the season.
+    for (const h of allHarvests) {
+      const d = toDate(h.date);
+      const ago = d ? differenceInCalendarDays(now, d) : -1;
+      if (ago >= 0 && ago < 30) last30 += h.weightGrams ?? 0;
+      else if (ago >= 30 && ago < 60) prev30 += h.weightGrams ?? 0;
+    }
     const byPlant = new Map<string, { grams: number; count: number; entries: number }>();
     for (const h of harvests) {
       const g = h.weightGrams ?? 0;
       total += g;
       if (h.quality) { qualitySum += h.quality; rated++; }
-      const d = toDate(h.date);
-      const ago = d ? differenceInCalendarDays(now, d) : -1;
-      if (ago >= 0 && ago < 30) last30 += g;
-      else if (ago >= 30 && ago < 60) prev30 += g;
       const p = byPlant.get(h.plantId) ?? { grams: 0, count: 0, entries: 0 };
       p.grams += g;
       p.count += h.count ?? 0;
@@ -235,12 +255,12 @@ export function HarvestLog() {
       byPlant.set(h.plantId, p);
     }
     const ranking = [...byPlant.entries()].sort((a, b) => b[1].grams - a[1].grams || b[1].entries - a[1].entries);
-    // From the first month with a harvest (at most 12, at least 3 months back),
-    // oldest first: a spring start would otherwise leave half the chart empty.
+    // The current season from its first month with a harvest (at least 3 months, never before January) until now: a
+    // spring start would otherwise leave half the chart empty. Another season with all its months.
     const earliest = harvests.reduce<string | null>((min, h) => (min === null || h.date < min ? h.date : min), null);
     const earliestMonth = startOfMonth((earliest && toDate(earliest)) || now);
-    const span = Math.min(12, Math.max(3, differenceInCalendarMonths(startOfMonth(now), earliestMonth) + 1));
-    const first = subMonths(startOfMonth(now), span - 1);
+    const span = isCurrent ? Math.min(now.getMonth() + 1, Math.max(3, differenceInCalendarMonths(startOfMonth(now), earliestMonth) + 1)) : 12;
+    const first = isCurrent ? subMonths(startOfMonth(now), span - 1) : new Date(shownYear, 0, 1);
     const months = Array.from({ length: span }, (_, i) => addMonths(first, i));
     const perMonth = new Map(months.map((m) => [toISODate(m).slice(0, 7), 0]));
     for (const h of harvests) {
@@ -255,7 +275,7 @@ export function HarvestLog() {
         return { key, date: m, kg: (perMonth.get(key) ?? 0) / 1000 };
       }),
     };
-  }, [now, harvests]);
+  }, [now, harvests, allHarvests, isCurrent, shownYear]);
 
   const [showAllPlants, setShowAllPlants] = useState(false);
   const maxPlantGrams = Math.max(1, ...stats.ranking.map(([, s]) => s.grams));
@@ -273,30 +293,45 @@ export function HarvestLog() {
 
   // The two most recent months open; older ones on request (like the water log's weeks).
   const [monthsShown, setMonthsShown] = useState(2);
-  const editing = editingId ? harvests.find((h) => h.id === editingId) : undefined;
+  const editing = editingId ? allHarvests.find((h) => h.id === editingId) : undefined;
+  const previous = seasons.find((s) => s.year < shownYear) ?? seasons.find((s) => s.year !== shownYear);
   const kgTick = (kg: number) => formatWeight(kg * 1000, "kg");
 
   return (
     <div>
       <PageHeader
         title={t("harvest.title")}
-        description={t("harvest.subtitle")}
+        description={allHarvests.length > 0 ? `${t("season.current", { year: shownYear })} · ${t("harvest.subtitle")}` : t("harvest.subtitle")}
         // While empty, the empty state carries the one "Ernte erfassen" button.
-        actions={harvests.length > 0 ? (
-          <Button onClick={openAddPlain}>
-            <Plus size={16} aria-hidden="true" />
-            {t("harvest.add")}
-          </Button>
+        actions={allHarvests.length > 0 ? (
+          <>
+            <SeasonSelect seasons={seasons} value={shownYear} onChange={(y) => { choose(y); setMonthsShown(2); setShowAllPlants(false); }} />
+            <Button onClick={openAddPlain}>
+              <Plus size={16} aria-hidden="true" />
+              {t("harvest.add")}
+            </Button>
+          </>
         ) : undefined}
       />
 
-      {harvests.length === 0 ? (
+      {allHarvests.length === 0 ? (
         <Card>
           <EmptyState
             icon={Apple}
             title={t("harvest.emptyTitle")}
             description={t("harvest.emptyText")}
             action={<Button onClick={openAddPlain}><Plus size={16} aria-hidden="true" />{t("harvest.add")}</Button>}
+          />
+        </Card>
+      ) : harvests.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Apple}
+            title={t("harvest.seasonEmptyTitle", { year: shownYear })}
+            description={t("harvest.seasonEmptyText")}
+            action={previous && (
+              <Button variant="secondary" onClick={() => choose(previous.year)}>{t("harvest.toSeason", { year: previous.year })}</Button>
+            )}
           />
         </Card>
       ) : (
@@ -311,7 +346,7 @@ export function HarvestLog() {
             }}
             items={[
               // A bare number says little: the 30 days before give the trend.
-              { label: t("harvest.last30"), value: formatWeight(stats.last30), hint: t("harvest.prev30", { weight: formatWeight(stats.prev30) }) },
+              ...(isCurrent ? [{ label: t("harvest.last30"), value: formatWeight(stats.last30), hint: t("harvest.prev30", { weight: formatWeight(stats.prev30) }) }] : []),
               {
                 label: t("harvest.avgQuality"),
                 value: <>{formatNumber(stats.avgQuality)} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{t("harvest.outOfFive")}</span></>,
@@ -324,7 +359,7 @@ export function HarvestLog() {
           <div className="grid items-stretch gap-6 lg:grid-cols-2">
             <Card className="flex min-w-0 flex-col">
               {/* The subtitle names the range actually drawn (from the first harvest month, 3–12 months). */}
-              <CardHeader title={t("harvest.perMonth")} description={t("harvest.perMonthHint", { month: formatDate(stats.months[0].date, "monthYear") })} />
+              <CardHeader title={t("harvest.perMonth")} description={isCurrent ? t("harvest.perMonthHint", { month: formatDate(stats.months[0].date, "monthYear") }) : t("season.current", { year: shownYear })} />
               <FillHeight minHeight={240}>
                 {(h) => (
               <BarChart
@@ -335,7 +370,7 @@ export function HarvestLog() {
                 data={stats.months.map((m) => ({ key: m.key, label: formatDate(m.date, "month"), fullLabel: formatDate(m.date, "monthYear"), values: [m.kg] }))}
                 formatValue={(kg) => formatWeight(kg * 1000)}
                 formatTick={kgTick}
-                marker={{ index: stats.months.length - 1, label: t("charts.today") }}
+                marker={isCurrent ? { index: stats.months.length - 1, label: t("charts.today") } : undefined}
               />
                 )}
               </FillHeight>

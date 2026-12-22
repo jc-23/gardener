@@ -7,7 +7,8 @@ import { CalendarRange, Plus } from "lucide-react";
 import { useAddBed } from "@/hooks/useAddBed";
 import { addDays, addWeeks, addYears, differenceInCalendarDays, endOfYear, startOfDay, startOfYear } from "date-fns";
 import { useStore } from "@/store";
-import { useShallow } from "zustand/react/shallow";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
+import type { SeasonYear } from "@/lib/currentSeason";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -48,13 +49,15 @@ interface PlantTimeline {
 /** Rows of "Jetzt dran" before "n weitere anzeigen" — the same cap as the sowing list. */
 const NOW_LIMIT = 8;
 
-export function SeasonTimeline() {
+export function SeasonTimeline({ season, hasPlan = false }: { season: SeasonYear; hasPlan?: boolean }) {
   const now = useToday();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const addBed = useAddBed();
   const { formatDate, formatDateRange } = useFormat();
-  const { gardens, lastFrostDate } = useStore(useShallow((s) => ({ gardens: s.gardens, lastFrostDate: s.lastFrostDate })));
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const gardens = useSeasonGardens(season.year);
+  const isCurrent = season.kind === "current";
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
   const [filter, setFilter] = useState<string>("all");
@@ -64,11 +67,13 @@ export function SeasonTimeline() {
 
   const todayKey = todayISO();
   const today = useMemo(() => startOfDay(toDate(todayKey) ?? now), [todayKey, now]);
-  const year = today.getFullYear();
-  const yearStart = startOfYear(today);
-  const yearDays = differenceInCalendarDays(endOfYear(today), yearStart) + 1;
-  // The timeline shows the current season: the frost date's day and month in this year.
-  const frostDate = useMemo(() => seasonFrost(lastFrostDate, today), [lastFrostDate, today]);
+  const year = season.year;
+  // Another season is looked at from its own year: frost, planting and harvest windows belong to it.
+  const seasonDay = useMemo(() => (isCurrent ? today : new Date(year, 0, 1)), [isCurrent, today, year]);
+  const yearStart = startOfYear(seasonDay);
+  const yearDays = differenceInCalendarDays(endOfYear(seasonDay), yearStart) + 1;
+  // The frost date's day and month in the year shown.
+  const frostDate = useMemo(() => seasonFrost(lastFrostDate, seasonDay), [lastFrostDate, seasonDay]);
 
   const plantedBeds = useMemo(() => {
     const beds: Array<{ id: string; name: string; envType: EnvironmentType; plantCount: number }> = [];
@@ -118,12 +123,18 @@ export function SeasonTimeline() {
             phases[phase] = { start: first, end: addDays(new Date(Math.max(...times)), 7) };
             done = phase;
             delete phases.harvest;
-            const harvest = standingHarvestWindow(plant, planted, { lastFrostDate, now: today, protectionWeeks: protection });
+            const harvest = standingHarvestWindow(plant, planted, { lastFrostDate, now: seasonDay, protectionWeeks: protection });
             if (harvest) phases.harvest = harvest;
             autumn = [];
           }
+          // Standing since an earlier year (rhubarb, last year's kale): nothing to sow or plant again.
+          const own = cells.filter((c) => c.plantId === plantId);
+          if (own.every((c) => c.plantedDate && c.plantedDate < `${year}-01-01`)) {
+            for (const p of ["sowIndoors", "sowOutdoors", "transplant"] as const) delete phases[p];
+            autumn = [];
+          }
           // Cleared everywhere in the bed: nothing of this crop is due from that day on.
-          const cleared = cells.filter((c) => c.plantId === plantId).map((c) => c.clearedDate ?? "");
+          const cleared = own.map((c) => c.clearedDate ?? "");
           if (!cleared.includes("")) {
             const last = cleared.sort().at(-1);
             for (const p of PHASES) {
@@ -138,7 +149,7 @@ export function SeasonTimeline() {
       }
     }
     return result;
-  }, [gardens, plantMap, frostDate, filter, lastFrostDate, today]);
+  }, [gardens, plantMap, frostDate, filter, lastFrostDate, seasonDay]);
 
   // Mobile list: what is running now, and what starts within the next 4 weeks.
   const agenda = useMemo(() => {
@@ -169,7 +180,8 @@ export function SeasonTimeline() {
           const r = tl.phases[phase];
           if (phase === tl.done) continue;
           if (!r || r.start <= today) {
-            if (r && r.end < today) later.push({ tl, phase, range: { start: addYears(r.start, 1), end: addYears(r.end, 1) } });
+            // With a plan for next year this year's crops are no preview of it.
+            if (!hasPlan && r && r.end < today) later.push({ tl, phase, range: { start: addYears(r.start, 1), end: addYears(r.end, 1) } });
             continue;
           }
           later.push({ tl, phase, range: r });
@@ -178,16 +190,34 @@ export function SeasonTimeline() {
       later.sort((a, b) => a.range.start.getTime() - b.range.start.getTime());
     }
     return { now, next, later: later.slice(0, 5) };
-  }, [timelines, today]);
+  }, [timelines, today, hasPlan]);
 
 
-  // Same agenda as the dashboard: what can be sown or planted, planted or not.
-  const sowingList = sowing.now.length + sowing.soon.length > 0 && (
+  // Phones, another season: every window by the month it starts in.
+  const byMonth = useMemo(() => {
+    if (isCurrent) return [];
+    const months = Array.from({ length: 12 }, (_, month) => ({ month, items: [] as typeof agenda.next }));
+    for (const tl of timelines) for (const phase of PHASES) {
+      const range = tl.phases[phase];
+      // A window opened in the year before still runs in January.
+      if (range && range.end.getFullYear() >= year && range.start.getFullYear() <= year) {
+        months[range.start.getFullYear() < year ? 0 : range.start.getMonth()].items.push({ tl, phase, range });
+      }
+    }
+    for (const m of months) m.items.sort((a, b) => a.range.start.getTime() - b.range.start.getTime() || a.tl.plantId.localeCompare(b.tl.plantId));
+    return months.filter((m) => m.items.length > 0);
+  }, [isCurrent, timelines, year]);
+
+  // Same agenda as the dashboard: what can be sown or planted, planted or not. Only about today.
+  const sowingList = isCurrent && sowing.now.length + sowing.soon.length > 0 && (
     <List header={`${t("advisor.title")} · ${plantableCount}`}>
       <PlantableNowRows now={sowing.now} soon={sowing.soon} limit={8} />
     </List>
   );
 
+  if (plantedBeds.length === 0 && !isCurrent) {
+    return <p className="text-sm text-gray-500 dark:text-gray-400">{t("calendar.seasonEmpty", { year })}</p>;
+  }
   if (plantedBeds.length === 0) {
     // Without beds the next step comes first (one compact hint card), then the
     // sowing list as context — every row there would lead to "first add a bed".
@@ -208,7 +238,7 @@ export function SeasonTimeline() {
   }
 
   const pct = (d: Date) => Math.min(100, Math.max(0, (differenceInCalendarDays(d, yearStart) / yearDays) * 100));
-  const todayPct = pct(today);
+  const todayPct = isCurrent ? pct(today) : null;
   const frostPct = pct(frostDate);
   const rangeLabel = (r: Range) => formatDateRange(r.start, r.end);
   const phaseLabel = (p: Phase) => t(`plants.details.${p}`);
@@ -230,7 +260,7 @@ export function SeasonTimeline() {
   const onePhase = (items: { phase: Phase }[]) => (items.length > 0 && new Set(items.map((a) => a.phase)).size === 1 ? items[0].phase : null);
   const nowPhase = onePhase(agenda.now);
   const nextPhase = onePhase(agenda.next);
-  const agendaRow = ({ tl, phase, range }: { tl: PlantTimeline; phase: Phase; range: Range }, kind: "now" | "next", showPhase = true) => {
+  const agendaRow = ({ tl, phase, range }: { tl: PlantTimeline; phase: Phase; range: Range }, kind: "now" | "next" | "season", showPhase = true) => {
     const plant = plantMap.get(tl.plantId);
     return (
       <ListRow
@@ -240,7 +270,7 @@ export function SeasonTimeline() {
         badges={showPhase ? <PhaseBadge phase={phase} /> : undefined}
         meta={[
           tl.bedName,
-          kind === "now"
+          kind === "season" ? rangeLabel(range) : kind === "now"
             ? (range.end < today ? t("dashboard.harvestSoon") : t("calendar.until", { date: formatDate(range.end, "short") }))
             : t("calendar.from", { date: formatDate(range.start, "short") }),
         ]}
@@ -250,11 +280,20 @@ export function SeasonTimeline() {
     );
   };
 
+  const undated = season.kind === "past" && gardens.every((g) => g.beds.every((b) => b.cells.every((c) => !c.plantedDate)));
+
   return (
     <>
+      {undated && <p className="text-sm text-gray-500 dark:text-gray-400">{t("calendar.seasonUndated", { year })}</p>}
       {/* Mobile: agenda list instead of an unreadable Gantt */}
       <div className="space-y-4 sm:hidden">
         {filterSelect}
+        {byMonth.map(({ month, items }) => (
+          <List key={month} headingLevel={2} header={formatDate(new Date(year, month, 1), "monthYear")}>
+            {items.map((a) => agendaRow(a, "season"))}
+          </List>
+        ))}
+        {isCurrent && <>
         <List headingLevel={2} header={[t("calendar.nowDue"), nowPhase && phaseLabel(nowPhase), agenda.now.length].filter((x) => x !== null).join(" · ")}>
           {agenda.now.length > 0
             ? (nowExpanded ? agenda.now : agenda.now.slice(0, NOW_LIMIT)).map((a) => agendaRow(a, "now", nowPhase === null))
@@ -288,6 +327,7 @@ export function SeasonTimeline() {
         {agenda.next.length === 0 && agenda.later.length === 0 && !sowingList && (
           <p className="px-1 text-sm text-gray-500 dark:text-gray-400">{t("calendar.nothingNextLine")}</p>
         )}
+        </>}
       </div>
 
       {/* Desktop: season Gantt */}
@@ -309,10 +349,12 @@ export function SeasonTimeline() {
                     <div key={m} className="flex-1 border-l border-gray-200 pl-1 dark:border-white/10">{formatDate(new Date(year, m, 1), "month")}</div>
                   ))}
                 </div>
-                <span className="absolute top-0 -translate-x-1/2 rounded bg-garden-600 px-1.5 text-xs font-medium whitespace-nowrap text-white dark:bg-garden-700" style={{ left: `${todayPct}%` }}>
-                  {t("calendar.today")}
-                </span>
-                {Math.abs(frostPct - todayPct) > 6 && (
+                {todayPct !== null && (
+                  <span className="absolute top-0 -translate-x-1/2 rounded bg-garden-600 px-1.5 text-xs font-medium whitespace-nowrap text-white dark:bg-garden-700" style={{ left: `${todayPct}%` }}>
+                    {t("calendar.today")}
+                  </span>
+                )}
+                {(todayPct === null || Math.abs(frostPct - todayPct) > 6) && (
                   <span className="absolute top-0 -translate-x-1/2 text-xs whitespace-nowrap text-info" style={{ left: `${frostPct}%` }}>
                     {t("calendar.lastFrost")}
                   </span>
@@ -350,10 +392,10 @@ export function SeasonTimeline() {
               {t("calendar.autumnPossibleLegend")}
             </span>
           )}
-          <span className="flex items-center gap-1.5">
+          {isCurrent && <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-garden-600 dark:bg-garden-400" aria-hidden="true" />
             {t("calendar.today")}
-          </span>
+          </span>}
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 border-l-2 border-dashed border-info" aria-hidden="true" />
             {t("calendar.lastFrost")} · {formatDate(frostDate, "short")}
@@ -373,7 +415,7 @@ const TimelineRow = memo(function TimelineRow({
   icon: string;
   showBed: boolean;
   pct: (d: Date) => number;
-  todayPct: number;
+  todayPct: number | null;
   frostPct: number;
   describe: (p: Phase, r: Range) => string;
   possibleLabel: string;
@@ -416,7 +458,7 @@ const TimelineRow = memo(function TimelineRow({
           );
         })}
         <div className="absolute inset-y-0 border-l-2 border-dashed border-info/70" style={{ left: `${frostPct}%` }} aria-hidden="true" />
-        <div className="absolute -inset-y-1.5 w-0.5 bg-garden-600 dark:bg-garden-400" style={{ left: `${todayPct}%` }} aria-hidden="true" />
+        {todayPct !== null && <div className="absolute -inset-y-1.5 w-0.5 bg-garden-600 dark:bg-garden-400" style={{ left: `${todayPct}%` }} aria-hidden="true" />}
       </div>
     </li>
   );
