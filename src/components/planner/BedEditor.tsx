@@ -38,6 +38,8 @@ interface Props {
   gridCellSizeCm: number;
   mode: GridMode;
   placingPlant: Plant | null;
+  /** Place mode pastes a copy (Ctrl+V / "Kopieren"). */
+  pasting?: boolean;
   /** Move mode: key ("x-y") of the source cell and the plant standing there. */
   movingKey: string | null;
   movingPlant: Plant | null;
@@ -127,7 +129,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
-    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
+    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
     selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
@@ -252,8 +254,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
             <ModeText
-              title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
-              name={t("planner.placing", { plant: getPlantName(placingPlant.id) })}
+              title={`${t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })} ${previewHint ? hintText : plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
+              name={t(pasting ? "planner.pasting" : "planner.placing", { plant: getPlantName(placingPlant.id) })}
               hint={previewHint ? hintText : <Trans
                 i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
                 components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}

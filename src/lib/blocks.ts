@@ -303,6 +303,33 @@ function rowFit(bed: Bed, c: CellPlanting, len: number, plant: Spacing, min: num
   return fitsPlanting(bed, shortest, plant, ignore) ? shortest : null;
 }
 
+/**
+ * A copy of `template` placed at `tap`, all but the position kept: same kind, direction and spans.
+ * Snapped into the bed; a row longer than the bed is cut to it. Never shortened to dodge a
+ * neighbour: on an occupied spot or a path the result says it does not fit.
+ */
+function pasteAt(bed: Bed, tap: { x: number; y: number }, template: CellPlanting): CellPlanting {
+  const kind = kindOf(template);
+  const rowDir = dirOf(template);
+  const { w, h } = rectOf(template);
+  const sized = kind === "row" && rowDir === "length" ? { w, h: Math.min(h, bed.height) }
+    : kind === "row" ? { w: Math.min(w, bed.width), h } : { w, h };
+  const at = anchorTopLeft(sized, kind, rowDir, tap);
+  return snapped(bed, { ...template, cellX: at.x, cellY: at.y, spanX: sized.w, spanY: sized.h });
+}
+
+/** The pasted copy of `template` at `tap` (see `pasteAt`), or null if it does not fit there. */
+export function pastedPlanting(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing): CellPlanting | null {
+  const c = pasteAt(bed, tap, template);
+  return fitsPlanting(bed, c, plant) ? c : null;
+}
+
+/** Preview for pasting at `tap`: the copy where it would land, and whether it fits there. */
+export function previewPaste(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing): PlantingPreview {
+  const c = pasteAt(bed, tap, template);
+  return { planting: c, fits: fitsPlanting(bed, c, plant) };
+}
+
 /** A planting as it would look before placing it at `tap`, and whether it fits there. */
 export interface PlantingPreview {
   planting: CellPlanting;

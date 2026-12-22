@@ -1,11 +1,12 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, Bug, ChevronDown, ChevronUp, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
+import { Apple, Bug, ChevronDown, ChevronUp, Copy, Move, NotebookPen, Plus, Trash2, X, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
 import { usePlantName } from "@/hooks/usePlantName";
+import { isMac } from "@/lib/platform";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +33,8 @@ interface Props {
   onRemove: (cell: CellPlanting) => void;
   /** Starts move mode for this cell: the next tap on a free cell moves the planting there. */
   onMove: () => void;
+  /** Copies this planting and starts pasting copies (Ctrl+C / Ctrl+V on the keyboard). */
+  onCopy?: () => void;
   onUpdate: (updates: Partial<CellPlanting>) => void;
   /** Free beds: length, rotation, kind and spacing of the planting (all with undo). */
   onResizeBlock?: (rect: Rect) => void;
@@ -54,7 +57,7 @@ interface Props {
  * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onCopy, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand,
 }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -66,7 +69,14 @@ export const CellInspector = memo(function CellInspector({
   const name = getPlantName(plant.id);
   // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
   const pointerFine = usePointerFine();
+  const mac = isMac();
   const moveTitle = pointerFine ? t("planner.moveCellShortcut") : undefined;
+  const copyButton = onCopy ? (
+    <Button variant="ghost" size="sm" onClick={onCopy} aria-keyshortcuts={mac ? "Meta+C" : "Control+C"} title={pointerFine ? t(mac ? "planner.copyCellShortcutMac" : "planner.copyCellShortcut") : undefined}>
+      <Copy size={16} aria-hidden="true" />
+      {t("planner.copyCell")}
+    </Button>
+  ) : null;
 
   // Deep links that open the target page's add dialog pre-filled (?plant=…&bed=…).
   const go = (to: string) => {
@@ -146,6 +156,7 @@ export const CellInspector = memo(function CellInspector({
             <Move size={16} aria-hidden="true" />
             {t("planner.moveCell")}
           </Button>
+          {copyButton}
           <button
             type="button"
             onClick={onExpand}
@@ -202,6 +213,7 @@ export const CellInspector = memo(function CellInspector({
           <Move size={16} aria-hidden="true" />
           {t("planner.moveCell")}
         </Button>
+        {copyButton}
         <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)} aria-keyshortcuts="Delete" title={pointerFine ? t("planner.removePlantShortcut") : undefined}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}
