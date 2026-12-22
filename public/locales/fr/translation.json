@@ -844,6 +844,13 @@
       "viabilityYears": "Faculté germinative (années)",
       "viabilityHint": "Durée pendant laquelle la graine germe bien. Vide = valeur par défaut.",
       "viabilityError": "Années entières de 1 à 15",
+      "propagation": "Multiplication",
+      "propagationKinds": {
+        "seed": "Graines",
+        "tubers": "Tubercules",
+        "cloves": "Caïeux",
+        "other": "Autre plant"
+      },
       "customDate": "Date personnalisée …",
       "customDateLabel": "Date (JJ.MM.)",
       "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",

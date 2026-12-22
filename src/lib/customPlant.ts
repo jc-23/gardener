@@ -1,6 +1,7 @@
 import type { Plant, PlantCategory } from "@/types/plant";
 import { familyOf } from "@/data/plantFamilies";
 import { hasPlantSvg } from "@/components/ui/PlantIcon";
+import { propagationKind } from "@/lib/seedViability";
 
 /** How a custom plant starts: sown straight into the bed, or raised indoors and planted out. */
 export type SowMode = "direct" | "indoors";
@@ -50,12 +51,12 @@ export type PlantFormValues = Pick<
   Plant,
   "category" | "icon" | "sunRequirement" | "waterNeed" | "spacingCm" | "rowSpacingCm"
   | "harvestDaysMin" | "harvestDaysMax" | "family" | "sowIndoorsWeeks" | "sowOutdoorsWeeks" | "transplantWeeks"
-  | "sowDepthCm" | "plantDepthCm" | "seedViabilityYears"
+  | "sowDepthCm" | "plantDepthCm" | "seedViabilityYears" | "propagation"
 > & { name: string };
 
 const SOWING_KEYS = ["sowIndoorsWeeks", "sowOutdoorsWeeks", "transplantWeeks"] as const;
 const SINGLE_KEYS = ["category", "icon", "sunRequirement", "waterNeed", "spacingCm", "rowSpacingCm", "harvestDaysMin", "harvestDaysMax", "family",
-  "sowDepthCm", "plantDepthCm", "seedViabilityYears",
+  "sowDepthCm", "plantDepthCm", "seedViabilityYears", "propagation",
 ] as const;
 
 /**
@@ -96,5 +97,6 @@ export const CATEGORY_ICON: Record<PlantCategory, string> = {
  */
 export function copyBase(source: Plant): Omit<Plant, "id" | "displayName"> {
   const { id: _id, displayName: _name, ...rest } = source;
-  return { ...rest, family: familyOf(source.id, source), icon: hasPlantSvg(source.id) ? source.id : source.icon };
+  // The copy is no longer on the built-in propagation list: it keeps the template's kind as its own.
+  return { ...rest, family: familyOf(source.id, source), icon: hasPlantSvg(source.id) ? source.id : source.icon, propagation: propagationKind(source) };
 }

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Plant, PreservationMethod, SeedSavingInfo } from "@/types/plant";
 import type { Tone } from "@/components/ui/tone";
-import { propagation } from "@/lib/seedViability";
+import { propagation, propagationKind } from "@/lib/seedViability";
 import { viabilityYearsOf } from "@/lib/plantDepth";
 
 const METHOD_ICON: Record<PreservationMethod, LucideIcon> = {
@@ -28,8 +28,10 @@ const METHOD_ICON: Record<PreservationMethod, LucideIcon> = {
 const DIFFICULTY_TONE: Record<SeedSavingInfo["difficulty"], Tone> = { easy: "brand", moderate: "neutral", advanced: "warning" };
 
 /** Wording for vegetatively propagated crops (see lib/seedViability). */
-const VEGETATIVE_KIND: Record<string, "tubers" | "cloves"> = { potato: "tubers", garlic: "cloves" };
-const vegetativeKind = (p: Plant) => (propagation(p) === "vegetative" ? VEGETATIVE_KIND[p.id] ?? "other" : null);
+const vegetativeKind = (p: Plant) => {
+  const kind = propagationKind(p);
+  return kind === "seed" ? null : kind;
+};
 
 export function PreservationGuide() {
   const { t } = useTranslation();
