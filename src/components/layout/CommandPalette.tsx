@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
+import { cropCount } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -17,7 +19,7 @@ import { TONE_SOFT } from "@/components/ui/tone";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
 import { ALL_NAV_ENTRIES, SECTIONS } from "./navigation";
 import { QUICK_ACTIONS } from "./quickActions";
-import { isFreeBed, plantCount } from "@/lib/blocks";
+import { isFreeBed } from "@/lib/blocks";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -224,11 +226,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           });
           for (const g of gardens) {
             for (const b of g.beds) {
-              const mine = b.cells.filter((c) => c.plantId === p.id);
+              const mine = b.cells.filter((c) => cropIdsOf(c).includes(p.id));
               if (!mine.length || !cap("beds")) continue;
               // A free bed holds blocks: its plants count, not its blocks.
               const cells = isFreeBed(b)
-                ? t("shell.command.plantCount", { count: mine.reduce((n, c) => n + plantCount(c, p, b, gridCellSizeCm), 0) })
+                ? t("shell.command.plantCount", { count: mine.reduce((n, c) => n + cropCount(c, p.id, p, b, gridCellSizeCm), 0) })
                 : t("shell.command.cellCount", { count: mine.length });
               out.push({
                 id: `bedplant:${b.id}:${p.id}`, group: "beds", // The bed leads (free text, never glued into a sentence, DS §14);

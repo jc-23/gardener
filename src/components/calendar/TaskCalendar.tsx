@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Plus, CalendarDays, Download, Trash2, Pencil, CircleCheck, ListChecks, LayoutGrid } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -139,7 +140,7 @@ export function TaskCalendar() {
       for (const bed of garden.beds) {
         // Same windows as the bed's palette "Jetzt" (lib/advisor), incl. autumn sowing and planting.
         const context = { environmentType: bed.environmentType ?? "outdoor_bed", frostProtectionWeeks: getFrostProtectionWeeks(bed) };
-        for (const plantId of new Set(bed.cells.map((c) => c.plantId))) {
+        for (const plantId of new Set(bed.cells.flatMap(cropIdsOf))) {
           const plant = plantMap.get(plantId);
           if (!plant) continue;
           const name = getPlantName(plantId);

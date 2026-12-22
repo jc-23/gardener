@@ -1,4 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { isGroup, milpaLayout, milpaSettings, type Pt } from "@/lib/plantGroup";
+import { groupCountsText, groupLabel } from "./groupText";
 import { useTranslation } from "react-i18next";
 import { useDndContext, useDndMonitor, useDraggable, useDroppable, type DragMoveEvent, type DragOverEvent } from "@dnd-kit/core";
 import { Check, TriangleAlert, NotebookText, Footprints } from "lucide-react";
@@ -574,6 +576,8 @@ interface BlockCardProps {
   /** The planting as drawn (the live resize preview while a handle is dragged). */
   cell: CellPlanting;
   plant?: Plant;
+  /** A plant group: the plant of every member (by index; undefined when unknown). */
+  crops?: Array<Plant | undefined>;
   name: string;
   label: string;
   title: string;
@@ -622,7 +626,7 @@ const TILE_FILL = "bg-[color-mix(in_oklab,var(--tint)_22%,white)] dark:bg-[color
  * East–west the tag spans several tiles, so only the row's height counts.
  */
 export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cellSize: number): number | null {
-  if (kindOf(cell) === "single") return null;
+  if (kindOf(cell) === "single" || isGroup(cell)) return null;
   const full = rectOf(cell);
   const along = (cell.rowDir ?? "length") === "length";
   const acrossPx = (along ? full.w : full.h) * cellSize;
@@ -644,7 +648,7 @@ export function rowTagRoom(cell: CellPlanting, plant: Plant, cellCm: number, cel
  * planting's top-left cell; while it is being moved, the tapped cell.
  */
 export const BlockCard = memo(function BlockCard({
-  bedId, cell, plant, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate, leaving = false, tagText = null, more = 0,
+  bedId, cell, plant, crops, name, label, title, bedWidth, bedHeight, cellCm, plants, tooTight, airyRowTags, conflict, selected, moving, draggable, cellSize, onActivate, leaving = false, tagText = null, more = 0,
 }: BlockCardProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
@@ -692,7 +696,44 @@ export const BlockCard = memo(function BlockCard({
   // The date tag sits bottom right, away from the name tag; a flat row takes it into the name tag's line.
   let dateInName = false;
   let body: ReactNode = null;
-  if (single) {
+  if (isGroup(cell)) {
+    // A plant group: its corn (with a bean mark each) and squash where the schema puts them, the name on top.
+    const layout = milpaLayout(cell, cellCm);
+    const s = milpaSettings(cell.group!);
+    const members = cell.group!.members;
+    const cropOf = (role: string) => crops?.[members.findIndex((m) => m.role === role)];
+    const corn = cropOf("corn"), bean = cropOf("bean");
+    const cornPx = Math.max(10, Math.min(24, Math.round((Math.min(s.cornInRowCm, s.cornRowsCm) / cellCm) * cellSize * 0.5)));
+    const squashPx = Math.max(14, Math.min(40, Math.round((s.cornRowsCm / cellCm) * cellSize * 0.6)));
+    const at = (p: { x: number; y: number }, size: number): CSSProperties => ({
+      left: px(p.x / cellCm, full.x) - size / 2, top: px(p.y / cellCm, full.y) - size / 2, width: size, height: size,
+    });
+    body = (
+      <span aria-hidden="true" className="contents">
+        {layout.corn.map((p, i) => (
+          <span key={`c${i}`} data-corn className="absolute flex items-center justify-center" style={at(p, cornPx)}>
+            {corn && <PlantIconDisplay plantId={corn.id} emoji={corn.icon} size={cornPx} />}
+            <span data-bean className="absolute -right-1 -bottom-1">
+              {bean && <PlantIconDisplay plantId={bean.id} emoji={bean.icon} size={Math.max(8, Math.round(cornPx * 0.55))} />}
+            </span>
+          </span>
+        ))}
+        {layout.squash.map(({ at: p, member }, i) => {
+          const sq = crops?.[member];
+          return (
+            <span key={`s${i}`} data-squash className="absolute flex items-center justify-center" style={at(p, squashPx)}>
+              {sq && <PlantIconDisplay plantId={sq.id} emoji={sq.icon} size={squashPx} />}
+            </span>
+          );
+        })}
+        {full.w * cellSize >= ROW_LABEL_MIN_PX && (
+          <span data-name-tag className="pointer-events-none absolute inset-x-0.5 top-0.5 z-10 truncate rounded-[3px] bg-white/85 px-0.5 text-[11px] leading-tight font-medium text-gray-900 dark:bg-gray-900/85 dark:text-gray-100">
+            {name}
+          </span>
+        )}
+      </span>
+    );
+  } else if (single) {
     const iconSize = singleIconSize;
     body = (
       <>
@@ -820,7 +861,7 @@ export const BlockCard = memo(function BlockCard({
       type="button"
       data-block
       data-planted="true"
-      data-kind={single ? "single" : "row"}
+      data-kind={single ? "single" : isGroup(cell) ? "group" : "row"}
       data-x={x}
       data-y={y}
       data-too-tight={tooTight ? "true" : undefined}
@@ -857,7 +898,8 @@ export const BlockCard = memo(function BlockCard({
         // A narrow single with an upright tag: the icon sits at the bottom, below the tag's end.
         singleTag === "upright" ? "justify-end" : "justify-center",
         badgeRoom ? "pb-[18px]" : singleTag === "upright" && "pb-0.5",
-        single
+        // A plant group has no tiles of its own: it is filled like a single, so the bed grid does not show through.
+        single || isGroup(cell)
           ? cn("border-(--tint)/60 dark:border-[color-mix(in_oklab,var(--tint)_55%,transparent)]", TILE_FILL)
           // A row: a faint frame, the tiles carry the colour.
           : "border-(--tint)/45 bg-(--tint)/5 dark:border-[color-mix(in_oklab,var(--tint)_40%,transparent)] dark:bg-white/[0.02]",
@@ -1108,6 +1150,7 @@ function FreeBedCells({
   const handlesOn = finePointer && mode === "inspect" && !!onResizeBlock;
   // One form for all row tags: the airy one only if it fits in every row that shows a horizontal tag.
   const tagRooms = bed.cells.flatMap((c) => {
+    if (isGroup(c)) return [];
     const p = plantMap.get(c.plantId);
     const room = p ? rowTagRoom(c, p, cellCm, cellSize) : null;
     return room === null ? [] : [room];
@@ -1124,13 +1167,15 @@ function FreeBedCells({
       ? { ...stored, cellX: resizePreview.x, cellY: resizePreview.y, spanX: resizePreview.w, spanY: resizePreview.h, rowDir: stored.rowDir ?? "length" }
       : stored;
     const plant = plantMap.get(c.plantId);
-    const name = getPlantName(c.plantId);
+    const group = isGroup(c);
+    // A plant group names itself and its crops ("Milpa-Beet · Cinema / Stangenbohne / Kürbis").
+    const name = group ? groupLabel(t, c, getPlantName) : getPlantName(c.plantId);
     const single = kindOf(c) === "single";
     const plants = plant ? plantCount(c, plant, bed, cellCm) : 0;
     const tight = !!plant && !!tooTight(c, plant, cellCm);
-    // "Gurke, Einzelpflanze" / "Knoblauch, Reihe, 9 Pflanzen".
-    const kindText = single ? t("planner.kindSingle") : t("planner.kindRow");
-    const countText = !single && plant ? t("planner.blockPlants", { count: plants }) : "";
+    // "Gurke, Einzelpflanze" / "Knoblauch, Reihe, 9 Pflanzen" / "Milpa-Beet · …, Mais 24 · Stangenbohne 72 · Kürbis 3".
+    const kindText = group ? "" : single ? t("planner.kindSingle") : t("planner.kindRow");
+    const countText = group ? groupCountsText(c, cellCm, getPlantName, formatNumber) : !single && plant ? t("planner.blockPlants", { count: plants }) : "";
     const tightText = tight ? t("planner.tooTight") : "";
     const conflict = conflicts.get(key);
     const conflictText = conflict ? t("planner.conflictWith", { plants: conflict.partners.map(getPlantName).join(", ") }) : "";
@@ -1141,6 +1186,7 @@ function FreeBedCells({
         bedId={bed.id}
         cell={c}
         plant={plant}
+        crops={group ? c.group!.members.map((m) => plantMap.get(m.plantId)) : undefined}
         name={name}
         label={[name, c.variety, kindText, countText, tightText, conflictText].filter(Boolean).join(", ")}
         title={[name + (c.variety ? ` (${c.variety})` : ""), [kindText, size, countText].filter(Boolean).join(" · "), tightText, conflictText, c.notes ?? ""].filter(Boolean).join("\n")}
@@ -1383,6 +1429,44 @@ export function MiniChainView({ chain, plantMap, mainSize, small, room, compactO
 }
 
 /** Read-only miniature of a bed for the overview: plant icons only. */
+/** A plant group in the miniature: its corn (with a bean mark when there is room) and squash where they stand. */
+function MiniGroup({ cell, plantMap, cellPx, cellCm }: { cell: CellPlanting; plantMap: Map<string, Plant>; cellPx: number; cellCm: number }) {
+  const layout = milpaLayout(cell, cellCm);
+  const s = milpaSettings(cell.group!);
+  const members = cell.group!.members;
+  const plantOf = (i: number) => (i >= 0 ? plantMap.get(members[i].plantId) : undefined);
+  const corn = plantOf(members.findIndex((m) => m.role === "corn"));
+  const bean = plantOf(members.findIndex((m) => m.role === "bean"));
+  const cornPx = Math.max(6, Math.min(18, Math.round((Math.min(s.cornInRowCm, s.cornRowsCm) / cellCm) * cellPx * 0.5)));
+  const squashPx = Math.max(8, Math.min(28, Math.round((s.cornRowsCm / cellCm) * cellPx * 0.6)));
+  // The block has a 1 px margin: positions count from its own corner.
+  const at = (p: Pt, size: number): CSSProperties => ({
+    left: (p.x / cellCm - cell.cellX) * cellPx - 1 - size / 2, top: (p.y / cellCm - cell.cellY) * cellPx - 1 - size / 2, width: size, height: size,
+  });
+  return (
+    <>
+      {layout.corn.map((p, i) => (
+        <span key={`c${i}`} data-corn className="absolute flex items-center justify-center" style={at(p, cornPx)}>
+          {corn && <PlantIconDisplay plantId={corn.id} emoji={corn.icon} size={cornPx} />}
+          {cornPx >= 10 && bean && (
+            <span data-bean className="absolute -right-1 -bottom-1">
+              <PlantIconDisplay plantId={bean.id} emoji={bean.icon} size={Math.round(cornPx * 0.55)} />
+            </span>
+          )}
+        </span>
+      ))}
+      {layout.squash.map(({ at: p, member }, i) => {
+        const sq = plantOf(member);
+        return (
+          <span key={`s${i}`} data-squash className="absolute flex items-center justify-center" style={at(p, squashPx)}>
+            {sq && <PlantIconDisplay plantId={sq.id} emoji={sq.icon} size={squashPx} />}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts, maxWidth = 300, maxHeight, chains = NO_CHAINS }: MiniGridProps) {
   const free = isFreeBed(bed);
   // Free beds have many fine cells: they may shrink further than a grid bed's.
@@ -1416,7 +1500,13 @@ export const MiniBedGrid = memo(function MiniBedGrid({ bed, plantMap, conflicts,
               className="relative m-px flex items-center justify-center overflow-hidden rounded-[3px] bg-(--tint)/15 dark:bg-white/[0.08] dark:shadow-[inset_0_-2px_0_0_color-mix(in_oklab,var(--tint)_65%,white)]"
               style={{ gridColumn: `${vx + 1} / span ${w}`, gridRow: `${vy + 1} / span ${h}`, ...(plant ? { "--tint": familyTint(plant) } : {}) } as CSSProperties}
             >
-              {plant && (() => {
+              {isGroup(c) ? (
+                <>
+                  <MiniGroup cell={c} plantMap={plantMap} cellPx={cell} cellCm={cellSizeOf(bed, 10)} />
+                  {/* The group's own picture stays whole; its crops before and after are counted in the corner. */}
+                  {chainOf.get(c) && <MiniChainView chain={chainOf.get(c)!} plantMap={plantMap} mainSize={icon} small={chainIcon} room={w * cell} compactOnly />}
+                </>
+              ) : plant && (() => {
                 const size = Math.max(8, Math.min(icon * 2, Math.round(Math.min(w, h) * cell * 0.7)));
                 const chain = chainOf.get(c);
                 return chain
