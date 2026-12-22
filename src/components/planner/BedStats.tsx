@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { bedForecastKg } from "@/lib/metrics";
+import { occupiedCellCount } from "@/lib/blocks";
 import { useTranslation } from "react-i18next";
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -29,7 +30,7 @@ export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, 
     const yieldKg = bedForecastKg(bed, plantMap, gridCellSizeCm);
     const species = new Set<string>();
     for (const cell of bed.cells) if (plantMap.has(cell.plantId)) species.add(cell.plantId);
-    return { occupancy: bed.cells.length / usable, species: species.size, yieldGrams: yieldKg * 1000 };
+    return { occupancy: occupiedCellCount(bed) / usable, species: species.size, yieldGrams: yieldKg * 1000 };
   }, [bed, plantMap, gridCellSizeCm]);
 
   const items = [

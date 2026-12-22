@@ -1,6 +1,8 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
+import { plantCount } from "@/lib/blocks";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
 import { HARVEST_GRACE_DAYS, getPhaseWindows, plantedHarvestWindow, seasonFrost } from "@/lib/season";
@@ -27,7 +29,7 @@ interface Props {
 export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantName, onSelectCell }: Props) {
   const { t } = useTranslation();
   const { formatDate } = useFormat();
-  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const { lastFrostDate, gridCellSizeCm } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })));
   const today = useToday();
 
   const rows = useMemo(() => {
@@ -36,7 +38,8 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
       const plant = plantMap.get(cell.plantId);
       if (!plant) continue;
       const row = byPlant.get(plant.id) ?? { plant, count: 0, x: cell.cellX, y: cell.cellY, planted: [] };
-      row.count++;
+      // Grid beds: the plants of the cell's station (1 without multisowing); free beds: the plants of the block.
+      row.count += plantCount(cell, plant, bed, gridCellSizeCm);
       if (cell.plantedDate) row.planted.push(cell.plantedDate);
       byPlant.set(plant.id, row);
     }
@@ -57,7 +60,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
       })
       // Crops without a seasonal window (perennials) go last.
       .sort((a, b) => (a.window?.start.getTime() ?? Infinity) - (b.window?.start.getTime() ?? Infinity));
-  }, [bed, plantMap, lastFrostDate, today]);
+  }, [bed, plantMap, lastFrostDate, gridCellSizeCm, today]);
 
   // "Mai" for a single month, "Jun–Nov" otherwise (unspaced en dash, DESIGN_SYSTEM §13).
   const range = (start: Date, end: Date) => {
