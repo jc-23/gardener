@@ -1,10 +1,8 @@
 import type { WeatherForecastItem } from "@/types/weather";
 import { expandGroups } from "@/lib/groupMembers";
 import type { Bed, GreenhouseConfig } from "@/types/garden";
-import { getFrostProtectionWeeks } from "@/types/garden";
-import { addDays } from "date-fns";
-import { hasSuccession } from "@/lib/sequence";
-import { HARVEST_GRACE_DAYS, endsAtFrost, plantedHarvestWindow } from "@/lib/season";
+import { endsAtFrost } from "@/lib/season";
+import { standsBetween } from "@/lib/currentSeason";
 import type { Plant, WaterNeed } from "@/types/plant";
 import type { AlertConfig } from "@/store/settingsSlice";
 
@@ -133,8 +131,8 @@ export function frostRiskByBed(
   beds: Bed[],
   plantMap: Map<string, Plant>,
   frost: (Pick<FrostSummary, "coldest"> & Partial<Pick<FrostSummary, "nights">>) | null,
-  /** With the season: crops whose harvest (plus the late grace) ended are gone, not at risk. */
-  season?: { now: Date; lastFrostDate: string },
+  /** With the last frost: only crops that stand in the bed in a frost night (lib/currentSeason `standsBetween`), not planned or harvested ones. */
+  season?: { lastFrostDate: string },
 ): BedFrostRisk[] {
   if (!frost) return [];
   const risks: BedFrostRisk[] = [];
@@ -144,24 +142,28 @@ export function frostRiskByBed(
   for (const bed of beds) {
     if (!frostReachesBed(bed, frost)) continue;
     const ids: string[] = [];
-    const sequence = hasSuccession(bed);
     for (const c of expandGroups(bed, plantMap).cells) {
       const plant = plantMap.get(c.plantId);
       // Frost hardiness at harvest from the plant: hardy crops (leek, kale …) stay calm.
       if (!plant || ids.includes(plant.id) || !endsAtFrost(plant)) continue;
-      // Judged by the frost nights: a planting cleared before the first, or (in a bed with a crop sequence)
-      // planted only after the last, is not at risk.
-      if (season && c.clearedDate && c.clearedDate <= firstNight) continue;
-      if (season && sequence && c.plantedDate && c.plantedDate > lastNight) continue;
-      if (season && c.plantedDate) {
-        const w = plantedHarvestWindow(plant, [c.plantedDate], { ...season, protectionWeeks: getFrostProtectionWeeks(bed) });
-        if (w && addDays(w.end, HARVEST_GRACE_DAYS) < season.now) continue;
-      }
+      // Judged by the frost nights: only what stands in the bed in one of them.
+      if (season && !standsBetween(c, plant, bed, season.lastFrostDate, firstNight, lastNight)) continue;
       ids.push(plant.id);
     }
     if (ids.length > 0) risks.push({ bedId: bed.id, plantIds: ids });
   }
   return risks;
+}
+
+/** The beds with only the plantings that stand in them at some time from `from` to `to` (ISO days); a plant group counts as long as one crop does. */
+export function bedsStanding(beds: Bed[], plantMap: Map<string, Plant>, lastFrostDate: string, from: string, to: string): Bed[] {
+  return beds.map((bed) => ({
+    ...bed,
+    cells: bed.cells.filter((cell) => expandGroups({ ...bed, cells: [cell] }, plantMap).cells.some((c) => {
+      const plant = plantMap.get(c.plantId);
+      return !plant || standsBetween(c, plant, bed, lastFrostDate, from, to);
+    })),
+  }));
 }
 
 /** The affected crops of all beds at risk, unique, in bed order. */

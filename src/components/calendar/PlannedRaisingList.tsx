@@ -14,9 +14,9 @@ import { Card, CardHeader } from "@/components/ui/Card";
 
 /**
  * Raising dates of following crops (computed from their planting dates). With `horizonWeeks` only the
- * ones coming up; without, all. Only with advanced features; renders nothing without entries.
+ * ones coming up, with `year` the ones planted out in that season; without, all. Only with advanced features; renders nothing without entries.
  */
-export function PlannedRaisingRows({ horizonWeeks }: { horizonWeeks?: number }) {
+export function PlannedRaisingRows({ horizonWeeks, year }: { horizonWeeks?: number; year?: number }) {
   const { t } = useTranslation();
   const { formatDate } = useFormat();
   const plantMap = usePlantMap();
@@ -26,8 +26,8 @@ export function PlannedRaisingRows({ horizonWeeks }: { horizonWeeks?: number }) 
   const rows = useMemo(() => {
     if (!advancedFeatures) return [];
     const limit = horizonWeeks ? addWeeks(today, horizonWeeks) : null;
-    return plannedRaisings(gardens, plantMap, today).filter((r) => !limit || r.sowBy <= limit);
-  }, [advancedFeatures, gardens, plantMap, today, horizonWeeks]);
+    return plannedRaisings(gardens, plantMap, today).filter((r) => (!limit || r.sowBy <= limit) && (!year || r.plantOn.getFullYear() === year));
+  }, [advancedFeatures, gardens, plantMap, today, horizonWeeks, year]);
   if (rows.length === 0) return null;
   return (
     <ul className="divide-y divide-gray-100 dark:divide-white/5" aria-label={t("raising.title")}>
@@ -48,17 +48,17 @@ export function PlannedRaisingRows({ horizonWeeks }: { horizonWeeks?: number }) 
 }
 
 /** The raising dates as a card (calendar). */
-export function PlannedRaisingList() {
+export function PlannedRaisingList({ year }: { year: number }) {
   const { t } = useTranslation();
   const { advancedFeatures, gardens } = useStore(useShallow((s) => ({ advancedFeatures: s.advancedFeatures, gardens: s.gardens })));
   const plantMap = usePlantMap();
   const today = useToday();
-  const any = useMemo(() => advancedFeatures && plannedRaisings(gardens, plantMap, today).length > 0, [advancedFeatures, gardens, plantMap, today]);
+  const any = useMemo(() => advancedFeatures && plannedRaisings(gardens, plantMap, today).some((r) => r.plantOn.getFullYear() === year), [advancedFeatures, gardens, plantMap, today, year]);
   if (!any) return null;
   return (
     <Card>
       <CardHeader title={t("raising.title")} description={t("raising.description")} />
-      <PlannedRaisingRows />
+      <PlannedRaisingRows year={year} />
     </Card>
   );
 }

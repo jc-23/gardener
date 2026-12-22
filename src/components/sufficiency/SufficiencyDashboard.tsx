@@ -6,6 +6,7 @@ import { Beef, Citrus, Lightbulb, Sprout, Target, Wheat, Archive, Plus } from "l
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { useAnalysisPrefs } from "@/store/analysisPrefs";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { usePlantMap, usePlants } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
@@ -47,8 +48,9 @@ export function SufficiencyDashboard() {
   const f = useFormat();
   const navigate = useNavigate();
   const addBed = useAddBed();
-  const { gardens, gridCellSizeCm, lastFrostDate, animals, pantryItems, harvests, animalProducts } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate, animals: s.animals, pantryItems: s.pantryItems, harvests: s.harvests, animalProducts: s.animalProducts })),
+  const gardens = useSeasonGardens();
+  const { gridCellSizeCm, lastFrostDate, animals, pantryItems, harvests, animalProducts } = useStore(
+    useShallow((s) => ({ gridCellSizeCm: s.gridCellSizeCm, lastFrostDate: s.lastFrostDate, animals: s.animals, pantryItems: s.pantryItems, harvests: s.harvests, animalProducts: s.animalProducts })),
   );
   const householdSize = useAnalysisPrefs((s) => s.householdSize);
   const plants = usePlants();
