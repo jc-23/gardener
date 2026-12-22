@@ -15,7 +15,7 @@ export interface Rect {
 }
 
 type Spacing = Pick<Plant, "spacingCm" | "rowSpacingCm" | "multisow" | "multisowPerStation" | "multisowInRowCm" | "multisowBetweenRowsCm">;
-type RowDir = "length" | "width";
+export type RowDir = "length" | "width";
 
 export function isFreeBed(bed: Pick<Bed, "layout">): boolean {
   return bed.layout === "free";
@@ -350,7 +350,7 @@ export function turnedPlanting(c: CellPlanting): CellPlanting {
 }
 
 /** A row (or group) cut to the bed along its direction; a single unchanged. */
-function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlanting {
+export function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlanting {
   if (kindOf(c) === "single") return c;
   const { w, h } = rectOf(c);
   return dirOf(c) === "length" ? { ...c, spanX: w, spanY: Math.min(h, bed.height) } : { ...c, spanX: Math.min(w, bed.width), spanY: h };
@@ -650,24 +650,43 @@ export function rotatePlanting(bed: Bed, c: CellPlanting, plant: Spacing): CellP
 
 /**
  * Switches between single and row at the top-left corner. Row → single: the
- * single's size, oriented like the row. Single → row: N-S, length = the N-S extent
- * (at least the minimum length). Null if the result does not fit.
+ * single's size, oriented like the row. Single → row: see `rowFromSingle`. Null if the result does not fit.
  */
 export function switchKind(bed: Bed, c: CellPlanting, plant: Spacing, kind: PlantingKind): CellPlanting | null {
   if (kindOf(c) === kind) return { ...c, kind };
   // A plant group stays a group: it is no row or single.
   if (isGroup(c) || kind === "group") return null;
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
-  let next: CellPlanting;
-  if (kind === "single") {
-    const fp = footprint({ ...c, kind }, plant, cs);
-    next = { ...c, kind, rowDir: dirOf(c), spanX: fp.w, spanY: fp.h };
-  } else {
-    const fp = footprint({ ...c, kind, rowDir: "length" }, plant, cs);
-    next = { ...c, kind, rowDir: "length", spanX: fp.w, spanY: Math.max(rectOf(c).h, fp.h) };
-  }
-  next = snapped(bed, next);
+  if (kind === "row") return rowFromSingle(bed, c, plant);
+  const fp = footprint({ ...c, kind }, plant, cs);
+  const next = snapped(bed, { ...c, kind, rowDir: dirOf(c), spanX: fp.w, spanY: fp.h });
   return fitsPlanting(bed, next, plant, c) ? next : null;
+}
+
+/**
+ * A row in place of a single, long enough to show its direction: 1 m (or the single's own extent) along the
+ * bed, else the longer one of along and across, down to one station. It starts at the single's corner; at the
+ * bed edge it moves in, so it always covers the corner. Null if no row fits.
+ */
+function rowFromSingle(bed: Bed, c: CellPlanting, plant: Spacing): CellPlanting | null {
+  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
+  const longest = (rowDir: RowDir) => {
+    const row: CellPlanting = { ...c, kind: "row", rowDir };
+    const fp = footprint(row, plant, cs);
+    const { w, h } = rectOf(c);
+    const [min, own, room] = rowDir === "length" ? [fp.h, h, bed.height] : [fp.w, w, bed.width];
+    const want = Math.min(room, Math.max(min, own, Math.round(DEFAULT_ROW_CM / cs)));
+    const sized = { ...row, spanX: fp.w, spanY: fp.h };
+    for (let len = want; len >= Math.min(min, room); len--) {
+      const next = snapped(bed, withLength(sized, len));
+      if (fitsPlanting(bed, next, plant, c)) return { next, len, full: len === want };
+    }
+    return null;
+  };
+  const along = longest("length");
+  if (along?.full) return along.next;
+  const across = longest("width");
+  return (across && (!along || across.len > along.len) ? across : along)?.next ?? null;
 }
 
 /**
