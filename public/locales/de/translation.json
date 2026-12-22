@@ -843,7 +843,23 @@
     },
     "sowNowFilter": "Jetzt säen & pflanzen",
     "waterCaption": "Wasser: {{level}}",
-    "spacingCaption": "Abstand {{value}}"
+    "spacingCaption": "Abstand {{value}}",
+    "view": {
+      "label": "Ansicht",
+      "cards": "Kacheln",
+      "table": "Tabelle"
+    },
+    "table": {
+      "plant": "Pflanze",
+      "category": "Kategorie",
+      "sun": "Sonne",
+      "water": "Wasser",
+      "spacing": "Pflanzabstand",
+      "rowSpacing": "Reihenabstand",
+      "harvest": "Ernte",
+      "harvestDays": "{{min}}–{{max}} Tage",
+      "harvestDaysOne": "{{days}} Tage"
+    }
   },
   "weather": {
     "title": "Wetter",
