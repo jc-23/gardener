@@ -1,10 +1,10 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Garden } from "@/types/garden";
-import { familyOf, familyColors, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
+import { familyColors, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
+import { classifyBed } from "@/lib/cropRotation";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { usePlantMap } from "@/hooks/usePlants";
-import { isPerennial } from "@/lib/season";
 import { useToday } from "@/hooks/useToday";
 
 const GROUP_KEYS = ["heavy", "medium", "light", "improver"] as const;
@@ -13,7 +13,7 @@ const GROUP_KEYS = ["heavy", "medium", "light", "improver"] as const;
  * Crop rotation for the active garden: what each bed holds by plant family
  * this season and which feeder group should follow next year.
  */
-export const CropRotation = memo(function CropRotation({ garden }: { garden: Garden }) {
+export const CropRotation = memo(function CropRotation({ garden, gridCellSizeCm }: { garden: Garden; gridCellSizeCm: number }) {
   const now = useToday();
   const { t } = useTranslation();
   const family = (f: PlantFamily) => t(`planner.families.${f}`);
@@ -25,23 +25,10 @@ export const CropRotation = memo(function CropRotation({ garden }: { garden: Gar
       garden.beds
         .filter((bed) => bed.cells.length > 0)
         .map((bed) => {
-          const families = new Map<PlantFamily, number>();
-          for (const cell of bed.cells) {
-            const f = familyOf(cell.plantId, plantMap.get(cell.plantId));
-            families.set(f, (families.get(f) ?? 0) + 1);
-          }
-          const sorted = [...families].sort((a, b) => b[1] - a[1]);
-          const dominant = sorted[0]?.[0] ?? "other";
-          const current = rotationGroups.findIndex((g) => g.families.includes(dominant));
-          const next = current >= 0 ? (current + 1) % rotationGroups.length : 0;
-          // Pots and perennial beds do not rotate: the soil is renewed or the crop stays.
-          const env = bed.environmentType ?? "outdoor_bed";
-          const perennialCells = bed.cells.filter((c) => { const p = plantMap.get(c.plantId); return p ? isPerennial(p) : false; }).length;
-          const fixed: "container" | "perennial" | null =
-            env === "container" || env === "windowsill" ? "container" : perennialCells * 2 >= bed.cells.length ? "perennial" : null;
-          return { bed, families: sorted, current, next, fixed };
+          const { families, current, next, fixed } = classifyBed(bed, plantMap, gridCellSizeCm);
+          return { bed, families, current, next, fixed };
         }),
-    [garden.beds, plantMap],
+    [garden.beds, plantMap, gridCellSizeCm],
   );
 
   if (beds.length === 0) return null;
@@ -73,7 +60,7 @@ export const CropRotation = memo(function CropRotation({ garden }: { garden: Gar
 
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
         {beds.map(({ bed, families, next, fixed }) => {
-          const planted = bed.cells.length;
+          const planted = families.reduce((s, [, w]) => s + w, 0);
           return (
             <li key={bed.id} className="py-3 first:pt-0 last:pb-0">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -96,7 +83,7 @@ export const CropRotation = memo(function CropRotation({ garden }: { garden: Gar
                 {families.map(([f, count]) => (
                   <li key={f} className="inline-flex items-center gap-1.5">
                     <span className="size-2 rounded-full" style={{ backgroundColor: familyColors[f] }} aria-hidden="true" />
-                    {family(f)} <span className="tabular-nums text-gray-500">{count}</span>
+                    {family(f)} <span className="tabular-nums text-gray-500">{Math.round(count * 10) / 10}</span>
                   </li>
                 ))}
               </ul>

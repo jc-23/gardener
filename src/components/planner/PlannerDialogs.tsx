@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChoiceTiles } from "@/components/ui/ChoiceTiles";
 import { useTranslation } from "react-i18next";
-import { ArrowLeftRight, ArrowUpDown, ChartColumn, Flame, Grid2x2, Network, Scale, Sprout, Trash2, Wheat, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, ChartColumn, Flame, Grid2x2, Network, Ruler, Scale, Sprout, Trash2, Wheat, Zap, type LucideIcon } from "lucide-react";
 import type { Bed, ColdFrameConfig, ContainerConfig, EnvironmentType, GreenhouseConfig, RaisedBedConfig } from "@/types/garden";
 import { STRATEGY_DETAILS, DIRECTION_DETAILS, type PlantingDirection, type PlantingStrategy } from "@/lib/bedRecommendation";
 import { useFormat } from "@/hooks/useFormat";
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
+import { FREE_CELL_CM, cellSizeOf } from "@/lib/blocks";
+import { useStore } from "@/store";
 import { ENVIRONMENT_LUCIDE } from "./environment";
 import { ColdFrameConfigPanel, ContainerConfigPanel, GreenhouseConfigPanel, RaisedBedConfigPanel } from "./EnvironmentConfigPanels";
 
@@ -20,8 +22,12 @@ const ALL_ENVIRONMENTS: EnvironmentType[] = [
 
 const DEFAULT_GH: GreenhouseConfig = { material: "glass", heated: false, ventilation: "manual", minTempC: 5, maxTempC: 35, frostProtectionWeeks: 4 };
 
+export type BedLayout = "grid" | "free";
+
 export interface BedDraft {
   name: string;
+  /** "grid": cells of the global grid size; "free": blocks on a 10 cm grid. Fixed once the bed exists. */
+  layout: BedLayout;
   widthM: number;
   heightM: number;
   environmentType: EnvironmentType;
@@ -32,9 +38,10 @@ export interface BedDraft {
 }
 
 export function bedToDraft(bed: Bed | undefined, gridCellSizeCm: number): BedDraft {
-  const m = gridCellSizeCm / 100;
+  const m = (bed ? cellSizeOf(bed, gridCellSizeCm) : gridCellSizeCm) / 100;
   return {
     name: bed?.name ?? "",
+    layout: bed?.layout ?? "grid",
     widthM: bed ? Math.round(bed.width * m * 100) / 100 : 1.2,
     heightM: bed ? Math.round(bed.height * m * 100) / 100 : 2.4,
     environmentType: bed?.environmentType ?? "outdoor_bed",
@@ -51,13 +58,21 @@ export function parseMetres(text: string): number {
   return text.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 50 ? n : 0;
 }
 
+/** Cell edge of a draft: 10 cm for a free bed, the global grid size otherwise. */
+const draftCellCm = (d: Pick<BedDraft, "layout">, gridCellSizeCm: number) => (d.layout === "free" ? FREE_CELL_CM : gridCellSizeCm);
+
+/** Cells along a side: metres → cells, at least one (a free bed thereby rounds to 10 cm). */
+const toCells = (metres: number, cellCm: number) => Math.max(1, Math.round((metres * 100) / cellCm));
+
 /** Bed fields from a draft: grid size from metres, only the config of the chosen type. */
 export function draftToBed(d: BedDraft, gridCellSizeCm: number) {
-  const m = gridCellSizeCm / 100;
+  const cellCm = draftCellCm(d, gridCellSizeCm);
   return {
     name: d.name.trim(),
-    width: Math.max(1, Math.round(d.widthM / m)),
-    height: Math.max(1, Math.round(d.heightM / m)),
+    width: toCells(d.widthM, cellCm),
+    height: toCells(d.heightM, cellCm),
+    // Grid beds carry no layout fields (absent = grid), so old and new grid beds look alike.
+    ...(d.layout === "free" ? { layout: "free" as const, cellSizeCm: FREE_CELL_CM } : {}),
     environmentType: d.environmentType,
     greenhouseConfig: d.environmentType === "greenhouse" ? { ...d.greenhouseConfig } : undefined,
     coldFrameConfig: d.environmentType === "cold_frame" ? { ...d.coldFrameConfig } : undefined,
@@ -84,13 +99,16 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const [draft, setDraft] = useState<BedDraft>(() => bedToDraft(bed, gridCellSizeCm));
+  // Free beds are an advanced feature: without it, a new bed is a grid bed.
+  const advanced = useStore((s) => s.advancedFeatures);
   const patch = (p: Partial<BedDraft>) => setDraft((d) => ({ ...d, ...p }));
   // What the user typed ("1,8"); the draft holds the parsed metres.
   const [widthText, setWidthText] = useState(() => formatNumber(draft.widthM));
   const [heightText, setHeightText] = useState(() => formatNumber(draft.heightM));
 
-  const cols = Math.max(1, Math.round(draft.widthM / (gridCellSizeCm / 100)));
-  const rows = Math.max(1, Math.round(draft.heightM / (gridCellSizeCm / 100)));
+  const cellCm = draftCellCm(draft, gridCellSizeCm);
+  const cols = toCells(draft.widthM, cellCm);
+  const rows = toCells(draft.heightM, cellCm);
   const shrinks = bed && (cols < bed.width || rows < bed.height) && bed.cells.some((c) => c.cellX >= cols || c.cellY >= rows);
   const valid = draft.name.trim().length > 0 && draft.widthM > 0 && draft.heightM > 0;
 
@@ -120,6 +138,22 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
           onChange={(env) => patch({ environmentType: env })}
           options={ALL_ENVIRONMENTS.map((env) => ({ value: env, label: t(`planner.environmentTypes.${env}`), icon: ENVIRONMENT_LUCIDE[env] }))}
         />
+        {/* Only when creating: an existing bed keeps its type (no conversion between grid and free). */}
+        {!bed && advanced && (
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">{t("planner.bedLayout")}</p>
+            <SegmentedControl
+              label={t("planner.bedLayout")}
+              value={draft.layout}
+              onChange={(layout) => patch({ layout })}
+              options={[
+                { value: "grid", label: t("planner.bedLayoutGrid"), icon: Grid2x2 },
+                { value: "free", label: t("planner.bedLayoutFree"), icon: Ruler },
+              ]}
+              fullWidth
+            />
+          </div>
+        )}
         {/* Text fields with a decimal keypad: a native number field shows spin arrows and the browser's separator ("1.8"), not the app's ("1,8"). */}
         <div className="grid grid-cols-2 gap-4">
           <Input label={t("planner.widthM")} inputMode="decimal" value={widthText} onChange={(e) => { setWidthText(e.target.value); patch({ widthM: parseMetres(e.target.value) }); }} />
@@ -128,7 +162,7 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
         <p className={cn("-mt-2 text-xs", shrinks ? "font-medium text-warning" : "text-gray-500 dark:text-gray-400")}>
           {shrinks
             ? t("planner.shrinkWarning")
-            : t("planner.gridInfo", { cells: `${cols} × ${rows}`, size: formatNumber(gridCellSizeCm) })}
+            : t("planner.gridInfo", { cells: `${cols} × ${rows}`, size: formatNumber(cellCm) })}
         </p>
         {draft.environmentType === "greenhouse" && <GreenhouseConfigPanel config={draft.greenhouseConfig} onChange={(c) => patch({ greenhouseConfig: c })} />}
         {draft.environmentType === "cold_frame" && <ColdFrameConfigPanel config={draft.coldFrameConfig} onChange={(c) => patch({ coldFrameConfig: c })} />}

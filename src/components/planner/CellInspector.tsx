@@ -16,6 +16,10 @@ import { Textarea } from "@/components/ui/Textarea";
 import { PlantInfoPanel } from "./PlantInfoPanel";
 import { usePointerFine } from "./usePointerFine";
 import { varietyPlaceholder } from "@/data/varietyExamples";
+import { useFormat } from "@/hooks/useFormat";
+import { cellSizeOf, isFreeBed, tooTight, type PlantingKind, type Rect } from "@/lib/blocks";
+import { BlockInspector, blockCountText, blockSizeText } from "./BlockInspector";
+import { ClumpField } from "./ClumpField";
 
 interface Props {
   gardenId: string;
@@ -30,6 +34,13 @@ interface Props {
   /** Starts move mode for this cell: the next tap on a free cell moves the planting there. */
   onMove: () => void;
   onUpdate: (updates: Partial<CellPlanting>) => void;
+  /** Free beds: length, rotation, kind and spacing of the planting (all with undo). */
+  onResizeBlock?: (rect: Rect) => void;
+  onRotate?: () => void;
+  onKind?: (kind: PlantingKind) => void;
+  onSpacing?: (updates: Partial<CellPlanting>) => void;
+  /** Cell size of grid beds; free beds bring their own. */
+  gridCellSizeCm?: number;
   /** In the mobile sheet the sheet header already names the plant. */
   hideHeader?: boolean;
   /** Mobile peek: only the actions, plus a button that expands the sheet. */
@@ -44,9 +55,13 @@ interface Props {
  * move it to another cell.
  */
 export const CellInspector = memo(function CellInspector({
-  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onUpdate, hideHeader = false, compact = false, onExpand,
+  gardenId, bed, cell, plant, frostProtectionWeeks, conflictPartners, onClose, onPlantMore, onRemove, onMove, onUpdate, onResizeBlock, onRotate, onKind, onSpacing, gridCellSizeCm = 30, hideHeader = false, compact = false, onExpand,
 }: Props) {
   const { t } = useTranslation();
+  const { formatNumber } = useFormat();
+  const free = isFreeBed(bed);
+  const cellCm = cellSizeOf(bed, gridCellSizeCm);
+  const tight = free ? tooTight(cell, plant, cellCm) : null;
   const navigate = useNavigate();
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
@@ -77,11 +92,21 @@ export const CellInspector = memo(function CellInspector({
             {cell.variety && <span className="font-normal text-gray-500 dark:text-gray-400"> · {cell.variety}</span>}
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {bed.name} · {t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
+            {bed.name} · {free
+              ? `${blockSizeText(t, cell, cellCm, formatNumber)} · ${blockCountText(t, cell, plant, bed, cellCm)}`
+              : t("planner.cellPosition", { row: cell.cellY + 1, col: cell.cellX + 1 })}
           </p>
         </div>
         <IconButton icon={X} label={t("planner.closeInspector")} onClick={onClose} className="-mt-1 -mr-1" />
       </div>}
+
+      {/* Too tight still counts normally; the warning sits right under the header (the mobile peek shows only actions). */}
+      {tight && !compact && (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
+          <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
+          <span>{t("planner.tooTightNeeds", { w: formatNumber(tight.w * cellCm), h: formatNumber(tight.h * cellCm) })}</span>
+        </p>
+      )}
 
       {conflictPartners.length > 0 && (
         <div role="note" className="flex gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning dark:bg-warning/15">
@@ -135,6 +160,22 @@ export const CellInspector = memo(function CellInspector({
           </button>
         </div>
       ) : <>
+      {free && onResizeBlock && onRotate && onKind && onSpacing && (
+        <BlockInspector
+          // A new block (a moved corner or another plant) starts without the last block's hint and with the clump gear closed.
+          key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`}
+          bed={bed}
+          cell={cell}
+          plant={plant}
+          gridCellSizeCm={gridCellSizeCm}
+          onResize={onResizeBlock}
+          onRotate={onRotate}
+          onKind={onKind}
+          onSpacing={onSpacing}
+        />
+      )}
+      {/* Grid bed: a cell is one station; offered for a plant sown in clumps (or a cell that already is one). */}
+      {!free && <ClumpField key={`${cell.cellX}-${cell.cellY}-${cell.plantId}`} cell={cell} plant={plant} free={false} onChange={onUpdate} />}
       <div className="space-y-3">
         <Input
           label={t("planner.variety")}
@@ -157,7 +198,7 @@ export const CellInspector = memo(function CellInspector({
           <ChevronDown size={16} aria-hidden="true" className="text-gray-500 transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-gray-200 p-3 dark:border-white/10">
-          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} />
+          <PlantInfoPanel plant={plant} frostProtectionWeeks={frostProtectionWeeks} planting={cell} free={free} />
         </div>
       </details>
 
