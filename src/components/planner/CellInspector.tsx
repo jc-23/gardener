@@ -51,7 +51,8 @@ export const CellInspector = memo(function CellInspector({
   const getPlantName = usePlantName();
   const name = getPlantName(plant.id);
   // Mouse users see the shortcut on hover; assistive tech learns it from aria-keyshortcuts.
-  const moveTitle = usePointerFine() ? t("planner.moveCellShortcut") : undefined;
+  const pointerFine = usePointerFine();
+  const moveTitle = pointerFine ? t("planner.moveCellShortcut") : undefined;
 
   // Deep links that open the target page's add dialog pre-filled (?plant=…&bed=…).
   const go = (to: string) => {
@@ -165,7 +166,7 @@ export const CellInspector = memo(function CellInspector({
           <Move size={16} aria-hidden="true" />
           {t("planner.moveCell")}
         </Button>
-        <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)}>
+        <Button variant="danger-ghost" size="sm" onClick={() => onRemove(cell)} aria-keyshortcuts="Delete" title={pointerFine ? t("planner.removePlantShortcut") : undefined}>
           <Trash2 size={16} aria-hidden="true" />
           {t("planner.removePlant")}
         </Button>

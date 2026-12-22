@@ -22,7 +22,7 @@ type EditorProps = Parameters<typeof BedEditor>[0];
 
 function renderEditor(over: Partial<EditorProps> = {}) {
   const props: EditorProps = {
-    gardenId: "g1", bed, plantMap, gridCellSizeCm: 30, mode: "inspect", placingPlant: null,
+    gardenId: "g1", bed, plantMap, gridCellSizeCm: 30, mode: "inspect", placingPlant: null, movingKey: null, movingPlant: null,
     conflicts: [], conflictMap: new Map(), companionPairs: 0, selectedKey: null, zoom: 1, feedback: null,
     onZoom: vi.fn(), onActivate: vi.fn(), onBack: vi.fn(), onStopMode: vi.fn(), onSelectCell: vi.fn(), onEdit: vi.fn(),
     onAutoFill: vi.fn(), onPathMode: vi.fn(), onClear: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn(),
