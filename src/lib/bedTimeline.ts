@@ -24,6 +24,8 @@ export interface TimelineRow {
   count: number;
   /** The first planting of the row: a click selects it. */
   pos: CellPos;
+  /** At least one planting has a planting date; else every time is the crop's usual one. */
+  dated: boolean;
   /** Harvest window for the text under the name: from the planting dates, else the season's; up to the clearing. */
   window: HarvestWindow | null;
   /** Each phase as separate parts (two sowings of one crop leave their gap), sorted, overlapping parts joined. */
@@ -102,7 +104,7 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
     };
   };
 
-  type Acc = TimelineRow & { planted: string[]; own: CellPlanting[] };
+  type Acc = Omit<TimelineRow, "dated"> & { planted: string[]; own: CellPlanting[] };
   const rows = new Map<string, Acc>();
   // Adds a part, joining it with every part it overlaps or touches.
   const add = (list: Seg[], s: Seg | undefined): Seg[] => {
@@ -146,7 +148,7 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
       // Cleared everywhere: the season's window ends there too.
       const cleared = own.every((c) => c.clearedDate) ? own.map((c) => c.clearedDate!).sort().at(-1) : undefined;
       const window = byDates ? standingHarvestWindow(r.plant, own, season) : h ? cutAtClearing({ start: h.start, end: h.end }, cleared) : null;
-      return { ...r, window };
+      return { ...r, dated: planted.length > 0, window };
     })
     // Crops without a seasonal window (perennials) go last.
     .sort((a, b) => (a.window?.start.getTime() ?? Infinity) - (b.window?.start.getTime() ?? Infinity) || a.key.localeCompare(b.key));

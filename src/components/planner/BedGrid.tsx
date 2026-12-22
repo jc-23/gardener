@@ -1437,10 +1437,10 @@ interface MiniGridProps {
   conflicts: Map<string, CellConflict>;
   /** Available width in px; the cell size adapts (12–40 px). */
   maxWidth?: number;
-  /** Available height in px; unlimited when omitted. */
-  maxHeight?: number;
   /** Crop sequences: each main crop with the crops before and after it on its ground (`seasonChains`), and the chain as text. */
   chains?: MiniChain[];
+  /** Available height in px; unlimited when omitted. */
+  maxHeight?: number;
 }
 
 /** A season chain for the mini view, with its text for the tooltip ("Kartoffel 24.04.–15.07. → Feldsalat ab 04.09."). */

@@ -23,6 +23,7 @@ import { expiredPlantings, firstHarvestYearOf, fixedInBed, standingExpired, stan
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonSwitch } from "@/hooks/useSeasonSwitch";
 import { useSpanOf } from "@/hooks/useSpanOf";
 import { bedSections, cropIdsAt, defaultSection, sectionAtMonth, freeCellsAt, seasonSpanOf, overlapDays, raisingStart, sectionLayers, sectionWindow, showSequence } from "@/lib/sequence";
 import { applyEnds, gridPlacement, predecessorPlacement, successorDates, withoutEnded } from "@/lib/sequencePlace";
@@ -57,6 +58,7 @@ import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHin
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { wideBeds } from "@/lib/overviewWide";
 import { CropRotation } from "./CropRotation";
+import { SeasonPicker } from "./SeasonPicker";
 import { PlantPalette } from "./PlantPalette";
 import { PrintBedLayout } from "./PrintBedLayout";
 import { BedOverviewCard } from "./BedOverviewCard";
@@ -1583,10 +1585,7 @@ export function GardenPlanner() {
   };
 
   // --- Derived for rendering -------------------------------------------------
-  const archives = useMemo(
-    () => seasonArchives.filter((a) => a.gardenId === activeGardenId).sort((a, b) => b.season.localeCompare(a.season)),
-    [seasonArchives, activeGardenId],
-  );
+  const { archives, seasons, goTo } = useSeasonSwitch();
   const totalPlants = activeGarden?.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) ?? 0;
   const inspectedCell = openBed && inspectKey ? findByKey(openBed, inspectKey) : undefined;
   const inspectedPlant = inspectedCell ? plantMap.get(inspectedCell.plantId) : undefined;
@@ -1780,6 +1779,7 @@ export function GardenPlanner() {
           description={headerDescription}
           actions={
             <>
+              {activeGarden && <SeasonPicker seasons={seasons} value={activeGarden.season} onChange={goTo} />}
               {canUndo && <IconButton icon={Undo2} label={t("planner.undo")} onClick={undo} />}
               {/* Primary first, overflow after it (same order as Aufgaben).
                   Not while a bed is open (it would add a sibling, not edit this one) or while the empty state offers the same button. */}
@@ -2021,6 +2021,7 @@ export function GardenPlanner() {
                 {archives.map((a) => (
                   <ListRow
                     key={`${a.gardenId}-${a.season}`}
+                    onClick={() => goTo(a.season)}
                     leading={<Archive size={18} aria-hidden="true" className="text-gray-500" />}
                     title={t("season.current", { year: a.season })}
                     meta={[t("season.beds", { count: a.beds.length }), t("season.plants", { count: a.beds.reduce((s, b) => s + bedPlantTotal(b, plantMap, gridCellSizeCm), 0) })]}

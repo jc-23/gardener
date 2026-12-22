@@ -207,10 +207,10 @@
       "isolationDistanceM": 3,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 3,
     "multisowPerStation": 5,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 3
   },
   {
     "id": "pea",
@@ -251,10 +251,10 @@
       "isolationDistanceM": 3,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 3,
     "multisowPerStation": 2,
     "multisowInRowCm": 15,
-    "multisowBetweenRowsCm": 75
+    "multisowBetweenRowsCm": 75,
+    "sowDepthCm": 3
   },
   {
     "id": "radish",
@@ -292,10 +292,10 @@
       "isolationDistanceM": 100,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 1,
     "multisowPerStation": 4,
     "multisowInRowCm": 15,
-    "multisowBetweenRowsCm": 15
+    "multisowBetweenRowsCm": 15,
+    "sowDepthCm": 1
   },
   {
     "id": "cucumber",
@@ -420,11 +420,11 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 2
     },
-    "sowDepthCm": 1,
-    "plantDepthCm": 2,
     "multisowPerStation": 5,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1,
+    "plantDepthCm": 2
   },
   {
     "id": "garlic",
@@ -649,10 +649,10 @@
       "isolationDistanceM": 50,
       "seedViabilityYears": 5
     },
-    "sowDepthCm": 0,
     "multisowPerStation": 2,
     "multisowInRowCm": 25,
-    "multisowBetweenRowsCm": 25
+    "multisowBetweenRowsCm": 25,
+    "sowDepthCm": 0
   },
   {
     "id": "parsley",
@@ -691,10 +691,10 @@
       "isolationDistanceM": 300,
       "seedViabilityYears": 2
     },
-    "sowDepthCm": 1,
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 1
   },
   {
     "id": "dill",
@@ -733,10 +733,10 @@
       "isolationDistanceM": 100,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 0,
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 0
   },
   {
     "id": "chives",
@@ -858,10 +858,10 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 2,
     "multisowPerStation": 3,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 2
   },
   {
     "id": "beetroot",
@@ -902,10 +902,10 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 2,
     "multisowPerStation": 4,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 2
   },
   {
     "id": "leek",
@@ -944,11 +944,11 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 2
     },
-    "sowDepthCm": 1,
-    "plantDepthCm": 15,
     "multisowPerStation": 3,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1,
+    "plantDepthCm": 15
   },
   {
     "id": "pumpkin",
@@ -1029,10 +1029,10 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 2,
     "multisowPerStation": 2,
     "multisowInRowCm": 25,
-    "multisowBetweenRowsCm": 25
+    "multisowBetweenRowsCm": 25,
+    "sowDepthCm": 2
   },
   {
     "id": "kohlrabi",
@@ -1112,10 +1112,10 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 1,
     "multisowPerStation": 2,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1
   },
   {
     "id": "corn",
@@ -1391,10 +1391,10 @@
       "isolationDistanceM": 100,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 1,
     "multisowPerStation": 3,
     "multisowInRowCm": 30,
-    "multisowBetweenRowsCm": 30
+    "multisowBetweenRowsCm": 30,
+    "sowDepthCm": 1
   },
   {
     "id": "mint",
@@ -1652,10 +1652,10 @@
       "isolationDistanceM": 100,
       "seedViabilityYears": 4
     },
-    "sowDepthCm": 1,
     "multisowPerStation": 2,
     "multisowInRowCm": 22,
-    "multisowBetweenRowsCm": 22
+    "multisowBetweenRowsCm": 22,
+    "sowDepthCm": 1
   },
   {
     "id": "squash",
