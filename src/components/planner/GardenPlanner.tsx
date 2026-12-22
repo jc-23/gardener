@@ -6,13 +6,13 @@ import {
 } from "lucide-react";
 import {
   DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, DragOverlay,
-  type DragStartEvent, type DragEndEvent, type Modifier,
+  type DragStartEvent, type DragEndEvent, type DragMoveEvent, type Modifier,
 } from "@dnd-kit/core";
 import { useStore } from "@/store";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
-import { bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, parseCellKey, pastedPlanting, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
+import { FREE_CELL_CM, bedPlantTotal, cellSizeOf, isFreeBed, tooTight, occupiedCellCount, kindOf, movedPlanting, parseCellKey, plantingAt, previewPaste, previewPlace, rectOf, spanRect, type PlantingKind, type PlantingPreview, type Rect } from "@/lib/blocks";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useFormat } from "@/hooks/useFormat";
 import { useUndo } from "@/hooks/useUndo";
@@ -38,7 +38,7 @@ import { centreOnPointer, plannerCollision } from "@/lib/dndCollision";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
-import { anchorMoveTarget, blockDragTarget, blockDropTarget, moveDropOutcome, moveRefusal, previewMove, type CellPos } from "@/lib/moveCell";
+import { blockDragTarget, blockDropTarget, dragTap, moveDropOutcome, moveRefusal, type CellPos } from "@/lib/moveCell";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { wideBeds } from "@/lib/overviewWide";
@@ -140,8 +140,18 @@ export function GardenPlanner() {
   const [pasteOn, setPasteOn] = useState(false);
   if (pasteOn && !placingPlant) setPasteOn(false);
   const pasteTemplate = pasteOn && copied && placingPlant?.id === copied.cell.plantId ? copied.cell : undefined;
+  // Free beds: the planting being placed, pasted or moved is turned by 90 degrees (R / ↻). Ends with the mode.
+  const [turned, setTurned] = useState(false);
+  const turnMode = `${bedParam ?? ""}|${placingPlant?.id ?? ""}|${pasteOn}|${movingKey ?? ""}`;
+  const [prevTurnMode, setPrevTurnMode] = useState(turnMode);
+  if (prevTurnMode !== turnMode) {
+    setPrevTurnMode(turnMode);
+    setTurned(false);
+  }
   const [pendingPlant, setPendingPlant] = useState<Plant | null>(singleBed ? null : initialPlant);
   const [activeDragPlant, setActiveDragPlant] = useState<Plant | null>(null);
+  // Free beds, mouse drag of a planting: the tap its drop stands for (see dragTap), for the preview; null outside the bed.
+  const [blockDragTap, setBlockDragTap] = useState<CellPos | null>(null);
   // Dragging a planting in the bed: its preview vanishes on drop instead of flying back to the old cell.
   // Kept after the drop on purpose, so the drop itself still sees it (reset by the next drag).
   const [draggingFromBed, setDraggingFromBed] = useState(false);
@@ -186,7 +196,8 @@ export function GardenPlanner() {
   const mode = pathMode ? "path" : movingCell ? "move" : placingPlant ? "place" : "inspect";
 
   // Free beds, touch: the cell of the first tap while placing or moving. The preview shows what a
-  // second tap inside it sets. Tied to the mode it was made in: any change of mode drops it.
+  // second tap inside it sets. Tied to the mode it was made in: any change of mode drops it (turning keeps it:
+  // the same spot is then shown turned).
   const previewMode = `${bedParam ?? ""}|${placingPlant?.id ?? ""}|${pasteTemplate ? "paste" : ""}|${movingKey ?? ""}|${pathMode}`;
   const [tapPreview, setTapPreview] = useState<{ tap: CellPos; mode: string } | null>(null);
   const previewTap = tapPreview?.mode === previewMode ? tapPreview.tap : null;
@@ -242,29 +253,44 @@ export function GardenPlanner() {
   const analysis = useMemo(() => (openBed ? analyzeNeighbours(openBed, plantMap) : { conflicts: [], companionPairs: 0 }), [openBed, plantMap]);
   const conflictMap = useMemo(() => getCellConflicts(analysis.conflicts), [analysis]);
   // Hints for the planting being moved use its bed without it: it is never its own neighbour.
-  const hints = useMemo(() => {
-    if (!openBed) return undefined;
-    if (movingCell) {
-      // Free bed: each cell is judged with the planting centred on it, as a tap would move it.
-      const moving = isFreeBed(openBed) ? movingCell : undefined;
-      return getPlacementHints(movingCell.plantId, { ...openBed, cells: openBed.cells.filter((c) => c !== movingCell) }, plantMap, moving);
-    }
-    return placingPlant
-      ? getPlacementHints(placingPlant.id, openBed, plantMap, isFreeBed(openBed) ? pasteTemplate : undefined, { paste: !!pasteTemplate })
-      : undefined;
-  }, [openBed, movingCell, placingPlant, plantMap, pasteTemplate]);
+  // A planting of the bed is being dragged with the mouse right now (not only "the last drag was one").
+  const dragFromBed = draggingFromBed && activeDragPlant !== null;
   // Free bed: what a tap (or a palette drop of `plantId`) at a cell would create, for the preview.
+  // The same function judges the hints, the neighbours and what gets set: they never differ.
   const preview = useMemo(() => {
     if (!openBed || !isFreeBed(openBed)) return undefined;
     const bed = openBed;
     return (tap: CellPos, plantId?: string): PlantingPreview | null => {
       const placing = plantId ? plantMap.get(plantId) : pathMode || movingCell ? undefined : placingPlant ?? undefined;
-      if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing);
-      if (placing) return previewPlace(bed, tap, { cellX: 0, cellY: 0, plantId: placing.id }, placing);
-      if (movingCell && !pathMode) return previewMove(bed, { x: movingCell.cellX, y: movingCell.cellY }, tap, plantMap.get(movingCell.plantId));
+      if (placing && !plantId && pasteTemplate) return previewPaste(bed, tap, pasteTemplate, placing, turned);
+      if (placing) return previewPlace(bed, tap, { cellX: 0, cellY: 0, plantId: placing.id }, placing, turned);
+      const movingPlant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
+      // Moving, by tap or mouse drag alike: full size where it fits, else too tight within the limit, turned on request.
+      // A drag back over its own place, unturned, drops to nothing: the preview shows it unchanged.
+      if (movingCell && movingPlant && !pathMode && dragFromBed && !turned) {
+        const home = dragTap({ x: movingCell.cellX, y: movingCell.cellY }, movingCell);
+        if (tap.x === home.x && tap.y === home.y) {
+          return { planting: movingCell, fits: true, tight: tooTight(movingCell, movingPlant, cellSizeOf(bed, FREE_CELL_CM)) !== null };
+        }
+      }
+      if (movingCell && movingPlant && !pathMode) return movedPlanting(bed, movingCell, tap, movingPlant, turned);
       return null;
     };
-  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate]);
+  }, [openBed, plantMap, pathMode, movingCell, placingPlant, pasteTemplate, turned, dragFromBed]);
+  const hints = useMemo(() => {
+    if (!openBed) return undefined;
+    const plantId = movingCell?.plantId ?? placingPlant?.id;
+    if (!plantId) return undefined;
+    // The planting being moved is judged in its bed without it: it is never its own neighbour.
+    const judged = movingCell ? { ...openBed, cells: openBed.cells.filter((c) => c !== movingCell) } : openBed;
+    if (!preview) return getPlacementHints(plantId, judged, plantMap);
+    return getPlacementHints(plantId, judged, plantMap, undefined, {
+      candidateAt: (x, y) => {
+        const got = preview({ x, y });
+        return got?.fits ? rectOf(got.planting) : null;
+      },
+    });
+  }, [openBed, movingCell, placingPlant, plantMap, preview]);
   const tapShown = previewTap && preview ? preview(previewTap) : null;
 
   /**
@@ -315,14 +341,21 @@ export function GardenPlanner() {
       setFeedback(t("planner.onPath"));
       return false;
     }
-    // Free bed, pasting: neighbours are judged for the copy as it lands, not for a default planting at the tap.
-    const pastePlant = template && isFreeBed(bed) ? plantMap.get(plantId) : undefined;
-    const pasted = pastePlant && template ? pastedPlanting(bed, { x, y }, template, pastePlant) : null;
-    if (pastePlant && !pasted) {
-      setFeedback(t("planner.noRoomHere"));
-      return false;
+    // Free bed: neighbours are judged for the planting as it lands (turned, too tight), as the preview shows it.
+    let landing: Rect | undefined;
+    if (isFreeBed(bed)) {
+      const plant = plantMap.get(plantId);
+      if (!plant) return false;
+      const got = template
+        ? previewPaste(bed, { x, y }, template, plant, turned)
+        : previewPlace(bed, { x, y }, { cellX: 0, cellY: 0, plantId }, plant, turned);
+      if (!got.fits) {
+        setFeedback(t("planner.noRoomHere"));
+        return false;
+      }
+      landing = rectOf(got.planting);
     }
-    const result = validatePlacement(plantId, x, y, bed, plantMap, gridCellSizeCm, pasted ? rectOf(pasted) : undefined);
+    const result = validatePlacement(plantId, x, y, bed, plantMap, gridCellSizeCm, landing);
     const error = result.issues.find((i) => i.severity === "error");
     if (error) {
       setFeedback(t(error.messageKey, resolveParams(error.messageParams)));
@@ -335,8 +368,8 @@ export function GardenPlanner() {
       const plant = plantMap.get(plantId);
       if (!plant) return false;
       const done = template
-        ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant) !== null
-        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId }, plant);
+        ? useStore.getState().pasteBlock(gid, bed.id, { x, y }, template, plant, turned) !== null
+        : placeBlock(gid, bed.id, { cellX: x, cellY: y, plantId }, plant, turned);
       if (!done) {
         setFeedback(t("planner.noRoomHere"));
         return false;
@@ -367,7 +400,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast]);
+  }, [activeGardenId, plantMap, gridCellSizeCm, setCell, placeBlock, pushUndo, t, resolveParams, setFeedback, toast, turned]);
 
   /**
    * Mobile: keep the selected cell visible between the top bar and the sheet.
@@ -450,6 +483,45 @@ export function GardenPlanner() {
     }
     return true;
   }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell]);
+
+  /**
+   * Free beds, tap or click: moves `source` to the tapped cell as the preview shows it (turned on
+   * request, too tight within the limit) in one undoable step; false when refused.
+   */
+  const moveBlockAt = useCallback((bed: Bed, source: CellPlanting, tap: CellPos): boolean => {
+    const plant = plantMap.get(source.plantId);
+    if (!activeGardenId || !plant) return false;
+    const got = movedPlanting(bed, source, tap, plant, turned);
+    if (!got.fits) {
+      setFeedback(t("planner.moveNoFit"));
+      return false;
+    }
+    const landing = got.planting;
+    const others = { ...bed, cells: bed.cells.filter((c) => c !== source) };
+    const result = validatePlacement(source.plantId, landing.cellX, landing.cellY, others, plantMap, gridCellSizeCm, rectOf(landing));
+    const error = result.issues.find((i) => i.severity === "error");
+    if (error) {
+      setFeedback(t(error.messageKey, resolveParams(error.messageParams)));
+      return false;
+    }
+    const gid = activeGardenId;
+    setMovingKey(null);
+    const moved = useStore.getState().moveBlock(gid, bed.id, { x: source.cellX, y: source.cellY }, tap, plant, turned);
+    if (!moved) return false;
+    const revert = () => { useStore.getState().replaceBlock(gid, bed.id, { x: moved.cellX, y: moved.cellY }, source, moved); };
+    pushUndo({ label: "move", undo: revert });
+    setInspectKey(`${moved.cellX}-${moved.cellY}`);
+    setSheetOpen(true);
+    revealCell(moved.cellX, moved.cellY);
+    const neighbour = result.issues.find((i) => i.type === "antagonist" && i.messageKey === "validation.antagonistDirect");
+    if (neighbour) {
+      toast(t(neighbour.messageKey, resolveParams(neighbour.messageParams)), "warning", { action: { label: t("common.undo"), onClick: revert } });
+      setFeedback(null);
+    } else {
+      setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
+    }
+    return true;
+  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, turned]);
 
   /** Free beds, mouse: a handle drag ends; the rect is already clamped to what fits. */
   const handleResizeBlock = useCallback((at: CellPos, rect: Rect) => {
@@ -554,13 +626,18 @@ export function GardenPlanner() {
       const from = parseCellKey(movingKey);
       if (!from) { setMovingKey(null); return; }
       if (isFreeBed(bed)) {
-        // Free bed: the tapped cell (also one under a planting) becomes the planting's middle (a row's start along it).
+        // Free bed: the tapped cell (also one under a planting) becomes the planting's middle (a row's start along it),
+        // turned on request and too tight within the limit. Landing where it stands, unchanged: move mode ends.
         const moveTo = (at: CellPos) => {
-          const to = anchorMoveTarget(bed, from, at);
-          const refusal = moveRefusal(bed, from, to, movingCell ? plantMap.get(movingCell.plantId) : undefined);
-          if (refusal === "same" || refusal === "empty") setMovingKey(null);
-          else if (refusal) setFeedback(t("planner.moveNoFit"));
-          else moveAt(bed, from, to);
+          const plant = movingCell ? plantMap.get(movingCell.plantId) : undefined;
+          if (!movingCell || !plant) { setMovingKey(null); return; }
+          const got = movedPlanting(bed, movingCell, at, plant, turned);
+          const r = rectOf(got.planting), own = rectOf(movingCell);
+          // A square single turned onto itself looks the same: no move either.
+          const unchanged = got.fits && r.x === own.x && r.y === own.y && r.w === own.w && r.h === own.h
+            && ((got.planting.rowDir ?? "length") === (movingCell.rowDir ?? "length") || (kindOf(movingCell) === "single" && r.w === r.h));
+          if (unchanged) setMovingKey(null);
+          else moveBlockAt(bed, movingCell, at);
         };
         if (pointerFine) moveTo({ x: tapX, y: tapY });
         else tapTwice({ x: tapX, y: tapY }, moveTo);
@@ -670,10 +747,38 @@ export function GardenPlanner() {
     revealGrid();
   }, [openBed, plantMap, t, revealGrid, setPasteOn, setPathMode, setMovingKey, setInspectKey, setFeedback, setPlacingPlant, setSheetOpen]);
 
+  const toggleTurn = useCallback(() => setTurned((v) => !v), [setTurned]);
+
   const copyAndPaste = useCallback(() => startPaste(copySelected()), [startPaste, copySelected]);
 
   // --- DnD ---------------------------------------------------------------
   // Two kinds of drag: a plant from the palette (placing) and a planting in the bed (kind "cell", moving).
+  /**
+   * Free beds: the tap a planting dragged with the mouse stands for, from its grab point (blockDragTarget, the
+   * top-left it lands on) turned into the tap of a move (dragTap). Null outside the bed or for anything else.
+   */
+  const blockDragTapOf = (event: DragMoveEvent | DragEndEvent): CellPos | null => {
+    const data = event.active.data.current;
+    const bed = openBed;
+    const cellPx = data?.cellPx as number | undefined;
+    if (data?.kind !== "cell" || !bed || !isFreeBed(bed) || !cellPx) return null;
+    const start = event.activatorEvent;
+    const initial = event.active.rect.current.initial;
+    if (!(start instanceof MouseEvent) || !initial) return null;
+    const from = { x: data.x as number, y: data.y as number };
+    const source = bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y);
+    if (!source) return null;
+    const { w, h } = data as { w: number; h: number };
+    const to = blockDragTarget({ ...from, w, h }, bed, blockOrigin(initial), cellPx, { x: start.clientX, y: start.clientY }, event.delta);
+    return to ? dragTap(to, source) : null;
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    if (event.active.data.current?.kind !== "cell") return;
+    const next = blockDragTapOf(event);
+    setBlockDragTap((prev) => (prev?.x === next?.x && prev?.y === next?.y ? prev : next));
+  };
+
   const handleDragStart = (event: DragStartEvent) => {
     const data = event.active.data.current;
     const plantId = data?.plantId as string | undefined;
@@ -707,6 +812,7 @@ export function GardenPlanner() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragPlant(null);
+    setBlockDragTap(null);
     const { active, over } = event;
     if (active.data.current?.kind === "cell") {
       const bed = openBed;
@@ -714,25 +820,29 @@ export function GardenPlanner() {
         setMovingKey(null);
         return;
       }
+      // Free bed: lands like a move tapped there (M), turned on request, too tight within the limit;
+      // released outside the bed it cancels quietly, on itself unchanged nothing happens.
+      if (isFreeBed(bed) && active.data.current.cellPx) {
+        const tap = blockDragTapOf(event);
+        const source = bed.cells.find((c) => c.cellX === active.data.current?.x && c.cellY === active.data.current?.y);
+        const plant = source ? plantMap.get(source.plantId) : undefined;
+        if (!tap || !source || !plant) { setMovingKey(null); return; }
+        // Dropped on its own place unturned (a click that wobbled a few pixels): nothing happens, not even a regrow.
+        const home = dragTap({ x: source.cellX, y: source.cellY }, source);
+        if (!turned && tap.x === home.x && tap.y === home.y) { setMovingKey(null); return; }
+        const got = movedPlanting(bed, source, tap, plant, turned);
+        const r = rectOf(got.planting), own = rectOf(source);
+        const unchanged = got.fits && r.x === own.x && r.y === own.y && r.w === own.w && r.h === own.h
+          && ((got.planting.rowDir ?? "length") === (source.rowDir ?? "length") || (kindOf(source) === "single" && r.w === r.h));
+        if (unchanged) setMovingKey(null);
+        else if (!moveBlockAt(bed, source, tap)) setMovingKey(null);
+        return;
+      }
+      // Grid bed: the cell under the pointer.
       const from = { x: active.data.current.x as number, y: active.data.current.y as number };
       const target = over?.data.current;
-      let to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
-      // A free-bed block lands by its grab point: the cell under the pointer minus the cell it was held by.
-      const cellPx = active.data.current.cellPx as number | undefined;
-      if (cellPx && isFreeBed(bed)) {
-        const start = event.activatorEvent;
-        const initial = active.rect.current.initial;
-        to = null;
-        if (start instanceof MouseEvent && initial) {
-          const origin = blockOrigin(initial);
-          const grab = { x: start.clientX, y: start.clientY };
-          // Released outside the bed: cancel quietly (null). Inside, a target that does not fit gets a hint.
-          const { w, h } = active.data.current as { w: number; h: number };
-          to = blockDragTarget({ ...from, w, h }, bed, origin, cellPx, grab, event.delta);
-        }
-      }
-      const dragged = isFreeBed(bed) ? bed.cells.find((c) => c.cellX === from.x && c.cellY === from.y) : undefined;
-      const outcome = moveDropOutcome(bed, from, to, dragged ? plantMap.get(dragged.plantId) : undefined);
+      const to = target && target.bedId === bed.id ? { x: target.x as number, y: target.y as number } : null;
+      const outcome = moveDropOutcome(bed, from, to);
       if (outcome === "move" && to) {
         moveAt(bed, from, to);
         return;
@@ -770,6 +880,7 @@ export function GardenPlanner() {
 
   const handleDragCancel = () => {
     setActiveDragPlant(null);
+    setBlockDragTap(null);
     setMovingKey(null);
   };
 
@@ -857,6 +968,13 @@ export function GardenPlanner() {
           e.preventDefault();
           startMove();
         }
+      }
+      // R turns the planting being placed, pasted or moved in a free bed (its preview and what gets set).
+      if (!typing && target?.tagName !== "SELECT" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+        && e.key.toLowerCase() === "r" && !document.querySelector("dialog[open]")
+        && openBed && isFreeBed(openBed) && !pathMode && (placingPlant || movingKey)) {
+        e.preventDefault();
+        setTurned((v) => !v);
       }
       // Ctrl/Cmd+C copies the selected planting (selected text stays the browser's), Ctrl/Cmd+V pastes it.
       // Not with Shift (Ctrl+Shift+C is the browser's) and not on key repeat.
@@ -1118,7 +1236,7 @@ export function GardenPlanner() {
     );
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
+    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={handleDragStart} onDragMove={handleDragMove} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
       <div>
         {/* Mobile bed view: the top bar already names the page; every pixel goes to the bed. */}
         <div className={openBed ? "max-md:hidden" : undefined}>
@@ -1194,8 +1312,10 @@ export function GardenPlanner() {
                 onRotate={handleRotate}
                 pathCorner={pathCorner}
                 preview={preview}
-                previewAt={previewTap}
-                previewHint={tapShown ? (tapShown.fits ? "again" : "noFit") : null}
+                previewAt={dragFromBed ? blockDragTap : previewTap}
+                previewHint={tapShown ? (tapShown.fits ? (tapShown.tight ? "tight" : "again") : "noFit") : null}
+                onTurn={pathMode ? undefined : toggleTurn}
+                turned={turned}
                 onBack={closeBed}
                 onStopMode={() => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); }}
                 onSelectCell={(x, y) => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setInspectKey(`${x}-${y}`); setSheetOpen(true); revealCell(x, y); }}
@@ -1363,7 +1483,8 @@ export function GardenPlanner() {
 
         {/* A planting dragged in the bed lands where it is dropped: no animation back to its old cell. */}
         <DragOverlay dropAnimation={draggingFromBed ? null : undefined} modifiers={freeBedOpen && !draggingFromBed ? [centreOnPointer] : [snapBlockDrag]}>
-          {activeDragPlant && dragBlockSize ? (
+          {/* Free beds: the grid preview is the result (dragTap); a second preview at the pointer only disagrees with it. */}
+          {draggingFromBed && freeBedOpen ? null : activeDragPlant && dragBlockSize ? (
             <div
               data-drag-preview
               className="flex items-center justify-center rounded-md border-2 border-dashed border-garden-600 bg-garden-100/50 dark:border-garden-300 dark:bg-garden-500/20"

@@ -1,4 +1,4 @@
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { anchorTopLeft, fitsPlanting, kindOf, rectOf, shiftIntoBed, type PlantingPreview } from "@/lib/blocks";
 
@@ -78,7 +78,7 @@ export function previewMove(bed: Bed, from: CellPos, tap: CellPos, plant: Spacin
   if (!src) return null;
   const to = anchorMoveTarget(bed, from, tap);
   const planting = { ...src, cellX: to.x, cellY: to.y };
-  return { planting, fits: fitsPlanting(bed, planting, plant, src) };
+  return { planting, fits: fitsPlanting(bed, planting, plant, src), tight: false };
 }
 
 /** The planting at `from` is a block of a free bed (has spans). */
@@ -127,4 +127,14 @@ export function blockDragTarget(
 /** Bed cell under a screen point, given a block at `from` drawn from `origin` (may lie outside the bed). */
 export function cellUnderPoint(from: CellPos, origin: { left: number; top: number }, cellPx: number, point: CellPos): CellPos {
   return { x: from.x + Math.floor((point.x - origin.left) / cellPx), y: from.y + Math.floor((point.y - origin.top) / cellPx) };
+}
+
+/**
+ * The tap whose anchor (`anchorTopLeft`) is `to`: a dragged planting dropped with its top-left at `to`
+ * lands like a move tapped there (a single's middle, a row's start along it, centred across).
+ */
+export function dragTap(to: CellPos, c: CellPlanting): CellPos {
+  const { w, h } = rectOf(c);
+  if (kindOf(c) === "single") return { x: to.x + Math.floor(w / 2), y: to.y + Math.floor(h / 2) };
+  return (c.rowDir ?? "length") === "length" ? { x: to.x + Math.floor(w / 2), y: to.y } : { x: to.x, y: to.y + Math.floor(h / 2) };
 }
