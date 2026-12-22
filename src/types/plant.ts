@@ -35,6 +35,13 @@ export interface Plant {
   harvestContinuous?: boolean;
   /** Nutrient demand (Stark-/Mittel-/Schwachzehrer, Bodenverbesserer). Missing: the family's group. Perennials have none. */
   feeder?: Feeder;
+  /**
+   * Standing time (Standzeit): 1 = annual, 2–20 years (then a hint to move it), "permanent" = a permanent crop.
+   * Missing: the catalogue value, else 365 days or more to harvest = permanent. Read through `standingOf`.
+   */
+  standingYears?: number | "permanent";
+  /** Standing year of the first harvest (1–5, 1 = in the planting year). Missing: the catalogue value, else 1. */
+  firstHarvestYear?: number;
   spacingCm: number;
   rowSpacingCm: number;
   sunRequirement: SunRequirement;
