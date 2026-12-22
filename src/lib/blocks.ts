@@ -611,6 +611,133 @@ export function clampRowResize(bed: Bed, c: CellPlanting, target: Rect, plant: S
   return best ?? own;
 }
 
+/** Smallest and largest size (cells, bed axes: W = spanX, H = spanY) a planting may be given by hand. */
+export interface BlockSizeLimits {
+  minW: number;
+  maxW: number;
+  minH: number;
+  maxH: number;
+}
+
+/**
+ * How small and large a planting may be made by hand: each side down to the tight limit
+ * (`minTightSpan`), a row's length down to its minimum; upwards only the bed limits it (a larger
+ * variety may get more room). A planting already below a limit keeps its own size as that bound.
+ */
+export function blockSizeLimits(c: CellPlanting, plant: Spacing, cellSizeCm: number): BlockSizeLimits {
+  const need = footprint(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  const lo = (n: number, cur: number) => Math.min(cur, minTightSpan(n, cellSizeCm));
+  if (kindOf(c) === "single") return { minW: lo(need.w, w), maxW: Infinity, minH: lo(need.h, h), maxH: Infinity };
+  const minLen = Math.min(rowLengthCells(c), minLength(c, plant, cellSizeCm));
+  return dirOf(c) === "length"
+    ? { minW: lo(need.w, w), maxW: Infinity, minH: minLen, maxH: Infinity }
+    : { minW: minLen, maxW: Infinity, minH: lo(need.h, h), maxH: Infinity };
+}
+
+const withRect = (c: CellPlanting, r: Rect): CellPlanting => ({ ...c, cellX: r.x, cellY: r.y, spanX: r.w, spanY: r.h });
+
+/**
+ * The resize a handle drag towards `target` may really do: every edge as close to the target as
+ * possible, walking back towards its own place, within `blockSizeLimits` and only where
+ * `fitsPlanting` holds; ties go to the larger rect. When nothing fits, the planting's own rect.
+ */
+export function clampBlockResize(bed: Bed, c: CellPlanting, to: Rect, plant: Spacing): Rect {
+  const own = rectOf(c);
+  // Edges beyond the bed never fit: cut the target to it first (the walk would else be huge, now
+  // that there is no upper bound). The order of the candidates stays the same.
+  const cut = (v: number, room: number) => Math.max(0, Math.min(room, v));
+  const x0t = cut(to.x, bed.width), y0t = cut(to.y, bed.height);
+  const target = { x: x0t, y: y0t, w: cut(to.x + to.w, bed.width) - x0t, h: cut(to.y + to.h, bed.height) - y0t };
+  const lim = blockSizeLimits(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+  let best: Rect | null = null;
+  let bestScore = Infinity;
+  for (const x0 of walkBack(target.x, own.x)) for (const x1 of walkBack(target.x + target.w, own.x + own.w)) {
+    const w = x1 - x0;
+    if (w < lim.minW || w > lim.maxW) continue;
+    for (const y0 of walkBack(target.y, own.y)) for (const y1 of walkBack(target.y + target.h, own.y + own.h)) {
+      const h = y1 - y0;
+      if (h < lim.minH || h > lim.maxH) continue;
+      const score = (Math.abs(x0 - target.x) + Math.abs(x1 - target.x - target.w) + Math.abs(y0 - target.y) + Math.abs(y1 - target.y - target.h)) * 1e6 - w * h;
+      if (score >= bestScore) continue;
+      const rect = { x: x0, y: y0, w, h };
+      if (!fitsPlanting(bed, withRect(c, rect), plant, c)) continue;
+      best = rect;
+      bestScore = score;
+    }
+  }
+  return best ?? own;
+}
+
+/**
+ * The rect for a size typed in the inspector (`w` × `h` cells, first brought within
+ * `blockSizeLimits` and the bed): about the old middle, else as close to it as is free, always
+ * covering the old rect when growing and inside it when shrinking; on a tie the top-left stays.
+ * Null if no such place is free.
+ */
+export function sizedRect(bed: Bed, c: CellPlanting, w: number, h: number, plant: Spacing): Rect | null {
+  const own = rectOf(c);
+  const lim = blockSizeLimits(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+  const W = Math.max(1, Math.min(bed.width, lim.maxW, Math.max(lim.minW, w)));
+  const H = Math.max(1, Math.min(bed.height, lim.maxH, Math.max(lim.minH, h)));
+  const span = (o: number, ow: number, n: number, room: number) => {
+    const [a, b] = n >= ow ? [o + ow - n, o] : [o, o + ow - n];
+    return [Math.max(0, a), Math.min(room - n, b)];
+  };
+  const [xa, xb] = span(own.x, own.w, W, bed.width);
+  const [ya, yb] = span(own.y, own.h, H, bed.height);
+  const mid = { x: own.x + own.w / 2, y: own.y + own.h / 2 };
+  // Ties keep the top-left where it is if they can (the planting's key, so the inspector stays on it).
+  let best: { r: Rect; d: number } | null = null;
+  for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
+    const r = { x, y, w: W, h: H };
+    const d = (x + W / 2 - mid.x) ** 2 + (y + H / 2 - mid.y) ** 2 + (x === own.x && y === own.y ? -1e-6 : 0);
+    if (best && d >= best.d) continue;
+    if (fitsPlanting(bed, withRect(c, r), plant, c)) best = { r, d };
+  }
+  return best?.r ?? null;
+}
+
+/** The size a planting has from the plant's master data: a single its footprint, a row its width across at its own length. */
+export function needSpans(c: CellPlanting, plant: Spacing, cellSizeCm: number): { w: number; h: number } {
+  const need = footprint(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  if (kindOf(c) === "single") return need;
+  return dirOf(c) === "length" ? { w: need.w, h } : { w, h: need.h };
+}
+
+/** The planting has exactly the size from the master data (`needSpans`). */
+export function atNeedSize(c: CellPlanting, plant: Spacing, cellSizeCm: number): boolean {
+  const n = needSpans(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  return w === n.w && h === n.h;
+}
+
+/**
+ * The least a planting may be made by hand: each side down to the tight limit of what it needs
+ * (`minTightSpan`), a row only across (its length stays); never larger than it is now.
+ */
+export function minimumSpans(c: CellPlanting, plant: Spacing, cellSizeCm: number): { w: number; h: number } {
+  const need = footprint(c, plant, cellSizeCm);
+  const { w, h } = rectOf(c);
+  const lo = (n: number, cur: number) => Math.min(cur, minTightSpan(n, cellSizeCm));
+  if (kindOf(c) === "single") return { w: lo(need.w, w), h: lo(need.h, h) };
+  return dirOf(c) === "length" ? { w: lo(need.w, w), h } : { w, h: lo(need.h, h) };
+}
+
+/** Area in m² the planting could give up by shrinking to `minimumSpans`; 0 at or below it. */
+export function savableM2(c: CellPlanting, plant: Spacing, cellSizeCm: number): number {
+  const { w, h } = rectOf(c);
+  const m = minimumSpans(c, plant, cellSizeCm);
+  return Math.max(0, (w * h - m.w * m.h) * cellSizeCm * cellSizeCm) / 10000;
+}
+
+/** The rect for "Originalmaße": `needSpans` placed as a typed size (`sizedRect`); null if no such place is free. */
+export function needRect(bed: Bed, c: CellPlanting, plant: Spacing): Rect | null {
+  const n = needSpans(c, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+  return sizedRect(bed, c, n.w, n.h, plant);
+}
+
 /**
  * The rect for a row length typed in the inspector (`cells` along the row): the start
  * stays, the far end moves; too long stops at the edge or the next planting.
