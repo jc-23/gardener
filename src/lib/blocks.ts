@@ -267,25 +267,155 @@ function withPlantingBase(base: CellPlanting, plant: Spacing): CellPlanting {
   return base.perStation === undefined ? { ...plantingBase(plant), ...base } : base;
 }
 
+/** Share of a side a planting may lose when placed too tight, and the least it may always lose. */
+export const TIGHT_SHARE = 0.2;
+export const TIGHT_MIN_CM = 10;
+
+/** Smallest span (cells) a side that needs `need` cells may shrink to: 20 % less, at least 10 cm less, never below 1. */
+export function minTightSpan(need: number, cellSizeCm: number): number {
+  const loss = Math.max(Math.ceil(TIGHT_MIN_CM / cellSizeCm - EPS), Math.floor(need * TIGHT_SHARE + EPS));
+  return Math.max(1, need - loss);
+}
+
+/** The planting turned by 90 degrees: the other direction, spans swapped (as `rotatePlanting`, without a position). */
+export function turnedPlanting(c: CellPlanting): CellPlanting {
+  const { w, h } = rectOf(c);
+  return { ...c, rowDir: dirOf(c) === "length" ? "width" : "length", spanX: h, spanY: w };
+}
+
+/** A row cut to the bed along its direction; a single unchanged. */
+function rowCutToBed(bed: Pick<Bed, "width" | "height">, c: CellPlanting): CellPlanting {
+  if (kindOf(c) !== "row") return c;
+  const { w, h } = rectOf(c);
+  return dirOf(c) === "length" ? { ...c, spanX: w, spanY: Math.min(h, bed.height) } : { ...c, spanX: Math.min(w, bed.width), spanY: h };
+}
+
+/** Free cells of a bed (paths and plantings but `ignore` taken) as a summed-area table, cached per bed. */
+const freeTables = new WeakMap<Bed, WeakMap<object, Int32Array>>();
+const NO_IGNORE = {};
+function freeCheck(bed: Bed, ignore?: CellPlanting): (r: Rect) => boolean {
+  const W = bed.width, H = bed.height;
+  let perBed = freeTables.get(bed);
+  if (!perBed) freeTables.set(bed, (perBed = new WeakMap()));
+  const key = ignore ?? NO_IGNORE;
+  let sum = perBed.get(key);
+  if (!sum) {
+    const taken = new Uint8Array(W * H);
+    const mark = (r: Rect) => {
+      for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++)
+        for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) taken[y * W + x] = 1;
+    };
+    for (const c of bed.cells) if (c !== ignore) mark(rectOf(c));
+    for (const k of bed.paths ?? []) {
+      const [px, py] = k.split("-").map(Number);
+      mark({ x: px, y: py, w: 1, h: 1 });
+    }
+    sum = new Int32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        sum[(y + 1) * (W + 1) + x + 1] = taken[y * W + x] + sum[y * (W + 1) + x + 1] + sum[(y + 1) * (W + 1) + x] - sum[y * (W + 1) + x];
+    perBed.set(key, sum);
+  }
+  const t = sum;
+  return (r) => {
+    if (r.w < 1 || r.h < 1 || r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H) return false;
+    const a = r.y * (W + 1) + r.x, b = r.y * (W + 1) + r.x + r.w;
+    const c = (r.y + r.h) * (W + 1) + r.x, d = (r.y + r.h) * (W + 1) + r.x + r.w;
+    return t[d] - t[b] - t[c] + t[a] === 0;
+  };
+}
+
 /**
- * A new planting tapped at `tap`: kind from the base, else a single; rows along the length. A row
- * is 1 m long, shortened down to its minimum length until it fits; null if nothing fits.
+ * Where `desired` (kind, direction and spans) lands when placed at `tap` (`ignore`: the planting
+ * itself when it moves). Full size, anchored at the tap and snapped into the bed, if it fits there.
+ * Else as large as it may be placed too tight: each side of a single, the width across a row,
+ * down to `minTightSpan` of what it needs, within the full rect; the largest area wins, then the
+ * one closest to the full rect's middle. Else the full rect, marked as not fitting.
  */
-export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing): CellPlanting | null {
+export function fitAt(
+  bed: Bed, tap: { x: number; y: number }, desired: CellPlanting, plant: Spacing, ignore?: CellPlanting,
+): PlantingPreview {
+  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
+  const kind = kindOf(desired);
+  const rowDir = dirOf(desired);
+  const { w, h } = rectOf(desired);
+  const at = anchorTopLeft({ w, h }, kind, rowDir, tap);
+  const full = snapped(bed, { ...desired, kind, rowDir, cellX: at.x, cellY: at.y, spanX: w, spanY: h });
+  const tightOf = (c: CellPlanting) => tooTight(c, plant, cs) !== null;
+  const free = freeCheck(bed, ignore);
+  if (free(rectOf(full))) return { planting: full, fits: true, tight: tightOf(full) };
+  const need = footprint(full, plant, cs);
+  const single = kind === "single";
+  const minW = single || rowDir === "length" ? Math.min(w, minTightSpan(need.w, cs)) : w;
+  const minH = single || rowDir === "width" ? Math.min(h, minTightSpan(need.h, cs)) : h;
+  const f = rectOf(full);
+  const mid = { x: f.x + f.w / 2, y: f.y + f.h / 2 };
+  // Positions covering the tapped cell (a row keeps its place along its length).
+  const coverX = (ww: number) => (single || rowDir === "length"
+    ? [Math.max(0, tap.x - ww + 1), Math.min(tap.x, bed.width - ww)] : [f.x, f.x]);
+  const coverY = (hh: number) => (single || rowDir === "width"
+    ? [Math.max(0, tap.y - hh + 1), Math.min(tap.y, bed.height - hh)] : [f.y, f.y]);
+  // A tight gap: no full-size planting covers the tap anywhere. Only there may the smaller one sit off the
+  // full rect (a tap off the gap's middle); elsewhere it stays inside it, so it is never shrunk to dodge.
+  const [fx0, fx1] = coverX(w), [fy0, fy1] = coverY(h);
+  let gap = true;
+  for (let x = fx0; gap && x <= fx1; x++) for (let y = fy0; gap && y <= fy1; y++) if (free({ x, y, w, h })) gap = false;
+  const xs = (ww: number) => (gap ? coverX(ww) : [f.x, f.x + w - ww]);
+  const ys = (hh: number) => (gap ? coverY(hh) : [f.y, f.y + h - hh]);
+  let best: { c: CellPlanting; area: number; dist: number } | null = null;
+  for (let ww = w; ww >= minW; ww--) {
+    for (let hh = h; hh >= minH; hh--) {
+      const area = ww * hh;
+      if ((ww === w && hh === h) || (best && area < best.area)) continue;
+      const [x0, x1] = xs(ww), [y0, y1] = ys(hh);
+      for (let x = x0; x <= x1; x++) {
+        for (let y = y0; y <= y1; y++) {
+          if (!free({ x, y, w: ww, h: hh })) continue;
+          const dist = (x + ww / 2 - mid.x) ** 2 + (y + hh / 2 - mid.y) ** 2;
+          if (!best || area > best.area || dist < best.dist) best = { c: atRect(full, { x, y, w: ww, h: hh }), area, dist };
+        }
+      }
+    }
+  }
+  return best ? { planting: best.c, fits: true, tight: tightOf(best.c) } : { planting: full, fits: false, tight: false };
+}
+
+/** The desired single for a new planting of `plant`: its footprint, turned on request. */
+function newSingle(bed: Bed, given: CellPlanting, plant: Spacing, turn: boolean): CellPlanting {
+  const base = withPlantingBase(given, plant);
+  const fp = footprint({ ...base, kind: "single", rowDir: "length" }, plant, bed.cellSizeCm ?? FREE_CELL_CM);
+  const c: CellPlanting = { ...base, kind: "single", rowDir: "length", spanX: fp.w, spanY: fp.h };
+  return turn ? turnedPlanting(c) : c;
+}
+
+/**
+ * A new planting tapped at `tap`: kind from the base, else a single (see `fitAt`, turned on
+ * request); rows along the length (across when turned). A row is 1 m long, shortened down to
+ * its minimum length until it fits; if no length fits at full width, as long as possible too
+ * tight across (see `fitAt`); null if nothing fits.
+ */
+export function newPlanting(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): CellPlanting | null {
   const base = withPlantingBase(given, plant);
   const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const kind = base.kind ?? NEW_PLANTING_KIND;
-  const rowDir: RowDir = "length";
-  const fp = footprint({ ...base, kind, rowDir }, plant, cs);
   if (kind === "single") {
-    const at = anchorTopLeft(fp, kind, rowDir, tap);
-    const c = snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: fp.h });
-    return fitsPlanting(bed, c, plant) ? c : null;
+    const got = fitAt(bed, tap, newSingle(bed, given, plant, turn), plant);
+    return got.fits ? got.planting : null;
   }
+  const rowDir: RowDir = turn ? "width" : "length";
+  const fp = footprint({ ...base, kind, rowDir: "length" }, plant, cs);
   const len = Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
-  const at = anchorTopLeft({ w: fp.w, h: len }, kind, rowDir, tap);
-  const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: len };
-  return rowFit(bed, c, len, plant, fp.h);
+  const spans = rowDir === "length" ? { w: fp.w, h: len } : { w: len, h: fp.w };
+  const at = anchorTopLeft(spans, kind, rowDir, tap);
+  const c: CellPlanting = { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: spans.w, spanY: spans.h };
+  const full = rowFit(bed, c, len, plant, fp.h);
+  if (full) return full;
+  const room = rowDir === "length" ? bed.height : bed.width;
+  for (let l = Math.min(len, room); l >= Math.max(1, Math.min(fp.h, room)); l--) {
+    const got = fitAt(bed, tap, withLength(c, l), plant);
+    if (got.fits) return got.planting;
+  }
+  return null;
 }
 
 /**
@@ -304,55 +434,74 @@ function rowFit(bed: Bed, c: CellPlanting, len: number, plant: Spacing, min: num
 }
 
 /**
- * A copy of `template` placed at `tap`, all but the position kept: same kind, direction and spans.
- * Snapped into the bed; a row longer than the bed is cut to it. Never shortened to dodge a
- * neighbour: on an occupied spot or a path the result says it does not fit.
+ * `desired` placed at `tap` as `fitAt`; a row that does not fit at full length is shortened at its far
+ * end, down to its minimum length: full width at the longest length that fits first, only then too
+ * tight across (again as long as possible). Else the full rect, marked as not fitting.
  */
-function pasteAt(bed: Bed, tap: { x: number; y: number }, template: CellPlanting): CellPlanting {
-  const kind = kindOf(template);
-  const rowDir = dirOf(template);
-  const { w, h } = rectOf(template);
-  const sized = kind === "row" && rowDir === "length" ? { w, h: Math.min(h, bed.height) }
-    : kind === "row" ? { w: Math.min(w, bed.width), h } : { w, h };
-  const at = anchorTopLeft(sized, kind, rowDir, tap);
-  return snapped(bed, { ...template, cellX: at.x, cellY: at.y, spanX: sized.w, spanY: sized.h });
+function fitShortened(bed: Bed, tap: { x: number; y: number }, desired: CellPlanting, plant: Spacing, ignore?: CellPlanting): PlantingPreview {
+  const first = fitAt(bed, tap, desired, plant, ignore);
+  if (kindOf(desired) !== "row" || (first.fits && !first.tight)) return first;
+  const len = rowLengthCells(desired);
+  const min = Math.min(len, minLength(desired, plant, bed.cellSizeCm ?? FREE_CELL_CM));
+  let tight: PlantingPreview | null = first.fits ? first : null;
+  for (let l = len - 1; l >= Math.max(1, min); l--) {
+    const got = fitAt(bed, tap, withLength(desired, l), plant, ignore);
+    if (got.fits && !got.tight) return got;
+    if (got.fits && !tight) tight = got;
+  }
+  return tight ?? first;
 }
 
-/** The pasted copy of `template` at `tap` (see `pasteAt`), or null if it does not fit there. */
-export function pastedPlanting(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing): CellPlanting | null {
-  const c = pasteAt(bed, tap, template);
-  return fitsPlanting(bed, c, plant) ? c : null;
+/**
+ * Preview for pasting a copy of `template` at `tap`: all but the position kept (turned on request),
+ * its size too (a tight or enlarged planting stays so); a row longer than the bed cut to it, then
+ * placed as `fitShortened` (smaller, down to the plant's tight limit, only where its size does not fit).
+ */
+export function previewPaste(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing, turn = false): PlantingPreview {
+  const turned = turn ? turnedPlanting(template) : template;
+  return fitShortened(bed, tap, rowCutToBed(bed, turned), plant);
 }
 
-/** Preview for pasting at `tap`: the copy where it would land, and whether it fits there. */
-export function previewPaste(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing): PlantingPreview {
-  const c = pasteAt(bed, tap, template);
-  return { planting: c, fits: fitsPlanting(bed, c, plant) };
+/** The pasted copy of `template` at `tap` (see `previewPaste`), or null if it does not fit there. */
+export function pastedPlanting(bed: Bed, tap: { x: number; y: number }, template: CellPlanting, plant: Spacing, turn = false): CellPlanting | null {
+  const got = previewPaste(bed, tap, template, plant, turn);
+  return got.fits ? got.planting : null;
 }
 
-/** A planting as it would look before placing it at `tap`, and whether it fits there. */
+/**
+ * Preview for moving `src` to `tap` (turned on request; `src` is no obstacle): as a pasted copy, so it
+ * keeps its size where that fits and is set smaller (a row shortened) only where it does not.
+ */
+export function movedPlanting(bed: Bed, src: CellPlanting, tap: { x: number; y: number }, plant: Spacing, turn = false): PlantingPreview {
+  const turned = turn ? turnedPlanting(src) : src;
+  return fitShortened(bed, tap, rowCutToBed(bed, turned), plant, src);
+}
+
+/** A planting as it would look before placing it at `tap`, whether it fits there, and whether it is too tight. */
 export interface PlantingPreview {
   planting: CellPlanting;
   fits: boolean;
+  tight: boolean;
 }
 
 /**
  * Preview for placing at `tap`: exactly what `newPlanting` creates; when nothing fits,
  * the planting in full size (row: start length) at the same anchor, marked as not fitting.
  */
-export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing): PlantingPreview {
-  const made = newPlanting(bed, tap, given, plant);
+export function previewPlace(bed: Bed, tap: { x: number; y: number }, given: CellPlanting, plant: Spacing, turn = false): PlantingPreview {
   const base = withPlantingBase(given, plant);
-  if (made) return { planting: made, fits: true };
-  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
   const kind = base.kind ?? NEW_PLANTING_KIND;
+  if (kind === "single") return fitAt(bed, tap, newSingle(bed, given, plant, turn), plant);
+  const made = newPlanting(bed, tap, given, plant, turn);
+  const cs = bed.cellSizeCm ?? FREE_CELL_CM;
+  if (made) return { planting: made, fits: true, tight: tooTight(made, plant, cs) !== null };
   const rowDir: RowDir = "length";
   const fp = footprint({ ...base, kind, rowDir }, plant, cs);
   // A red row starts at the tap (like one placed there) and ends at the bed edge at the latest.
   const start = Math.max(fp.h, Math.round(DEFAULT_ROW_CM / cs));
-  const h = kind === "single" ? fp.h : Math.max(1, Math.min(start, bed.height - tap.y));
+  const h = Math.max(1, Math.min(start, bed.height - tap.y));
   const at = anchorTopLeft({ w: fp.w, h }, kind, rowDir, tap);
-  return { planting: snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: h }), fits: false };
+  return { planting: snapped(bed, { ...base, kind, rowDir, cellX: at.x, cellY: at.y, spanX: fp.w, spanY: h }), fits: false, tight: false };
 }
 
 /** Turning changes something: always for a row (its direction), for a single only if its footprint is not square. */

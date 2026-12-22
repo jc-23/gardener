@@ -24,7 +24,7 @@ describe("placing a plant sown in stations", () => {
     const base = { cellX: 0, cellY: 0, plantId: "onion" };
     const made = newPlanting(free, { x: 5, y: 5 }, base, onionStations);
     expect(made).toMatchObject({ kind: "single", perStation: 5, stationSpacingCm: 30, stationRowSpacingCm: 30, spanX: 3, spanY: 3 });
-    expect(previewPlace(free, { x: 5, y: 5 }, base, onionStations)).toEqual({ planting: made, fits: true });
+    expect(previewPlace(free, { x: 5, y: 5 }, base, onionStations)).toEqual({ planting: made, fits: true, tight: false });
   });
 
   it("free bed, switch off: a single plant 10 × 30 cm without stations", () => {
