@@ -545,7 +545,9 @@
       "freezing",
       "canning",
       "drying"
-    ]
+    ],
+    "standingYears": 3,
+    "firstHarvestYear": 2
   },
   {
     "id": "raspberry",
@@ -574,7 +576,9 @@
     "preservationMethods": [
       "freezing",
       "canning"
-    ]
+    ],
+    "standingYears": "permanent",
+    "firstHarvestYear": 2
   },
   {
     "id": "blueberry",
@@ -604,7 +608,9 @@
     "preservationMethods": [
       "freezing",
       "drying"
-    ]
+    ],
+    "standingYears": "permanent",
+    "firstHarvestYear": 2
   },
   {
     "id": "basil",
@@ -770,7 +776,9 @@
       "isolationDistanceM": 100,
       "seedViabilityYears": 2
     },
-    "sowDepthCm": 1
+    "sowDepthCm": 1,
+    "standingYears": 3,
+    "firstHarvestYear": 1
   },
   {
     "id": "kale",
@@ -1419,7 +1427,9 @@
     "preservationMethods": [
       "drying",
       "freezing"
-    ]
+    ],
+    "standingYears": 3,
+    "firstHarvestYear": 1
   },
   {
     "id": "rosemary",
@@ -1458,7 +1468,9 @@
       "isolationDistanceM": 50,
       "seedViabilityYears": 2
     },
-    "sowDepthCm": 0.5
+    "sowDepthCm": 0.5,
+    "standingYears": "permanent",
+    "firstHarvestYear": 1
   },
   {
     "id": "thyme",
@@ -1496,7 +1508,9 @@
       "isolationDistanceM": 50,
       "seedViabilityYears": 3
     },
-    "sowDepthCm": 0
+    "sowDepthCm": 0,
+    "standingYears": 4,
+    "firstHarvestYear": 1
   },
   {
     "id": "currant",
@@ -1526,7 +1540,9 @@
     "preservationMethods": [
       "freezing",
       "canning"
-    ]
+    ],
+    "standingYears": "permanent",
+    "firstHarvestYear": 2
   },
   {
     "id": "gooseberry",
@@ -1555,7 +1571,9 @@
     "preservationMethods": [
       "canning",
       "freezing"
-    ]
+    ],
+    "standingYears": "permanent",
+    "firstHarvestYear": 2
   },
   {
     "id": "eggplant",
@@ -1718,7 +1736,9 @@
       "isolationDistanceM": 500,
       "seedViabilityYears": 3
     },
-    "plantDepthCm": 20
+    "plantDepthCm": 20,
+    "standingYears": "permanent",
+    "firstHarvestYear": 3
   },
   {
     "id": "pak_choi",
@@ -2032,7 +2052,9 @@
       "seedViabilityYears": 3
     },
     "harvestEndsAtFrost": false,
-    "sowDepthCm": 1.5
+    "sowDepthCm": 1.5,
+    "standingYears": 3,
+    "firstHarvestYear": 1
   },
   {
     "id": "garden_cress",
@@ -2105,7 +2127,9 @@
       "seedViabilityYears": 3
     },
     "harvestEndsAtFrost": false,
-    "sowDepthCm": 0.5
+    "sowDepthCm": 0.5,
+    "standingYears": 4,
+    "firstHarvestYear": 1
   },
   {
     "id": "clary_sage",
@@ -2235,7 +2259,9 @@
     "preservationMethods": [
       "drying"
     ],
-    "harvestEndsAtFrost": false
+    "harvestEndsAtFrost": false,
+    "standingYears": "permanent",
+    "firstHarvestYear": 1
   },
   {
     "id": "california_poppy",
@@ -2333,7 +2359,9 @@
       "freezing"
     ],
     "harvestEndsAtFrost": false,
-    "plantDepthCm": 3.0
+    "plantDepthCm": 3.0,
+    "standingYears": "permanent",
+    "firstHarvestYear": 2
   },
   {
     "id": "melon",
@@ -2482,7 +2510,9 @@
       "seedViabilityYears": 5
     },
     "harvestEndsAtFrost": false,
-    "sowDepthCm": 1.0
+    "sowDepthCm": 1.0,
+    "standingYears": 2,
+    "firstHarvestYear": 1
   },
   {
     "id": "leaf_lettuce",
