@@ -1,4 +1,5 @@
 import type { WeatherForecastItem } from "@/types/weather";
+import { expandGroups } from "@/lib/groupMembers";
 import type { Bed, GreenhouseConfig } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { addDays } from "date-fns";
@@ -144,7 +145,7 @@ export function frostRiskByBed(
     if (!frostReachesBed(bed, frost)) continue;
     const ids: string[] = [];
     const sequence = hasSuccession(bed);
-    for (const c of bed.cells) {
+    for (const c of expandGroups(bed, plantMap).cells) {
       const plant = plantMap.get(c.plantId);
       // Frost hardiness at harvest from the plant: hardy crops (leek, kale …) stay calm.
       if (!plant || ids.includes(plant.id) || !endsAtFrost(plant)) continue;
