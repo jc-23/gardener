@@ -281,6 +281,36 @@ test.describe("free bed on the desktop", () => {
     await expect(page.getByText(/passt hier nicht hin/)).toHaveCount(0);
   });
 
+  test("copy and paste: Ctrl+C on a row, Ctrl+V, two clicks set two identical rows, Escape ends", async ({ page }) => {
+    await seed(page);
+    await createFreeBed(page);
+    // A carrot row with a variety and a note, written straight into the store.
+    const bedId = await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("gardener-storage")!);
+      const bed = data.state.gardens[0].beds[0];
+      bed.cells = [{ cellX: 1, cellY: 1, plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8, variety: "Nantaise", notes: "dünn säen" }];
+      localStorage.setItem("gardener-storage", JSON.stringify(data));
+      return bed.id as string;
+    });
+    await page.goto(`/#/planner?bed=${bedId}`);
+    await page.reload();
+    await page.locator("[data-bed-grid] [data-block]").first().click();
+    await page.keyboard.press("Control+c");
+    await expect(page.getByText("Karotte kopiert")).toBeVisible();
+    await page.keyboard.press("Control+v");
+    await expect(page.getByText("Kopie von Karotte einfügen").first()).toBeVisible();
+    await cell(page, 6, 2).click();
+    await cell(page, 11, 12).click();
+    await page.keyboard.press("Escape");
+    await cell(page, 8, 20).click();
+    const fields = { plantId: "carrot", kind: "row", rowDir: "length", spanX: 3, spanY: 8, variety: "Nantaise", notes: "dünn säen" };
+    await expect.poll(async () => (await storedBed(page)).cells).toEqual([
+      { ...fields, cellX: 1, cellY: 1 },
+      { ...fields, cellX: 5, cellY: 2 },
+      { ...fields, cellX: 10, cellY: 12 },
+    ]);
+  });
+
   test("palette drag: the preview shows exactly where the drop lands, also after scrolling during the drag", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 600 });
     await seed(page);
