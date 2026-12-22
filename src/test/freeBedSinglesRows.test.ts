@@ -194,19 +194,21 @@ describe("switchKind", () => {
     expect(switchKind(bed, { ...rw, cellX: 0 }, potato, "single")).toMatchObject({ kind: "single", rowDir: "width", spanX: 7, spanY: 4 });
   });
 
-  it("single to row N-S, length = N-S extent", () => {
+  it("single to row N-S, at least 1 m long", () => {
     const cu = { cellX: 0, cellY: 0, plantId: "cucumber", kind: "single", rowDir: "length", spanX: 4, spanY: 10 } as CellPlanting;
     expect(switchKind(bed, cu, cucumber, "row")).toMatchObject({ kind: "row", rowDir: "length", cellX: 0, cellY: 0, spanX: 10, spanY: 10 });
   });
 
-  it("single to row uses at least the minimum length", () => {
+  it("single to row is at least 1 m long, also for a single lying across", () => {
     const cu = { cellX: 0, cellY: 0, plantId: "cucumber", kind: "single", rowDir: "width", spanX: 10, spanY: 4 } as CellPlanting;
-    expect(switchKind(bed, cu, { spacingCm: 60, rowSpacingCm: 40 } as Plant, "row")).toMatchObject({ spanX: 4, spanY: 6 });
+    expect(switchKind(bed, cu, { spacingCm: 60, rowSpacingCm: 40 } as Plant, "row")).toMatchObject({ rowDir: "length", spanX: 4, spanY: 10 });
   });
 
   it("returns null without room", () => {
     const cu = { cellX: 0, cellY: 0, plantId: "cucumber", kind: "single", rowDir: "length", spanX: 4, spanY: 10 } as CellPlanting;
-    const n = { cellX: 5, cellY: 0, plantId: "x", spanX: 2, spanY: 2 };
+    // Set too tight (30 cm wide) with a neighbour right beside it: not even one station of a row fits.
+    cu.spanX = 3;
+    const n = { cellX: 3, cellY: 0, plantId: "x", spanX: 2, spanY: 2 };
     expect(switchKind({ ...bed, cells: [cu, n] }, cu, cucumber, "row")).toBeNull();
   });
 });

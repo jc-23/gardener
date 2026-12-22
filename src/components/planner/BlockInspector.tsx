@@ -3,7 +3,7 @@ import { groupCountsText } from "./groupText";
 import { isGroup } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { RotateCcw, RotateCw, TriangleAlert } from "lucide-react";
+import { MoveHorizontal, MoveVertical, RotateCcw, RotateCw, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { Button } from "@/components/ui/Button";
@@ -112,9 +112,9 @@ interface Props {
 }
 
 /**
- * Inspector part for a planting of a free bed: single plant or row; a single shows
- * its size and turns, a row has its length in cm (the south or east end moves, too
- * much is clamped to what fits, with a hint) and its direction. Both: the clump field. The
+ * Inspector part for a planting of a free bed (also edits the draft of the next planting, see PlaceSettings):
+ * single plant or row, then a row's direction, then the sizes side by side with the hints below. A row's length
+ * moves its south or east end (too much is clamped to what fits, with a hint). Both: the clump field. The
  * plant count and a too-tight warning sit in the inspector header (blockCountText).
  */
 export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM, onResize, onRotate, onKind, onSpacing, shownHint, onSizeHint }: Props) {
@@ -259,20 +259,22 @@ export function BlockInspector({ bed, cell, plant, gridCellSizeCm = FREE_CELL_CM
         </>
       ) : (
         <>
-          {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
-          {minLine}
-          <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
-          {hintLine}
           <SegmentedControl
             label={t("planner.rowDirection")}
             value={alongNS ? "length" : "width"}
             onChange={(dir) => { if ((dir === "length") !== alongNS) onRotate(); }}
             fullWidth
             options={[
-              { value: "length", label: t("planner.dirLength") },
-              { value: "width", label: t("planner.dirWidth") },
+              { value: "length", label: t("planner.dirLength"), icon: MoveVertical },
+              { value: "width", label: t("planner.dirWidth"), icon: MoveHorizontal },
             ]}
           />
+          <div className={advanced ? "grid grid-cols-2 gap-3" : undefined}>
+            {advanced && sideField(alongNS ? "w" : "h", t("planner.blockWidth"))}
+            <NumberField label={t("planner.rowLength")} value={rowLengthCm} min={cellCm} max={toEdgeCm} step={cellCm} onCommit={resizeLength} />
+          </div>
+          {hintLine}
+          {minLine}
         </>
       )}
 
