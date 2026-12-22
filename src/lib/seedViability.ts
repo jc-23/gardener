@@ -3,6 +3,7 @@
  * perennial, and how long its seed typically stays viable. Used by the seed
  * inventory ("Keimprobe empfohlen") and the "Saatgut benötigt" list.
  */
+import { staysOverWinter } from "@/lib/standing";
 import type { Plant, PropagationKind } from "@/types/plant";
 import { viabilityYearsOf } from "@/lib/plantDepth";
 
@@ -14,14 +15,6 @@ const VEGETATIVE: Record<string, Exclude<PropagationKind, "seed">> = {
 };
 
 const KINDS: readonly PropagationKind[] = ["seed", "tubers", "cloves", "other"];
-
-/** Fruit that is sown every year (all other fruit stays for years). */
-const ANNUAL_FRUIT = new Set(["melon"]);
-
-/** Plants that stay in the bed for years once established. */
-const PERENNIAL = new Set([
-  "strawberry", "raspberry", "blueberry", "currant", "gooseberry", "asparagus", "rosemary", "thyme", "mint", "chives", "sage", "herb_fennel", "nettle", "rhubarb",
-]);
 
 export type Propagation = "seed" | "vegetative";
 
@@ -36,17 +29,12 @@ export function propagation(plant: Pick<Plant, "id" | "propagation"> | undefined
   return propagationKind(plant) === "seed" ? "seed" : "vegetative";
 }
 
-export function isPerennial(plant: Pick<Plant, "id" | "category"> | undefined): boolean {
-  if (!plant) return false;
-  return (plant.category === "fruit" && !ANNUAL_FRUIT.has(plant.id)) || plant.category === "berry" || PERENNIAL.has(plant.id);
-}
-
 /**
  * Whether a planted crop needs new seed or planting stock next season.
  * Perennials are already in the ground; they are not on the shopping list.
  */
-export function needsNewStock(plant: Pick<Plant, "id" | "category"> | undefined): boolean {
-  return Boolean(plant) && !isPerennial(plant);
+export function needsNewStock(plant: Pick<Plant, "id" | "harvestDaysMax" | "standingYears" | "firstHarvestYear"> | undefined): boolean {
+  return Boolean(plant) && !staysOverWinter(plant);
 }
 
 export type ViabilityStatus = "good" | "lastYear" | "testRecommended" | "notApplicable";
