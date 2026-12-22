@@ -646,6 +646,29 @@
       "dateOrder": "Das Datum passt nicht zur Reihenfolge der Kulturen",
       "moreCrops_one": "{{count}} weitere Kultur",
       "moreCrops_other": "{{count}} weitere Kulturen"
+    },
+    "group": {
+      "milpa": "Milpa-Beet",
+      "roles": {
+        "corn": "Mais",
+        "bean": "Bohne",
+        "squash": "Kürbis"
+      },
+      "plant": "Pflanze",
+      "delay": "Versatz (Tage)",
+      "addSquash": "Weitere Kürbissorte",
+      "removeMember": "Entfernen",
+      "adjust": "Anpassen",
+      "reset": "Standardwerte",
+      "standard": "Standard {{value}}",
+      "sizeFrom": "ab {{cm}} cm",
+      "tooSmall": "Passt nicht ins Beet: braucht mindestens {{w}} × {{h}} cm",
+      "settings": {
+        "cornInRowCm": "Mais in der Reihe (cm)",
+        "cornRowsCm": "Abstand der Maisreihen (cm)",
+        "beansPerCorn": "Bohnen je Mais",
+        "squashCm": "Abstand der Kürbisse (cm)"
+      }
     }
   },
   "plants": {

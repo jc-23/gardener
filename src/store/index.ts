@@ -21,7 +21,7 @@ import type { Plant } from "@/types/plant";
 import { isPerennial } from "@/lib/season";
 import { toDate } from "@/lib/format";
 import plantsData from "@/data/plants.json";
-import { standing } from "@/lib/sequence";
+import { plantingSpan } from "@/lib/sequence";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
 
 export type AppStore = SettingsSlice & GardenSlice & TaskSlice & HarvestSlice & JournalSlice & WeatherSlice & CustomPlantsSlice & ExpenseSlice & SeedSlice & SoilSlice & PestSlice & WaterSlice & LivestockSlice & PantrySlice & {
@@ -60,7 +60,7 @@ function standsIntoNextYear(season: string, bed: Bed, plants: Map<string, Plant>
     const plant = plants.get(c.plantId);
     if (plant && isPerennial(plant)) return !c.clearedDate || (toDate(c.clearedDate)?.getTime() ?? Infinity) >= yearEnd;
     if (!c.plantedDate) return false;
-    const end = standing(c, plants.get(c.plantId), ctx).end;
+    const end = plantingSpan(c, plants, ctx).end;
     return !end || end.getTime() > yearEnd;
   };
 }
