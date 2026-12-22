@@ -2,7 +2,7 @@ import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting, EnvironmentType } from "@/types/garden";
 import {
   FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, NEW_PLANTING_KIND, fitsPlanting, plantingBase, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
-  pastedPlanting, rectOf, type Rect,
+  rectOf, type Rect,
 } from "@/lib/blocks";
 
 /**
@@ -375,8 +375,11 @@ export function getPlacementHints(
    * `newPlanting` would make at the cell.
    */
   moving?: CellPlanting,
-  /** With `paste`: `moving` is a copy being pasted; each cell is judged with the copy as pasting places it there. */
-  opts?: { paste?: boolean },
+  /**
+   * Free beds: `candidateAt` gives the rect a tap at (x, y) would set (null: nothing fits there);
+   * it wins over `moving` and the default. The planner passes its preview, so hints and placing agree.
+   */
+  opts?: { candidateAt?: (x: number, y: number) => Rect | null },
 ): Map<string, "good" | "bad"> {
   const plant = plantMap.get(plantId);
   const hints = new Map<string, "good" | "bad">();
@@ -384,11 +387,8 @@ export function getPlacementHints(
   if (isFreeBed(bed)) {
     const size = cellSizeOf(bed, FREE_CELL_CM);
     const candidateAt = (x: number, y: number): Rect | null => {
+      if (opts?.candidateAt) return opts.candidateAt(x, y);
       if (!moving) return newPlantingRect(bed, plant, x, y);
-      if (opts?.paste) {
-        const pasted = pastedPlanting(bed, { x, y }, moving, plant);
-        return pasted ? rectOf(pasted) : null;
-      }
       const own = rectOf(moving);
       const at = anchorTopLeft(own, kindOf(moving), moving.rowDir ?? "length", { x, y });
       const placed: CellPlanting = { ...moving, cellX: at.x, cellY: at.y };

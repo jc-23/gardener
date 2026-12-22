@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -65,7 +65,10 @@ interface Props {
   /** Free beds, touch: the first tap's cell, shown as the preview until the second tap. */
   previewAt?: CellPos | null;
   /** Free beds, touch: what the shown preview means ("tap again" / "does not fit here"). */
-  previewHint?: "again" | "noFit" | null;
+  previewHint?: "again" | "tight" | "noFit" | null;
+  /** Free beds, placing / pasting / moving: turn the planting by 90 degrees (R); `turned` = it is turned. */
+  onTurn?: () => void;
+  turned?: boolean;
   onBack: () => void;
   onStopMode: () => void;
   onSelectCell: (x: number, y: number) => void;
@@ -130,7 +133,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -167,11 +170,18 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const splitActive = sideBySide && splitWide;
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
   const free = isFreeBed(bed);
-  const hintText = previewHint === "again" ? t("planner.tapAgain") : previewHint === "noFit" ? t("planner.previewNoFit") : null;
   const bedColPx = heightBoundBedWidth(bed.width, bed.height, free) + 32;
   const splitMax = clampBedSplit(100, splitPx);
   const splitShare = share !== null ? clampBedSplit(share, splitPx) : null;
   const splitValue = splitShare ?? (splitPx > 0 ? clampBedSplit(Math.min(60, (bedColPx / splitPx) * 100), splitPx) : 60);
+  const hintText = previewHint === "again" ? t("planner.tapAgain")
+    : previewHint === "tight" ? `${t("planner.previewTight")} ${t("planner.tapAgain")}`
+      : previewHint === "noFit" ? t("planner.previewNoFit") : null;
+  // Free beds: ↻ turns what is placed, pasted or moved (the R key does the same).
+  const turnButton = onTurn && isFreeBed(bed) ? (
+    <IconButton icon={RotateCw} label={t("planner.rotatePreview")} aria-pressed={turned} aria-keyshortcuts="R" onClick={onTurn}
+      className={turned ? "bg-garden-200 dark:bg-garden-500/30" : undefined} />
+  ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
@@ -262,6 +272,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               />}
               feedback={feedback}
             />
+            {turnButton}
             {/* Phones: only ✓, so the hint keeps two lines beside it. */}
             <Button size="sm" onClick={onStopMode} className="shrink-0 max-sm:min-w-11 max-sm:px-0" title={t("planner.done")}>
               <Check size={16} aria-hidden="true" />
@@ -280,6 +291,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               />}
               feedback={feedback}
             />
+            {turnButton}
             <Button size="sm" variant="secondary" onClick={onStopMode} className="shrink-0">
               {t("common.cancel")}
             </Button>
