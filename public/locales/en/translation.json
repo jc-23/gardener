@@ -821,6 +821,13 @@
       "viabilityYears": "Seed viability (years)",
       "viabilityHint": "How long the seed germinates well. Empty = default.",
       "viabilityError": "Whole years from 1 to 15",
+      "propagation": "Propagation",
+      "propagationKinds": {
+        "seed": "Seed",
+        "tubers": "Tubers",
+        "cloves": "Cloves",
+        "other": "Other planting stock"
+      },
       "customDate": "Custom date …",
       "customDateLabel": "Date (DD.MM.)",
       "customDateHint": "= {{weeks}} (last frost {{frost}})",
