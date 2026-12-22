@@ -3,6 +3,7 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import { familyOf, type PlantFamily } from "@/data/plantFamilies";
 import { differenceInWeeks, parseISO, addWeeks } from "date-fns";
 import { suitsEnvironment } from "@/lib/season";
+import { cellSizeOf } from "@/lib/blocks";
 
 export type PlantingStrategy =
   | "balanced"       // Default: mix of everything
@@ -71,7 +72,7 @@ export function recommendBedPlanting(
   // Filter out antagonist conflicts from the selected set
   const compatible = removeAntagonistConflicts(selected);
 
-  return placePlantsOnGrid(compatible, bed, config.gridCellSizeCm, direction);
+  return placePlantsOnGrid(compatible, bed, cellSizeOf(bed, config.gridCellSizeCm), direction);
 }
 
 // --- Plant scoring (unchanged logic) ---
