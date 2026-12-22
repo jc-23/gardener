@@ -788,6 +788,13 @@
     "addSeeds": "Añadir semillas",
     "logHarvest": "Registrar cosecha",
     "editCustom": "Editar planta propia",
+    "editPlant": "Editar planta",
+    "copy": "Copiar",
+    "copyPlant": "Copiar planta",
+    "copyName": "{{name}} (copia)",
+    "resetCatalog": "Restablecer valores del catálogo",
+    "resetConfirm": "¿Descartar tus valores para «{{name}}» y usar los valores del catálogo?",
+    "resetDone": "{{name}}: valores del catálogo restablecidos",
     "saved": "{{name}} guardada",
     "added": "{{name}} añadida",
     "deleted": "{{name}} eliminada",
@@ -795,11 +802,15 @@
     "form": {
       "category": "Categoría",
       "spacingCm": "Distancia de plantación (cm)",
+      "rowSpacingCm": "Distancia entre filas (cm)",
+      "rowSpacingDefault": "Predeterminado (+10 cm)",
+      "rowSpacingDefaultAria": "Predeterminado (+10 cm): fijar la distancia entre filas en distancia entre plantas + 10 cm",
       "harvestMin": "Cosecha desde (días)",
       "harvestMax": "Cosecha hasta (días)",
       "harvestError": "No puede ser menor que el valor más temprano.",
       "namePlaceholder": "p. ej., jengibre",
       "daysAfterSowing": "Ambos contados desde la siembra.",
+      "daysAfterTransplant": "Ambos contados desde el trasplante.",
       "family": "Familia botánica",
       "familyUnknown": "Elige una familia…",
       "sowMode": "Siembra",
@@ -817,7 +828,13 @@
       "weeksAfter_many": "{{count}} semanas después de la última helada",
       "categoryChoose": "Elige una categoría…",
       "timingChoose": "Elige el momento…",
-      "iconNeutral": "Neutro"
+      "iconNeutral": "Neutro",
+      "iconsAll": "Todos los símbolos",
+      "iconsFewer": "Menos símbolos",
+      "customDate": "Fecha propia …",
+      "customDateLabel": "Fecha (DD.MM.)",
+      "customDateHint": "= {{weeks}} (última helada {{frost}})",
+      "customDateError": "Introduce una fecha como 10.03."
     },
     "detail": {
       "today": "Hoy",
@@ -870,7 +887,23 @@
     },
     "sowNowFilter": "Sembrar y plantar ahora",
     "waterCaption": "Agua: {{level}}",
-    "spacingCaption": "Marco {{value}}"
+    "spacingCaption": "Marco {{value}}",
+    "view": {
+      "label": "Vista",
+      "cards": "Mosaico",
+      "table": "Tabla"
+    },
+    "table": {
+      "plant": "Planta",
+      "category": "Categoría",
+      "sun": "Sol",
+      "water": "Agua",
+      "spacing": "Distancia",
+      "rowSpacing": "Entre filas",
+      "harvest": "Cosecha",
+      "harvestDays": "{{min}}–{{max}} días",
+      "harvestDaysOne": "{{days}} días"
+    }
   },
   "weather": {
     "title": "Tiempo",
@@ -1960,7 +1993,8 @@
     "shoppingList": "Falta para tus bancales",
     "quantity": "Cantidad",
     "unit": "Unidad",
-    "year": "Año de adquisición",
+    "year": "Año de la semilla",
+    "yearHint": "Año de envasado o de campaña del sobre; si no, el de compra",
     "source": "Origen",
     "expired": "Vencidas",
     "yearsLeft_one": "queda {{count}} año",
@@ -2019,7 +2053,25 @@
     "itemsCrops_other": "{{count}} cultivos",
     "itemsCrops_many": "{{count}} cultivos",
     "sourceChoose": "Elige el origen…",
-    "yearHarvested": "Año de cosecha"
+    "yearHarvested": "Año de cosecha",
+    "search": "Buscar semillas…",
+    "searchLabel": "Buscar semillas",
+    "noMatchTitle": "No se encontró nada",
+    "noMatchText": "Ninguna semilla coincide con la búsqueda.",
+    "resetSearch": "Restablecer búsqueda",
+    "view": {
+      "list": "Lista"
+    },
+    "table": {
+      "plant": "Planta",
+      "variety": "Variedad",
+      "quantity": "Cantidad",
+      "source": "Origen",
+      "year": "Año de la semilla",
+      "viability": "Viabilidad",
+      "cost": "Precio",
+      "total": "Total"
+    }
   },
   "soil": {
     "title": "Suelo",
@@ -2444,7 +2496,9 @@
     "stillMissing": "Falta: {{fields}}",
     "stillMissingCount_one": "Falta {{count}} dato",
     "stillMissingCount_many": "Faltan {{count}} datos",
-    "stillMissingCount_other": "Faltan {{count}} datos"
+    "stillMissingCount_other": "Faltan {{count}} datos",
+    "dateInvalid": "Fecha no reconocida, p. ej. 25.7. o 25.07.2026",
+    "datePick": "Abrir calendario"
   },
   "companions": {
     "title": "Asociaciones",

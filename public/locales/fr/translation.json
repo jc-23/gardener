@@ -788,6 +788,13 @@
     "addSeeds": "Ajouter des semences",
     "logHarvest": "Saisir une récolte",
     "editCustom": "Modifier la plante personnalisée",
+    "editPlant": "Modifier la plante",
+    "copy": "Copier",
+    "copyPlant": "Copier la plante",
+    "copyName": "{{name}} (copie)",
+    "resetCatalog": "Rétablir les valeurs du catalogue",
+    "resetConfirm": "Abandonner vos valeurs pour « {{name}} » et utiliser les valeurs du catalogue ?",
+    "resetDone": "{{name}} : valeurs du catalogue rétablies",
     "saved": "{{name}} enregistrée",
     "added": "{{name}} ajoutée",
     "deleted": "{{name}} supprimée",
@@ -795,11 +802,15 @@
     "form": {
       "category": "Catégorie",
       "spacingCm": "Espacement (cm)",
+      "rowSpacingCm": "Espacement entre rangs (cm)",
+      "rowSpacingDefault": "Par défaut (+10 cm)",
+      "rowSpacingDefaultAria": "Par défaut (+10 cm) : régler l’espacement des rangs sur l’espacement des plants + 10 cm",
       "harvestMin": "Récolte dès (jours)",
       "harvestMax": "Récolte jusqu’à (jours)",
       "harvestError": "Ne peut pas être inférieur à la valeur la plus précoce.",
       "namePlaceholder": "p. ex. gingembre",
       "daysAfterSowing": "Les deux comptés à partir du semis.",
+      "daysAfterTransplant": "Les deux comptés à partir de la mise en place.",
       "family": "Famille botanique",
       "familyUnknown": "Choisir une famille…",
       "sowMode": "Semis",
@@ -817,7 +828,13 @@
       "weeksAfter_many": "{{count}} semaines après la dernière gelée",
       "categoryChoose": "Choisir une catégorie…",
       "timingChoose": "Choisir le moment…",
-      "iconNeutral": "Neutre"
+      "iconNeutral": "Neutre",
+      "iconsAll": "Tous les symboles",
+      "iconsFewer": "Moins de symboles",
+      "customDate": "Date personnalisée …",
+      "customDateLabel": "Date (JJ.MM.)",
+      "customDateHint": "= {{weeks}} (dernière gelée {{frost}})",
+      "customDateError": "Saisissez une date comme 10.03."
     },
     "detail": {
       "today": "Aujourd’hui",
@@ -870,7 +887,23 @@
     },
     "sowNowFilter": "Semer et planter maintenant",
     "waterCaption": "Eau : {{level}}",
-    "spacingCaption": "Espacement {{value}}"
+    "spacingCaption": "Espacement {{value}}",
+    "view": {
+      "label": "Affichage",
+      "cards": "Mosaïque",
+      "table": "Tableau"
+    },
+    "table": {
+      "plant": "Plante",
+      "category": "Catégorie",
+      "sun": "Soleil",
+      "water": "Eau",
+      "spacing": "Espacement",
+      "rowSpacing": "Entre rangs",
+      "harvest": "Récolte",
+      "harvestDays": "{{min}}–{{max}} jours",
+      "harvestDaysOne": "{{days}} jours"
+    }
   },
   "weather": {
     "title": "Météo",
@@ -1960,7 +1993,8 @@
     "shoppingList": "Manque pour vos planches",
     "quantity": "Quantité",
     "unit": "Unité",
-    "year": "Année d'acquisition",
+    "year": "Année des semences",
+    "yearHint": "Année de conditionnement ou de campagne du sachet, sinon d'achat",
     "source": "Source",
     "expired": "Expiré",
     "yearsLeft_one": "encore {{count}} an",
@@ -2019,7 +2053,25 @@
     "itemsCrops_other": "{{count}} cultures",
     "itemsCrops_many": "{{count}} cultures",
     "sourceChoose": "Choisir la provenance…",
-    "yearHarvested": "Année de récolte"
+    "yearHarvested": "Année de récolte",
+    "search": "Rechercher des semences…",
+    "searchLabel": "Rechercher des semences",
+    "noMatchTitle": "Aucun résultat",
+    "noMatchText": "Aucune semence ne correspond à la recherche.",
+    "resetSearch": "Réinitialiser la recherche",
+    "view": {
+      "list": "Liste"
+    },
+    "table": {
+      "plant": "Plante",
+      "variety": "Variété",
+      "quantity": "Quantité",
+      "source": "Provenance",
+      "year": "Année des semences",
+      "viability": "Faculté germinative",
+      "cost": "Prix",
+      "total": "Total"
+    }
   },
   "soil": {
     "title": "Sol",
@@ -2444,7 +2496,9 @@
     "stillMissing": "Reste à remplir : {{fields}}",
     "stillMissingCount_one": "Encore {{count}} champ à remplir",
     "stillMissingCount_many": "Encore {{count}} champs à remplir",
-    "stillMissingCount_other": "Encore {{count}} champs à remplir"
+    "stillMissingCount_other": "Encore {{count}} champs à remplir",
+    "dateInvalid": "Date non reconnue, p. ex. 25.7. ou 25.07.2026",
+    "datePick": "Ouvrir le calendrier"
   },
   "companions": {
     "title": "Associations",

@@ -69,6 +69,40 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
   );
 }
 
+/** Hint text without the <good>/<bad> markup, for the tooltip of a shortened hint. */
+const plainText = (s: string) => s.replace(/<\/?\w+>/g, "");
+
+/** Feedback in the mode bar ("Kein Platz hier"): replaces the hint for a few seconds, the buttons stay. */
+function FeedbackText({ text }: { text: string }) {
+  return (
+    <span data-feedback data-mode-text role="status" title={text} className="line-clamp-2 min-w-0 flex-1 font-medium text-warning">
+      <TriangleAlert size={16} aria-hidden="true" className="mr-1.5 inline-block align-[-3px]" />
+      {text}
+    </span>
+  );
+}
+
+/**
+ * Name and hint of a mode in the bar. Phones: the name on one line, the hint (with its neighbour marks) on up to two
+ * below; from sm one flowing text of two lines. The full text is the title. Feedback takes the hint's place, the name
+ * stays, so it is still clear which mode is on.
+ */
+function ModeText({ title, name, hint, feedback }: { title: string; name: ReactNode; hint: ReactNode; feedback: string | null }) {
+  return (
+    <span data-mode-text className="min-w-0 flex-1 max-sm:flex max-sm:flex-col sm:line-clamp-2" title={feedback ?? title}>
+      <span className="font-semibold max-sm:truncate">{name}</span>{" "}
+      {feedback ? (
+        <span data-feedback role="status" className="text-xs font-medium text-warning max-sm:line-clamp-2 sm:pl-1">
+          <TriangleAlert size={14} aria-hidden="true" className="mr-1 inline-block align-[-2px]" />
+          {feedback}
+        </span>
+      ) : (
+        <span className="text-xs text-garden-800 max-sm:line-clamp-2 sm:pl-1 dark:text-garden-200">{hint}</span>
+      )}
+    </span>
+  );
+}
+
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, hints, conflicts, conflictMap, companionPairs,
@@ -100,6 +134,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white shadow-xs dark:border-white/10 dark:bg-gray-900">
+      {/* From md up, header and mode bar stay at the top while the grid scrolls below them; the negative top cancels
+          <main>'s top padding (md:p-6), which would leave a gap the grid shows through. Phones need the height for the
+          grid next to the plant sheet, so there only the mode bar sticks (below; `contents` lets it stick within the whole card). */}
+      <div data-bed-top className="rounded-t-xl bg-white max-md:contents md:sticky md:-top-6 md:z-20 dark:bg-gray-900">
       {/* Header */}
       <div data-bed-header className="flex items-center gap-x-2 border-b border-gray-100 px-3 py-3 sm:gap-x-3 sm:px-4 dark:border-white/5">
         <IconButton icon={ArrowLeft} label={t("planner.allBeds")} onClick={onBack} className="-ml-1" />
@@ -142,59 +180,65 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         </div>
       </div>
 
-      {/* Mode bar: always says what a tap on the grid will do */}
+      {/* Mode bar: always says what a tap on the grid will do. Fixed height in every mode, and feedback
+          ("no room here") replaces the hint inside it: nothing above the bed changes height, so the bed never jumps. */}
       <div
+        data-mode-bar
         aria-live="polite"
-        className={`sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-sm sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:hidden " : ""}${
+        className={`flex h-[4.5rem] items-center gap-x-3 overflow-hidden border-b px-3 py-2 text-sm max-md:sticky max-md:-top-4 max-md:z-20 sm:h-16 sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:invisible " : ""}${
           mode === "place"
             ? "border-garden-200 bg-garden-50/95 text-garden-900 backdrop-blur dark:border-garden-500/30 dark:bg-garden-950/90 dark:text-garden-100"
             : mode === "path"
               ? "border-gray-200 bg-gray-100/95 text-gray-900 backdrop-blur dark:border-white/10 dark:bg-gray-800/95 dark:text-gray-100"
-              : "border-gray-100 text-gray-600 dark:border-white/5 dark:text-gray-400"
+              : "border-gray-100 bg-white/95 text-gray-600 backdrop-blur dark:border-white/5 dark:bg-gray-900/95 dark:text-gray-400"
         }`}
       >
         {mode === "place" && placingPlant ? (
           <>
-            <span className="flex size-7 items-center justify-center rounded-md bg-white dark:bg-white/10">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white dark:bg-white/10">
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="font-semibold">{t("planner.placing", { plant: getPlantName(placingPlant.id) })}</span>
-              <span className="block text-xs text-garden-800 sm:inline sm:pl-2 dark:text-garden-200"><Trans
-                  i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
-                  components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
-                /></span>
-            </span>
-            <Button size="sm" onClick={onStopMode}>
+            <ModeText
+              title={`${t("planner.placing", { plant: getPlantName(placingPlant.id) })} ${plainText(t(fine ? "planner.placingHintClick" : "planner.placingHint"))}`}
+              name={t("planner.placing", { plant: getPlantName(placingPlant.id) })}
+              hint={<Trans
+                i18nKey={fine ? "planner.placingHintClick" : "planner.placingHint"}
+                components={{ good: <HintMark kind="good" />, bad: <HintMark kind="bad" /> }}
+              />}
+              feedback={feedback}
+            />
+            {/* Phones: only ✓, so the hint keeps two lines beside it. */}
+            <Button size="sm" onClick={onStopMode} className="shrink-0 max-sm:min-w-11 max-sm:px-0" title={t("planner.done")}>
               <Check size={16} aria-hidden="true" />
-              {t("planner.done")}
+              <span className="max-sm:sr-only">{t("planner.done")}</span>
             </Button>
           </>
         ) : mode === "path" ? (
           <>
             <Footprints size={18} aria-hidden="true" className="shrink-0" />
-            <span className="min-w-0 flex-1">{t("planner.pathModeHint")}</span>
-            <Button size="sm" onClick={onStopMode}>
+            {feedback ? <FeedbackText text={feedback} /> : (
+              <span data-mode-text className="line-clamp-2 min-w-0 flex-1" title={t("planner.pathModeHint")}>{t("planner.pathModeHint")}</span>
+            )}
+            <Button size="sm" onClick={onStopMode} className="shrink-0">
               <Check size={16} aria-hidden="true" />
               {t("planner.pathModeDone")}
             </Button>
           </>
         ) : (
           <>
-            <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />
-            {/* Phones: "how to place" is the sheet's job ("Antippen, dann Felder im Beet tippen"), so only the inspect half here. */}
-            <span className="min-w-0 flex-1 text-xs md:hidden">{fine ? t("planner.inspectHintShortClick") : t("planner.inspectHintShort")}</span>
-            <span className="min-w-0 flex-1 text-sm max-md:hidden">{fine ? t("planner.inspectHintClick") : t("planner.inspectHint")}</span>
+            {/* A message brings its own warning sign; the click icon belongs to the hint only. */}
+            {!feedback && <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />}
+            {feedback ? <FeedbackText text={feedback} /> : (
+              <>
+                {/* Phones: "how to place" is the sheet's job ("Antippen, dann Felder im Beet tippen"), so only the inspect half here. */}
+                <span data-mode-text className="line-clamp-2 min-w-0 flex-1 text-xs md:hidden">{fine ? t("planner.inspectHintShortClick") : t("planner.inspectHintShort")}</span>
+                <span data-mode-text className="line-clamp-2 min-w-0 flex-1 text-sm max-md:hidden" title={fine ? t("planner.inspectHintClick") : t("planner.inspectHint")}>{fine ? t("planner.inspectHintClick") : t("planner.inspectHint")}</span>
+              </>
+            )}
           </>
         )}
       </div>
-
-      {feedback && (
-        <p role="status" className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning dark:bg-warning/15">
-          <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
-          {feedback}
-        </p>
-      )}
+      </div>
 
       {/* Tall beds on a wide card: grid left, figures right, instead of a narrow grid above empty space. */}
       <div className="@container">
@@ -203,7 +247,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         className={sideBySide ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start" : undefined}
         style={sideBySide ? ({ "--bed-col": `${heightBoundBedWidth(bed.width, bed.height) + 32}px` } as CSSProperties) : undefined}
       >
-      <div className="px-3 py-4 sm:px-4">
+      {/* Cells scrolled into view (focus, tests) keep clear of the sticky header block above. */}
+      <div className="px-3 py-4 sm:px-4 [&_[data-x]]:scroll-mt-16 md:[&_[data-x]]:scroll-mt-40">
         <EditableBedGrid
           bed={bed}
           plantMap={plantMap}

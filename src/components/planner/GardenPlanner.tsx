@@ -36,6 +36,7 @@ import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
+import { wideBeds } from "@/lib/overviewWide";
 import { CropRotation } from "./CropRotation";
 import { PlantPalette } from "./PlantPalette";
 import { PrintBedLayout } from "./PrintBedLayout";
@@ -74,6 +75,7 @@ export function GardenPlanner() {
   // Fall back to the first garden: a stale selection must not hide the beds.
   const activeGarden = gardens.find((g) => g.id === storedActiveGardenId) ?? gardens[0];
   const activeGardenId = activeGarden?.id ?? null;
+  const wide = useMemo(() => wideBeds(activeGarden?.beds ?? []), [activeGarden?.beds]);
 
   // The open bed lives in the URL (?bed=…) so the back button returns to the overview.
   const bedParam = searchParams.get("bed");
@@ -241,7 +243,7 @@ export function GardenPlanner() {
     }
     const gid = activeGardenId;
     const previous = bed.cells.find((c) => c.cellX === x && c.cellY === y);
-    setCell(gid, bed.id, { cellX: x, cellY: y, plantId, plantedDate: toISODate() });
+    setCell(gid, bed.id, { cellX: x, cellY: y, plantId });
     const revert = () => (previous ? useStore.getState().setCell(gid, bed.id, previous) : useStore.getState().removeCell(gid, bed.id, x, y));
     pushUndo({ label: "place", undo: revert });
     // Unfavourable neighbours: placed anyway, with a hint and a one-tap undo.
@@ -274,7 +276,9 @@ export function GardenPlanner() {
       const sheet = document.querySelector<HTMLElement>("[data-planner-sheet]");
       if (!el || !main || !sheet) return;
       const cell = el.getBoundingClientRect();
-      const top = main.getBoundingClientRect().top + 8;
+      // The bed header and mode bar stick to the top of <main>; the cell must show below them.
+      const stuck = document.querySelector("[data-bed-top]")?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(main.getBoundingClientRect().top, stuck) + 8;
       const bottom = sheet.getBoundingClientRect().top - 12;
       if (cell.top >= top && cell.bottom <= bottom) return;
       // Centre the cell in the visible strip above the sheet.
@@ -801,14 +805,16 @@ export function GardenPlanner() {
               </Card>
             ) : (
               <section aria-label={t("planner.bedsOverview")}>
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-4 sm:grid-flow-row-dense sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {activeGarden.beds.map((bed) => (
-                    <li key={bed.id} className="flex">
+                    // A much wider bed takes two columns, so its miniature keeps the scale of the others.
+                    <li key={bed.id} className={wide.has(bed.id) ? "flex sm:col-span-2" : "flex"}>
                       <div className="flex w-full">
                         <BedOverviewCard
                           bed={bed}
                           plantMap={plantMap}
                           gridCellSizeCm={gridCellSizeCm}
+                          wide={wide.has(bed.id)}
                           onOpen={openBedById}
                           onEdit={(id) => setBedDialog({ open: true, bedId: id })}
                           onAutoFill={setAutoFillBedId}
