@@ -15,11 +15,16 @@ import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { PLOT_BACKDROP } from "@/components/ui/plot";
 import { EnvironmentChip } from "./environment";
 import { MiniBedGrid } from "./BedGrid";
+import { useStore } from "@/store";
+import { useToday } from "@/hooks/useToday";
+import { bedInSeason, hasSuccession, overlapDays, seasonSpanOf } from "@/lib/sequence";
 
 interface Props {
   bed: Bed;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
+  /** Season year: the card shows this year's plan (crop sequences: main crop fills, the others as badges). */
+  year?: number;
   /** The card spans two columns: its miniature may use that width. */
   wide?: boolean;
   onOpen: (bedId: string) => void;
@@ -30,20 +35,29 @@ interface Props {
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
-export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, wide = false, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
+export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, year, wide = false, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
   const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
 
+  const lastFrostDate = useStore((s) => s.lastFrostDate);
+  const today = useToday();
+  // The whole season: a bed with a crop sequence shows its main crops, the others as badges; every other bed as it is.
+  const view = useMemo(
+    () => bedInSeason(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear()),
+    [bed, plantMap, lastFrostDate, today, year],
+  );
   const { conflicts, conflictMap, species } = useMemo(() => {
-    const { conflicts } = analyzeNeighbours(bed, plantMap);
+    // With a crop sequence only plantings that stand at the same time are neighbours.
+    const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
+    const { conflicts } = analyzeNeighbours(bed, plantMap, hasSuccession(bed) ? (a, b) => overlapDays(spanOf(a), spanOf(b)) > 0 : undefined);
     const counts = new Map<string, number>();
     for (const c of bed.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
     const species = [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
-  }, [bed, plantMap]);
+  }, [bed, plantMap, lastFrostDate, today]);
 
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
   // Six icons, or five plus "+n" so the row never grows past six slots.
@@ -88,7 +102,8 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
           this box's width, so it must not widen the box (and the card, and the grid column) itself. */}
       <div ref={areaRef} className={`pointer-events-none mt-3 flex [contain:inline-size] flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
         <MiniBedGrid
-          bed={bed}
+          bed={view.bed}
+           badges={view.badges}
           plantMap={plantMap}
           conflicts={conflictMap}
           maxWidth={areaWidth || miniMaxWidth(wide)}
