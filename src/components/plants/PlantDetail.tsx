@@ -39,6 +39,12 @@ import { useWeatherGlance } from "@/hooks/useWeatherGlance";
 import { useFrostSummary } from "@/components/weather/frost";
 import { toDate } from "@/lib/format";
 import { depthOf, viabilityYearsOf } from "@/lib/plantDepth";
+import { plantDescription } from "@/lib/plantEdit";
+import { EditButton } from "./edit/EditButton";
+import { DescriptionDialog } from "./edit/DescriptionDialog";
+import { PartnersDialog } from "./edit/PartnersDialog";
+import { YieldDialog } from "./edit/YieldDialog";
+import { StorageDialog } from "./edit/StorageDialog";
 
 interface PlantDetailProps {
   plant: Plant;
@@ -212,9 +218,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
   ].filter((x): x is string => x !== null);
   const allPlants = usePlants();
   const getPlantName = usePlantName();
-  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })),
+  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm, advanced } = useStore(
+    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm, advanced: s.advancedFeatures })),
   );
+  // Advanced mode: each section has a ✎ that opens its own small dialog.
+  const [editing, setEditing] = useState<"description" | "partners" | "yield" | "storage" | null>(null);
+  const closeEdit = () => setEditing(null);
 
   const frost = useMemo(() => seasonFrost(lastFrostDate), [lastFrostDate]);
   const hasBeds = gardens.some((g) => g.beds.length > 0);
@@ -302,7 +311,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
 
   const ownSeeds = useMemo(() => seeds.filter((s) => s.plantId === plant.id), [seeds, plant.id]);
 
-  const description = t(`plants.catalog.${plant.id}.description`, { defaultValue: "" });
+  const description = plantDescription(plant, t);
   // No bed yet: the button adds one (planner opens with its dialog); with beds it places the crop.
   const goPlanner = hasBeds ? () => navigate("/planner", { state: { placePlantId: plant.id } }) : addBed;
   const goSeeds = () => navigate("/seeds", { state: { openAdd: true, prefill: { plantId: plant.id } } satisfies OpenAddState });
@@ -350,7 +359,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
         }
       />
 
-      {(description || sowNote || !hasBeds || plant.caloriesPer100g) && (
+      {(description || sowNote || !hasBeds || plant.caloriesPer100g || advanced) && (
         <div className="-mt-2 mb-6 max-w-3xl text-sm">
           {sowNote && (
             <div className="mb-2">
@@ -376,7 +385,14 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
               </button>
             </p>
           )}
-          {description && <p className="text-gray-700 dark:text-gray-300">{description}</p>}
+          {description ? (
+            <div className="flex items-start gap-1">
+              <p className="whitespace-pre-line text-gray-700 dark:text-gray-300">{description}</p>
+              {advanced && <EditButton section={t("plants.edit.description")} onClick={() => setEditing("description")} />}
+            </div>
+          ) : advanced && (
+            <Button variant="ghost" size="sm" onClick={() => setEditing("description")}>{t("plants.edit.addDescription")}</Button>
+          )}
           {plant.caloriesPer100g ? <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("plants.detail.calories", { value: formatNumber(plant.caloriesPer100g) })}</p> : null}
         </div>
       )}
@@ -410,6 +426,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
           icon={Scale}
           tone="neutral"
           label={t("plants.detail.yield")}
+          action={advanced ? <EditButton section={t("plants.edit.yield")} onClick={() => setEditing("yield")} /> : undefined}
           value={plant.expectedYieldKgPerM2 ? formatNumber(plant.expectedYieldKgPerM2) : "–"}
           unit={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldUnit") : undefined}
           hint={plant.expectedYieldKgPerM2 ? t("plants.detail.yieldPerPlant", { value: formatWeight(plantYieldKg(plant, gridCellSizeCm) * 1000) }) : undefined}
@@ -465,10 +482,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
             <CardHeader
               title={t("plants.detail.partners")}
               actions={
-                <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
-                  <Network size={16} aria-hidden="true" />
-                  {t("plants.detail.allPartners")}
-                </Button>
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => navigate(`/companions?plant=${encodeURIComponent(plant.id)}`)}>
+                    <Network size={16} aria-hidden="true" />
+                    {t("plants.detail.allPartners")}
+                  </Button>
+                  {advanced && <EditButton section={t("plants.edit.partners")} onClick={() => setEditing("partners")} />}
+                </>
               }
             />
             {good.length === 0 && bad.length === 0 ? (
@@ -580,9 +600,13 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
           </Card>
           )}
 
-          {hasStorageInfo && (
+          {(hasStorageInfo || advanced) && (
             <Card>
-              <CardHeader title={t("plants.detail.storage")} />
+              <CardHeader
+                title={t("plants.detail.storage")}
+                actions={advanced ? <EditButton section={t("plants.edit.storage")} onClick={() => setEditing("storage")} /> : undefined}
+              />
+              {!hasStorageInfo && <p className="text-sm text-gray-500 dark:text-gray-400">{t("plants.edit.noStorageInfo")}</p>}
               {plant.preservationMethods && plant.preservationMethods.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {plant.preservationMethods.map((m) => (
@@ -612,6 +636,10 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
 
         </div>
       </div>
+      {editing === "description" && <DescriptionDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "partners" && <PartnersDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "yield" && <YieldDialog plant={plant} open onClose={closeEdit} />}
+      {editing === "storage" && <StorageDialog plant={plant} open onClose={closeEdit} />}
     </div>
   );
 }
