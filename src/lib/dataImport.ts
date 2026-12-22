@@ -1,5 +1,6 @@
 import { useStore } from "@/store";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { migrateCatalogIds } from "@/lib/catalogMigration";
 import { clampHouseholdSize, useAnalysisPrefs } from "@/store/analysisPrefs";
 import type { ProductType } from "@/types/animal";
 import type { GardenerExport } from "./dataExport";
@@ -103,25 +104,38 @@ export function importAllData(
 function importOverwrite(data: GardenerExport["data"]): ImportResult {
   const set = useStore.setState;
 
-  set({
+  // Old backups may name own plants that are catalogue plants now.
+  const moved = migrateCatalogIds({
     gardens: normalizeFreeBedEdges(data.gardens ?? []),
-    activeGardenId: data.gardens?.[0]?.id ?? null,
     tasks: data.tasks ?? [],
     harvests: data.harvests ?? [],
     journalEntries: data.journalEntries ?? [],
-    expenses: data.expenses ?? [],
     customPlants: data.customPlants ?? [],
     seasonArchives: data.seasonArchives ?? [],
+    seeds: data.seeds ?? [],
+    pests: data.pests ?? [],
+    pantryItems: data.pantryItems ?? [],
+  });
+
+  set({
+    gardens: moved.gardens,
+    activeGardenId: data.gardens?.[0]?.id ?? null,
+    tasks: moved.tasks,
+    harvests: moved.harvests,
+    journalEntries: moved.journalEntries,
+    expenses: data.expenses ?? [],
+    customPlants: moved.customPlants,
+    seasonArchives: moved.seasonArchives,
     animals: data.animals ?? [],
     animalProducts: data.animalProducts ?? [],
     feedEntries: data.feedEntries ?? [],
     healthEvents: data.healthEvents ?? [],
-    seeds: data.seeds ?? [],
+    seeds: moved.seeds,
     soilTests: data.soilTests ?? [],
     amendments: data.amendments ?? [],
-    pests: data.pests ?? [],
+    pests: moved.pests,
     waterEntries: data.waterEntries ?? [],
-    pantryItems: data.pantryItems ?? [],
+    pantryItems: moved.pantryItems,
     weatherHistory: data.weatherHistory ?? [],
   });
 
@@ -171,10 +185,13 @@ function importOverwrite(data: GardenerExport["data"]): ImportResult {
 }
 
 function importMerge(
-  data: GardenerExport["data"],
+  incoming: GardenerExport["data"],
   current: ReturnType<typeof useStore.getState>,
 ): ImportResult {
   const set = useStore.setState;
+  // An old backup's own plants that are catalogue plants now come in under the catalogue ids,
+  // so merging does not bring the old own plant back next to the moved one.
+  const data = migrateCatalogIds(incoming);
 
   // Merge arrays by ID (keep existing, add new)
   const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]): T[] => {
