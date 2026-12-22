@@ -6,6 +6,7 @@ import { BedOverviewCard } from "@/components/planner/BedOverviewCard";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import type { Bed, CellPlanting } from "@/types/garden";
+import { newMilpaGroup } from "@/lib/plantGroup";
 import { useStore } from "@/store";
 import { realI18n } from "./freeBedGridHarness";
 
@@ -59,6 +60,17 @@ describe("overview card shows the whole season", () => {
     const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
     expect(chain.title).toBe("Kartoffel Glorietta 24.04.–15.07. → Feldsalat ab 04.09.");
     expect([...chain.querySelectorAll("[data-chain-crop]")].map((e) => e.getAttribute("data-chain-crop"))).toEqual(["potato", "lambs_lettuce"]);
+  });
+
+  it("a plant group keeps its picture; the crop after it is counted and named in the title", () => {
+    const { container } = card({ ...beet2, width: 12, height: 20, cells: [
+      { cellX: 0, cellY: 0, plantId: "corn", kind: "group", rowDir: "length", spanX: 12, spanY: 20, group: newMilpaGroup(), plantedDate: "2026-05-18", clearedDate: "2026-10-01" },
+      { cellX: 0, cellY: 0, plantId: "lambs_lettuce", kind: "row", spanX: 12, spanY: 2, rowDir: "width", plantedDate: "2026-10-02" },
+    ] });
+    expect(container.querySelector("[data-squash]")).not.toBeNull();
+    const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
+    expect(chain.title).toBe("Milpa-Beet 18.05.–01.10. → Feldsalat ab 02.10.");
+    expect(chain.textContent).toBe("→ +1");
   });
 
   it("the species row counts every crop of the year", () => {
