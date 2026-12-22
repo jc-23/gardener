@@ -2,6 +2,7 @@ import type { Bed, CellPlanting, Garden, GroupMember, GroupRole, MilpaSettings, 
 import { MAX_DELAY_DAYS, MILPA_LIMITS } from "@/lib/plantGroup";
 import { MAX_PER_STATION } from "@/lib/multisow";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { movedCatalogId } from "@/lib/catalogMigration";
 
 /** Block fields of a free bed's cell; only the keys that are set are written. */
 export interface SharedCellExtra {
@@ -211,7 +212,15 @@ export function importTemplateToStore(
     const newBed = currentGarden?.beds[currentGarden.beds.length - 1];
     if (newBed) {
       // Old links may carry plantings over the edge of a free bed: they come into the bed.
-      const cells = bed.cells.map((shared) => sharedToCell(shared, bed.w, bed.h, bed.layout === "free"));
+      const cells = bed.cells.map((shared) => {
+        const cell = sharedToCell(shared, bed.w, bed.h, bed.layout === "free");
+        // Old links may name own plants that are catalogue plants now.
+        const moved = movedCatalogId(cell.plantId);
+        const group = cell.group && cell.group.members.some((m) => movedCatalogId(m.plantId))
+          ? { ...cell.group, members: cell.group.members.map((m) => ({ ...m, plantId: movedCatalogId(m.plantId) ?? m.plantId })) }
+          : cell.group;
+        return moved || group !== cell.group ? { ...cell, plantId: moved ?? cell.plantId, ...(group ? { group } : {}) } : cell;
+      });
       const [inBed] = normalizeFreeBedEdges([{ beds: [{ ...newBed, cells }] } as Garden]);
       for (const cell of inBed.beds[0].cells) setCell(gardenId, newBed.id, cell);
     }
