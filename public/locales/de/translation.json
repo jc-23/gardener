@@ -323,6 +323,8 @@
     "print": "Drucken",
     "printTitle": "Beetplan drucken",
     "legend": "Legende",
+    "bedSplit": "Breite des Beets",
+    "bedSplitHint": "Ziehen zum Ändern, Doppelklick zum Zurücksetzen",
     "importTemplate": "Garten-Vorlage importieren",
     "importNow": "Importieren",
     "importError": "Ungültiger oder abgelaufener Teilen-Link.",
