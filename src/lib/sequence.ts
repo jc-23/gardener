@@ -2,7 +2,7 @@ import { addDays, differenceInCalendarDays } from "date-fns";
 import { getFrostProtectionWeeks, type Bed, type CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { toDate } from "@/lib/format";
-import { plantedHarvestWindow } from "@/lib/season";
+import { estimateFirstFrost, plantedHarvestWindow, seasonFrost } from "@/lib/season";
 import { clashes, occupiedCellCount, rectOf, rectsOverlap } from "@/lib/blocks";
 
 /** Crop sequences (Vor-, Haupt-, Nachkultur): standing time of a planting, sections of a bed's year. */
@@ -154,13 +154,18 @@ export function layersIn(
   change = false,
   /** On a tie in days the earlier planting fills (the season view); otherwise the later one. */
   earlierWins = false,
+  /** Ranked first by the days in this window (the garden season), then by the days in `window`. */
+  rank?: Window,
 ): Layer[] {
   const w0 = window.start.getTime(), w1 = window.end.getTime();
   const visible = bed.cells.map((c) => ({ c, s: spanOf(c) })).filter(({ s }) => touches(s, window));
   // Whole days, so a change to summer time (a 23-hour day) does not break a tie.
-  const days = (s: Span) => Math.max(0, Math.round((Math.min(endMs(s), w1) - Math.max(startMs(s), w0)) / 86_400_000));
+  const daysIn = (s: Span, a: number, b: number) => Math.max(0, Math.round((Math.min(endMs(s), b) - Math.max(startMs(s), a)) / 86_400_000));
+  const days = (s: Span) => daysIn(s, w0, w1);
+  const ranked = (s: Span) => (rank ? daysIn(s, rank.start.getTime(), rank.end.getTime()) : 0);
   const beats = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
-    days(a.s) > days(b.s) || (days(a.s) === days(b.s) && (earlierWins ? startMs(a.s) < startMs(b.s) : startMs(a.s) > startMs(b.s)));
+    ranked(a.s) > ranked(b.s) || (ranked(a.s) === ranked(b.s) && (
+      days(a.s) > days(b.s) || (days(a.s) === days(b.s) && (earlierWins ? startMs(a.s) < startMs(b.s) : startMs(a.s) > startMs(b.s)))));
   const pairs = change ? handovers(bed) : [];
   const followed = new Set(pairs.map((p) => p.before));
   const following = new Set(pairs.map((p) => p.after));
@@ -233,20 +238,81 @@ function withOutsideYear(bed: Pick<Bed, "cells">, year: number, spanOf: (c: Cell
   return [...layers(inYear), ...always];
 }
 
-/**
- * The whole season's year: on shared ground the crop standing longest in the year fills (the main crop; a tie:
- * the earlier), the others are badges. No date tags or hatching.
- */
-export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number): Layer[] {
-  const window = sectionWindow({ from: 0, to: 11 }, year);
-  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true));
+/** The garden season of `year`: from the last frost (the setting, moved into the year) to the estimated first frost. */
+export function seasonWindow(year: number, lastFrostDate: string): Window {
+  const start = seasonFrost(lastFrostDate, new Date(year, 0, 1));
+  return { start, end: estimateFirstFrost(start) };
 }
 
-/** The bed as the overview and the print show it: the season's fills, and the badges. A bed without a sequence: unchanged. */
-export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number): { bed: B; badges: CellPlanting[] } {
-  if (!hasSuccession(bed)) return { bed, badges: [] };
-  const badge = new Set(seasonLayers(bed, spanOf, year).filter((l) => l.role === "badge").map((l) => l.planting));
-  return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)) };
+/**
+ * The whole season's year: on shared ground the main crop fills – the one standing longest in the garden season
+ * (`seasonWindow`), then the one standing longest in the year, then the earlier – the others are badges. No date
+ * tags or hatching.
+ */
+export function seasonLayers(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): Layer[] {
+  const window = sectionWindow({ from: 0, to: 11 }, year);
+  const rank = seasonWindow(year, lastFrostDate);
+  return withOutsideYear(bed, year, spanOf, (inYear) => layersIn(inYear, window, spanOf, false, true, rank));
+}
+
+/** A main crop of the season with the crops on its ground before and after it, each in time order. */
+export interface SeasonChain {
+  main: CellPlanting;
+  before: CellPlanting[];
+  after: CellPlanting[];
+}
+
+function chainsOf(layers: Layer[]): SeasonChain[] {
+  const badges = layers.filter((l) => l.role === "badge");
+  const byStart = (a: Layer, b: Layer) => startMs(a.span) - startMs(b.span);
+  // A badge belongs to the main crops on its ground; one on no main crop's ground (garlic only on the row the
+  // lettuce shares with the potato) goes to the main crops its overlapping badges belong to.
+  const reach = new Map<Layer, Set<Layer>>();
+  const fills = layers.filter((l) => l.role === "fill");
+  // Only a badge on no main crop's ground is taken over other badges, so chains stay with their own ground.
+  const orphan = new Set(badges.filter((b) => !fills.some((f) => rectsOverlap(rectOf(b.planting), rectOf(f.planting)))));
+  for (const fill of layers) {
+    if (fill.role !== "fill") continue;
+    const seen = new Set(badges.filter((b) => rectsOverlap(rectOf(b.planting), rectOf(fill.planting))));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const b of badges) {
+        if (seen.has(b) || !orphan.has(b) || ![...seen].some((o) => rectsOverlap(rectOf(o.planting), rectOf(b.planting)))) continue;
+        seen.add(b);
+        grew = true;
+      }
+    }
+    reach.set(fill, seen);
+  }
+  const chains: SeasonChain[] = [];
+  for (const fill of layers) {
+    if (fill.role !== "fill") continue;
+    const here = [...reach.get(fill)!].sort(byStart);
+    if (here.length === 0) continue;
+    const s = startMs(fill.span);
+    chains.push({
+      main: fill.planting,
+      before: here.filter((b) => startMs(b.span) < s).map((b) => b.planting),
+      after: here.filter((b) => startMs(b.span) >= s).map((b) => b.planting),
+    });
+  }
+  return chains;
+}
+
+/**
+ * Each main crop of the season (`seasonLayers`) with the other crops on its ground: before it if they start
+ * earlier, else after it. A crop over two main crops is in both chains. Main crops alone are left out.
+ */
+export function seasonChains(bed: Pick<Bed, "cells">, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): SeasonChain[] {
+  return chainsOf(seasonLayers(bed, spanOf, year, lastFrostDate));
+}
+
+/** The bed as the overview and the print show it: the season's fills, the badges and their chains. A bed without a sequence: unchanged. */
+export function bedInSeason<B extends Pick<Bed, "cells">>(bed: B, spanOf: (c: CellPlanting) => Span, year: number, lastFrostDate: string): { bed: B; badges: CellPlanting[]; chains: SeasonChain[] } {
+  if (!hasSuccession(bed)) return { bed, badges: [], chains: [] };
+  const layers = seasonLayers(bed, spanOf, year, lastFrostDate);
+  const badge = new Set(layers.filter((l) => l.role === "badge").map((l) => l.planting));
+  return { bed: { ...bed, cells: bed.cells.filter((c) => !badge.has(c)) }, badges: bed.cells.filter((c) => badge.has(c)), chains: chainsOf(layers) };
 }
 
 /** The plantings standing on `at` (start <= at < end); undated ones always. A bed without a sequence: all cells, unchanged. */
