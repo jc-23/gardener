@@ -18,6 +18,7 @@ import {
   type SelfSufficiency,
 } from "@/lib/metrics";
 import { useToday } from "@/hooks/useToday";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 
 export interface GardenMetrics {
   /** The period the "actual" numbers cover (calendar year or null = all time). */
@@ -46,7 +47,6 @@ export function useGardenMetrics(opts: { period?: Period } = {}): GardenMetrics 
   const period = opts.period === undefined ? now.getFullYear() : opts.period;
   const s = useStore(
     useShallow((st) => ({
-      gardens: st.gardens,
       harvests: st.harvests,
       animals: st.animals,
       animalProducts: st.animalProducts,
@@ -61,6 +61,8 @@ export function useGardenMetrics(opts: { period?: Period } = {}): GardenMetrics 
     useShallow((p) => ({ householdSize: p.householdSize, productPrices: p.productPrices })),
   );
   const plantMap = usePlantMap();
+  // The forecast belongs to the same season as the harvests, not to next year's plan.
+  const gardens = useSeasonGardens(period ?? undefined);
 
   return useMemo(() => {
     const prices = resolveProductPrices(productPrices);
@@ -70,14 +72,14 @@ export function useGardenMetrics(opts: { period?: Period } = {}): GardenMetrics 
       householdSize,
       harvest: {
         actual,
-        forecast: floorByActual(getForecastYield(s.gardens, plantMap, s.gridCellSizeCm), actual),
+        forecast: floorByActual(getForecastYield(gardens, plantMap, s.gridCellSizeCm), actual),
         entryCount: s.harvests.filter((h) => period === null || h.date.startsWith(`${period}-`)).length,
       },
       animalProducts: { actual: getActualProducts(s.animalProducts, period), forecast: getForecastProducts(s.animals) },
       selfSufficiency: getSelfSufficiency({
         harvests: s.harvests,
         animalProducts: s.animalProducts,
-        gardens: s.gardens,
+        gardens,
         animals: s.animals,
         plants: plantMap,
         gridCellSizeCm: s.gridCellSizeCm,
@@ -95,5 +97,5 @@ export function useGardenMetrics(opts: { period?: Period } = {}): GardenMetrics 
         productPrices: prices,
       }),
     };
-  }, [s, plantMap, householdSize, productPrices, period]);
+  }, [s, gardens, plantMap, householdSize, productPrices, period]);
 }

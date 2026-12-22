@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlantMap } from "@/hooks/usePlants";
 import { useTaskActions } from "@/hooks/useTaskActions";
+import { useBeds } from "@/components/records/useBeds";
 import { groupTasksByDue, type TaskGroup } from "@/lib/tasks";
 import type { Task } from "@/types/task";
 import { Card } from "@/components/ui/Card";
@@ -28,13 +29,9 @@ export const TodayTasks = memo(function TodayTasks({ now, hideWhenEmpty = false 
   const navigate = useNavigate();
   const plantMap = usePlantMap();
   const { complete } = useTaskActions();
-  const { tasks, gardens } = useStore(useShallow((s) => ({ tasks: s.tasks, gardens: s.gardens })));
+  const tasks = useStore(useShallow((s) => s.tasks));
 
-  const bedNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const g of gardens) for (const b of g.beds) map.set(b.id, gardens.length > 1 ? `${g.name} · ${b.name}` : b.name);
-    return map;
-  }, [gardens]);
+  const { label: bedLabel } = useBeds();
 
   const near = useMemo(
     () => groupTasksByDue(tasks.filter((x) => !x.completedDate), now).filter((g) => NEAR.includes(g.group)),
@@ -106,7 +103,7 @@ export const TodayTasks = memo(function TodayTasks({ now, hideWhenEmpty = false 
                 task={task}
                 group={group}
                 plant={task.plantId ? plantMap.get(task.plantId) : undefined}
-                bedName={task.bedId ? bedNames.get(task.bedId) : undefined}
+                bedName={bedLabel(task.bedId)}
                 onComplete={complete}
                 onOpen={openTask}
               />

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlantMap } from "@/hooks/usePlants";
+import { useSeasonGardens } from "@/hooks/useSeasonGardens";
 import { getHarvestReady, type HarvestReadyItem } from "@/lib/season";
 
 export type { HarvestReadyItem };
@@ -12,7 +13,8 @@ export type { HarvestReadyItem };
  * protected beds push back by their frost-protection weeks.
  */
 export function useHarvestReady(now: Date): HarvestReadyItem[] {
-  const { gardens, lastFrostDate, gridCellSizeCm } = useStore(useShallow((s) => ({ gardens: s.gardens, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })));
+  const { lastFrostDate, gridCellSizeCm } = useStore(useShallow((s) => ({ lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })));
+  const gardens = useSeasonGardens();
   const plantMap = usePlantMap();
   return useMemo(() => getHarvestReady(gardens, plantMap, now, lastFrostDate, gridCellSizeCm), [gardens, plantMap, now, lastFrostDate, gridCellSizeCm]);
 }
