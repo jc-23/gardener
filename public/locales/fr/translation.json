@@ -479,6 +479,7 @@
     "removePlant": "Retirer",
     "moveCell": "Déplacer",
     "moveCellShortcut": "Déplacer (M)",
+    "removePlantShortcut": "Supprimer (Suppr)",
     "plantRemoved": "{{name}} retirée",
     "thisSeason": "Dates de cette saison",
     "harvestAfter": "Récoltable après",
