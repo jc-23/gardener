@@ -1,4 +1,5 @@
 import type { Bed } from "@/types/garden";
+import type { Span } from "@/lib/sequence";
 import type { Plant } from "@/types/plant";
 import { familyOf, rotationGroups, type PlantFamily } from "@/data/plantFamilies";
 import { isPerennial } from "@/lib/season";
@@ -13,10 +14,22 @@ export interface BedRotation {
 }
 
 /** What a bed holds by family this season and which feeder group follows. */
-export function classifyBed(bed: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number): BedRotation {
+export function classifyBed(bed: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number): BedRotation {
   const free = isFreeBed(bed);
   const cellSizeCm = cellSizeOf(bed, gridCellSizeCm);
-  const weight = (c: Bed["cells"][number]) => (free ? blockAreaM2(c, bed, cellSizeCm) : 1);
+  const area = (c: Bed["cells"][number]) => (free ? blockAreaM2(c, bed, cellSizeCm) : 1);
+  // With standing times: area times the share of the year the planting stands (undated: the whole year).
+  const y = year ?? new Date().getFullYear();
+  const yStart = new Date(y, 0, 1).getTime(), yEnd = new Date(y + 1, 0, 1).getTime();
+  const share = (c: Bed["cells"][number]) => {
+    const s = spanOf?.(c);
+    if (!s || !s.start) return 1;
+    const from = Math.max(s.start.getTime(), yStart), to = Math.min(s.end?.getTime() ?? yEnd, yEnd);
+    return Math.max(0, to - from) / (yEnd - yStart);
+  };
+  // A bed whose plantings all stand outside the year falls back to plain areas.
+  const timed = !!spanOf && bed.cells.some((c) => share(c) > 0);
+  const weight = (c: Bed["cells"][number]) => (timed ? area(c) * share(c) : area(c));
   const families = new Map<PlantFamily, number>();
   for (const cell of bed.cells) {
     const f = familyOf(cell.plantId, plantMap.get(cell.plantId));
