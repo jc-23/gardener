@@ -16,7 +16,8 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useAddBed } from "@/hooks/useAddBed";
 import { useFormat } from "@/hooks/useFormat";
 import { intlLocale } from "@/lib/format";
-import { endsAtFrost, isContinuousCropper, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { endsAtFrost, isContinuousCropper, isPerennial, getPhaseWindows, seasonFrost, type PhaseWindow } from "@/lib/season";
+import { feederOf } from "@/lib/feeder";
 import { plantYieldKg } from "@/lib/metrics";
 import { PHASE_META, PhaseSwatch, phaseFill } from "@/components/ui/phase";
 import type { Plant } from "@/types/plant";
@@ -24,7 +25,7 @@ import { getFrostProtectionWeeks, type EnvironmentType } from "@/types/garden";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
 import { PartnerChips } from "./PartnerChips";
-import { familyOf } from "@/data/plantFamilies";
+import { familyOf, pauseYearsOf } from "@/data/plantFamilies";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -212,6 +213,15 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
   // Sowing depth 0 means a light germinator: say so instead of "0 cm".
   const sowDepth = depthOf(plant.sowDepthCm);
   const plantDepth = depthOf(plant.plantDepthCm);
+  // Crop rotation: the plant's nutrient demand and the break its family needs on the same spot.
+  const rotationFeeder = feederOf(plant.id, plant);
+  const pauseYears = pauseYearsOf(plant.id, plant);
+  const rotationText = isPerennial(plant)
+    ? t("plants.detail.perennialNoRotation")
+    : [
+        rotationFeeder ? t("plants.detail.feeder", { feeder: t(`planner.rotation.groups.${rotationFeeder}`) }) : t("plants.detail.feederNone"),
+        pauseYears > 0 ? t("plants.detail.pause", { count: pauseYears, family: t(`planner.families.${familyOf(plant.id, plant)}`) }) : t("plants.detail.noPause"),
+      ].join(" · ");
   const depthParts = [
     sowDepth === undefined ? null : sowDepth === 0 ? t("plants.detail.lightGerminator") : t("plants.detail.sowDepth", { value: formatNumber(sowDepth, { maximumFractionDigits: 1 }) }),
     plantDepth === undefined ? null : t("plants.detail.plantDepth", { value: formatNumber(plantDepth, { maximumFractionDigits: 1 }) }),
@@ -456,6 +466,7 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit, onCopy }: Pl
                 ))}
               </p>
             )}
+            <p data-testid="plant-rotation" className="-mt-2 mb-4 text-sm text-gray-700 dark:text-gray-300">{rotationText}</p>
             {contexts.length > 1 && (
               <SegmentedControl
                 className="mb-4"
