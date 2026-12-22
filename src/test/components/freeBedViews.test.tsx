@@ -58,40 +58,52 @@ describe("MiniBedGrid", () => {
   });
 
   const lettuce = (x: number, y: number): CellPlanting => ({ cellX: x, cellY: y, plantId: "lambs_lettuce", kind: "row", spanX: 10, spanY: 2, rowDir: "width" });
+  const onion = freeBed.cells[0], cabbage = freeBed.cells[1];
+  const crops = (el: Element) => [...el.querySelectorAll("[data-chain-crop]")].map((e) => e.getAttribute("data-chain-crop"));
 
-  it("draws a badge at the top-left of its own ground in a free bed", () => {
-    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} badges={[lettuce(0, 8)]} />);
-    const badges = container.querySelectorAll<HTMLElement>("[data-season-badge]");
-    expect(badges).toHaveLength(1);
-    expect(badges[0].style.gridColumn).toBe("1");
-    expect(badges[0].style.gridRow).toBe("9");
-    expect(container.querySelector("[data-season-more]")).toBeNull();
+  it("a free bed shows the chain on its main crop: before → main → after, with the title", () => {
+    const chains = [{ main: cabbage, before: [{ ...cabbage, plantId: "spinach" }], after: [lettuce(5, 0)], title: "Spinat → Kohl → Feldsalat" }];
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} chains={chains} />);
+    const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
+    expect(chain.closest("[data-block]")).toBe(container.querySelectorAll("[data-block]")[1]);
+    expect(crops(chain)).toEqual(["spinach", "cabbage", "lambs_lettuce"]);
+    expect(chain.textContent!.replace(/\s/g, "")).toBe("→→");
+    expect(chain.title).toBe("Spinat → Kohl → Feldsalat");
+    expect(container.querySelector("[data-season-badge]")).toBeNull();
   });
 
-  it("two badges with the same top-left cell show one icon and +1", () => {
-    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} badges={[lettuce(0, 8), { ...lettuce(0, 8), plantId: "spinach" }]} />);
-    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
-    expect(container.querySelector("[data-season-more]")!.textContent).toBe("+1");
+  it("without room for the icons: the main crop and → +N", () => {
+    // 8 px cells: the cabbage (6 cells, 48 px) holds its icon and the "+N" chip, not three icons.
+    const chains = [{ main: cabbage, before: [], after: [lettuce(5, 0), { ...lettuce(5, 0), plantId: "spinach" }], title: "x" }];
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} maxWidth={208} chains={chains} />);
+    const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
+    expect(crops(chain)).toEqual(["cabbage"]);
+    expect(chain.querySelector("[data-season-more]")!.textContent).toBe("→ +2");
   });
 
-  it("a grid bed shows the badge in its cell", () => {
-    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} badges={[{ cellX: 1, cellY: 0, plantId: "lettuce" }]} />);
+  it("without room for the chip either: only the main crop's icon, the tooltip names the rest", () => {
+    // The onion is 3 cells (24 px) wide: a chip next to its icon would push the icon out of the tile.
+    const chains = [{ main: onion, before: [], after: [lettuce(0, 0)], title: "Zwiebel → Feldsalat" }];
+    const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} maxWidth={208} chains={chains} />);
+    const chain = container.querySelector<HTMLElement>("[data-season-chain]")!;
+    expect(crops(chain)).toEqual(["onion"]);
+    expect(chain.querySelector("[data-season-more]")).toBeNull();
+    expect(chain.title).toBe("Zwiebel → Feldsalat");
+  });
+
+  it("a grid bed shows the chain in the main crop's cell", () => {
+    const tomato = gridBed.cells[0];
+    const chains = [{ main: tomato, before: [], after: [{ cellX: 1, cellY: 1, plantId: "lettuce" }], title: "Tomate → Salat" }];
+    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} chains={chains} />);
     const cells = container.querySelector("[aria-hidden]")!.children;
     expect(cells).toHaveLength(12);
-    expect(cells[1].querySelector("[data-season-badge]")).not.toBeNull();
-    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+    expect(cells[5].querySelector("[data-season-chain]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-season-chain]")).toHaveLength(1);
   });
 
-  it.each([300, 60])("a grid bed's badge takes at most half a cell (maxWidth %i)", (maxWidth) => {
-    const { container } = render(<MiniBedGrid bed={gridBed} plantMap={plantMap} conflicts={new Map()} maxWidth={maxWidth} badges={[{ cellX: 1, cellY: 1, plantId: "lettuce" }]} />);
-    const cell = parseFloat((container.querySelector("[aria-hidden]")!.children[0] as HTMLElement).style.width);
-    const badge = container.querySelector<HTMLElement>("[data-season-badge]")!;
-    expect(parseFloat(badge.style.width)).toBeLessThanOrEqual(cell / 2);
-  });
-
-  it("without badges nothing is marked", () => {
+  it("without chains nothing is marked", () => {
     const { container } = render(<MiniBedGrid bed={freeBed} plantMap={plantMap} conflicts={new Map()} />);
-    expect(container.querySelector("[data-season-badge]")).toBeNull();
+    expect(container.querySelector("[data-season-chain]")).toBeNull();
   });
 });
 
@@ -116,10 +128,12 @@ describe("PrintBedLayout", () => {
     ],
   };
 
-  it("prints the main crop and the others as badges", () => {
+  it("prints the main crop with its chain, and the chain as text under the legend", () => {
     const { container } = render(<PrintBedLayout garden={{ ...garden, beds: [beet2] }} plants={plants} gridCellSizeCm={30} getPlantName={(id) => id} />);
     expect(container.querySelectorAll("[data-block]")).toHaveLength(1);
-    expect(container.querySelectorAll("[data-season-badge]")).toHaveLength(1);
+    expect(container.querySelector("[data-season-badge]")).toBeNull();
+    expect([...container.querySelectorAll("[data-season-chain] [data-chain-crop]")].map((e) => e.getAttribute("data-chain-crop"))).toEqual(["zucchini", "lambs_lettuce"]);
+    expect(screen.getByText("zucchini 21.05.–15.10. → lambs_lettuce 15.10.–31.01.")).toBeTruthy();
   });
 
   it("the legend lists every crop of the year", () => {
