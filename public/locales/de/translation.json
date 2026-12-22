@@ -2331,7 +2331,9 @@
     "optionalWord": "optional",
     "stillMissing": "Noch offen: {{fields}}",
     "stillMissingCount_one": "Noch {{count}} Angabe offen",
-    "stillMissingCount_other": "Noch {{count}} Angaben offen"
+    "stillMissingCount_other": "Noch {{count}} Angaben offen",
+    "dateInvalid": "Datum nicht erkannt, z. B. 25.7. oder 25.07.2026",
+    "datePick": "Kalender öffnen"
   },
   "companions": {
     "title": "Pflanzpartner",
