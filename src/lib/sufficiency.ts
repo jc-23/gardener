@@ -1,4 +1,5 @@
 import type { Plant, PreservationMethod } from "@/types/plant";
+import { expandGroups } from "@/lib/groupMembers";
 import type { Garden } from "@/types/garden";
 import type { Animal } from "@/types/animal";
 import type { PantryItem } from "@/types/pantry";
@@ -235,11 +236,12 @@ export function calculateSufficiency(
     for (const b of g.beds) {
       const protection = getFrostProtectionWeeks(b);
       // bedPlantAreas keeps the cell order, so index i is bed.cells[i].
-      bedPlantAreas(b, plantMap, gridCellSizeCm).forEach((r, i) => {
+      const eb = expandGroups(b, plantMap, gridCellSizeCm);
+      bedPlantAreas(eb, plantMap, gridCellSizeCm).forEach((r, i) => {
         const existing = plantAreas.get(r.plantId) ?? { area: 0, protections: [], planted: new Set<string>() };
         existing.area += r.areaM2;
         if (!existing.protections.includes(protection)) existing.protections.push(protection);
-        const plantedDate = b.cells[i]?.plantedDate;
+        const plantedDate = eb.cells[i]?.plantedDate;
         if (plantedDate) existing.planted.add(plantedDate);
         plantAreas.set(r.plantId, existing);
       });
