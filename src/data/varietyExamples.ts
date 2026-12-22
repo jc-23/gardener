@@ -35,6 +35,19 @@ export const VARIETY_EXAMPLES: Readonly<Record<string, readonly string[]>> = {
   cauliflower: ["Snowball", "Romanesco"],
   eggplant: ["Black Beauty", "Listada de Gandia"],
   squash: ["Waltham Butternut", "Delicata"],
+  chamomile: ["Bodegold", "Zloty Lan"],
+  annual_mallow: ["Silver Cup", "Mont Blanc"],
+  herb_fennel: ["Feline", "Magnafena"],
+  garden_cress: ["Cresto", "Einfache Grüne"],
+  clary_sage: ["Vatican White", "Vatican Pink"],
+  asian_greens: ["Red Giant", "Mizuna"],
+  california_poppy: ["Mission Bells", "Apricot Chiffon"],
+  rhubarb: ["Holsteiner Blut", "Frambozen Rood"],
+  melon: ["Charentais", "Ogen"],
+  marigold: ["Nemagold", "Lemon Gem"],
+  calendula: ["Pacific Beauty", "Orange King"],
+  palm_kale: ["Nero di Toscana", "Black Magic"],
+  leaf_lettuce: ["Lollo Rosso", "Amerikanischer Brauner"],
 };
 
 /** Placeholder for a variety field of the given plant. */

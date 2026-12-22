@@ -167,7 +167,7 @@ describe("PlantList with an edited catalogue plant", () => {
     })) as unknown as typeof window.matchMedia;
     useStore.setState({ customPlants: [{ ...corn, spacingCm: 20, rowSpacingCm: 40 }, rhubarb] });
     render(<MemoryRouter><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
-    const cornCards = await screen.findAllByRole("button", { name: /plants\.catalog\.corn\.name|^corn/ });
+    const cornCards = await screen.findAllByRole("button", { name: /plants\.catalog\.corn\.name|^corn(?!flower)/ });
     expect(cornCards).toHaveLength(1);
     expect(cornCards[0]).not.toHaveTextContent("plants.custom");
     expect(screen.getByRole("button", { name: /Rhabarber/ })).toHaveTextContent("plants.custom");
