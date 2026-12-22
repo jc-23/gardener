@@ -2,6 +2,7 @@ import type { WeatherForecastItem } from "@/types/weather";
 import type { Bed, GreenhouseConfig } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { addDays } from "date-fns";
+import { hasSuccession } from "@/lib/sequence";
 import { HARVEST_GRACE_DAYS, endsAtFrost, plantedHarvestWindow } from "@/lib/season";
 import type { Plant, WaterNeed } from "@/types/plant";
 import type { AlertConfig } from "@/store/settingsSlice";
@@ -130,19 +131,27 @@ export interface BedFrostRisk {
 export function frostRiskByBed(
   beds: Bed[],
   plantMap: Map<string, Plant>,
-  frost: Pick<FrostSummary, "coldest"> | null,
+  frost: (Pick<FrostSummary, "coldest"> & Partial<Pick<FrostSummary, "nights">>) | null,
   /** With the season: crops whose harvest (plus the late grace) ended are gone, not at risk. */
   season?: { now: Date; lastFrostDate: string },
 ): BedFrostRisk[] {
   if (!frost) return [];
   const risks: BedFrostRisk[] = [];
+  const nightDates = (frost.nights?.length ? frost.nights : [frost.coldest]).map((n) => n.date).sort();
+  const firstNight = nightDates[0];
+  const lastNight = nightDates[nightDates.length - 1];
   for (const bed of beds) {
     if (!frostReachesBed(bed, frost)) continue;
     const ids: string[] = [];
+    const sequence = hasSuccession(bed);
     for (const c of bed.cells) {
       const plant = plantMap.get(c.plantId);
       // Frost hardiness at harvest from the plant: hardy crops (leek, kale …) stay calm.
       if (!plant || ids.includes(plant.id) || !endsAtFrost(plant)) continue;
+      // Judged by the frost nights: a planting cleared before the first, or (in a bed with a crop sequence)
+      // planted only after the last, is not at risk.
+      if (season && c.clearedDate && c.clearedDate <= firstNight) continue;
+      if (season && sequence && c.plantedDate && c.plantedDate > lastNight) continue;
       if (season && c.plantedDate) {
         const w = plantedHarvestWindow(plant, [c.plantedDate], { ...season, protectionWeeks: getFrostProtectionWeeks(bed) });
         if (w && addDays(w.end, HARVEST_GRACE_DAYS) < season.now) continue;

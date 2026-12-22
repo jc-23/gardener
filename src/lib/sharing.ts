@@ -11,6 +11,9 @@ export interface SharedCellExtra {
   ps?: number;
   ss?: number;
   sr?: number;
+  /** Planting and clearing date, only in beds with a crop sequence (else the bed would clash on import). */
+  pd?: string;
+  cd?: string;
 }
 export type SharedCell = [number, number, string] | [number, number, string, SharedCellExtra];
 
@@ -32,9 +35,11 @@ const EXTRA_KEYS = [
   ["k", "kind"], ["sx", "spanX"], ["sy", "spanY"], ["rd", "rowDir"], ["ps", "perStation"], ["ss", "stationSpacingCm"], ["sr", "stationRowSpacingCm"],
 ] as const;
 
-function cellToShared(c: CellPlanting): SharedCell {
+function cellToShared(c: CellPlanting, withDates: boolean): SharedCell {
   const extra: Record<string, unknown> = {};
   for (const [short, long] of EXTRA_KEYS) if (c[long] !== undefined) extra[short] = c[long];
+  if (withDates && c.plantedDate) extra.pd = c.plantedDate;
+  if (withDates && c.clearedDate) extra.cd = c.clearedDate;
   return Object.keys(extra).length > 0 ? [c.cellX, c.cellY, c.plantId, extra as SharedCellExtra] : [c.cellX, c.cellY, c.plantId];
 }
 
@@ -43,6 +48,8 @@ function clampInt(value: unknown, min: number, max: number): number | undefined 
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   return Math.min(max, Math.max(min, Math.round(value)));
 }
+
+const isIsoDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 // Links come from outside: block fields are checked, never copied blindly.
 const MAX_CELL_SIZE_CM = 100;
@@ -66,6 +73,8 @@ function sharedToCell([x0, y0, plantId, extra]: SharedCell, bedW: number, bedH: 
   if (perStation !== undefined) cell.perStation = perStation;
   if (stationSpacingCm !== undefined) cell.stationSpacingCm = stationSpacingCm;
   if (stationRowSpacingCm !== undefined) cell.stationRowSpacingCm = stationRowSpacingCm;
+  if (isIsoDate(extra.pd)) cell.plantedDate = extra.pd;
+  if (isIsoDate(extra.cd)) cell.clearedDate = extra.cd;
   return cell;
 }
 
@@ -88,7 +97,7 @@ function gardenToTemplate(garden: Garden): SharedGardenTemplate {
       w: b.width,
       h: b.height,
       env: b.environmentType ?? "outdoor_bed",
-      cells: b.cells.map(cellToShared),
+      cells: b.cells.map((c) => cellToShared(c, b.cells.some((o) => o.clearedDate))),
       ...(b.layout === "free" ? { layout: "free" as const } : {}),
       ...(b.cellSizeCm !== undefined ? { cellSizeCm: b.cellSizeCm } : {}),
     })),

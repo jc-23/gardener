@@ -42,6 +42,15 @@ describe("season windows", () => {
 });
 
 describe("harvest ready", () => {
+  it("a crop cleared already is no harvest any more (crop sequences)", () => {
+    // Potatoes planted 10 April are ripe from mid-July into August; cleared on 20 July they are gone on 1 August.
+    const aug1 = new Date(2026, 7, 1);
+    const cells = [{ cellX: 0, cellY: 0, plantId: "potato", plantedDate: "2026-04-10" }];
+    expect(getHarvestReady([garden({ environmentType: "outdoor_bed", cells })], plantMap, aug1, "2026-05-18").map((r) => r.plantId)).toContain("potato");
+    const cleared = [{ ...cells[0], clearedDate: "2026-07-20" }];
+    expect(getHarvestReady([garden({ environmentType: "outdoor_bed", cells: cleared })], plantMap, aug1, "2026-05-18")).toHaveLength(0);
+  });
+
   const tomatoes = [{ cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-05-08" }];
 
   it("lists greenhouse tomatoes in early October", () => {
