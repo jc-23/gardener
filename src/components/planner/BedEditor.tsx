@@ -278,11 +278,13 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         {sequencePick?.plant ? (
           <>
             {sequencePick.dir === "after" ? <ArrowRight size={18} aria-hidden="true" className="shrink-0" /> : <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />}
-            <span className="min-w-0 flex-1">
-              <span className="font-semibold">{t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}</span>
-              <span className="block text-xs sm:inline sm:pl-2">{t(`planner.sequence.${sequencePick.dir}Pick`)}</span>
-            </span>
-            <Button size="sm" variant="secondary" onClick={onStopMode}>{t("common.cancel")}</Button>
+            <ModeText
+              title={`${t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })} ${t(`planner.sequence.${sequencePick.dir}Pick`)}`}
+              name={t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}
+              hint={t(`planner.sequence.${sequencePick.dir}Pick`)}
+              feedback={feedback}
+            />
+            <Button size="sm" variant="secondary" onClick={onStopMode} className="shrink-0">{t("common.cancel")}</Button>
           </>
         ) : mode === "place" && placingPlant ? (
           <>
