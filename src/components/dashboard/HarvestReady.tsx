@@ -1,7 +1,9 @@
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Apple, LayoutGrid, Plus } from "lucide-react";
+import { Apple, CircleCheck, LayoutGrid, Plus } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { useStore } from "@/store";
 import { usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import type { HarvestReadyItem } from "@/hooks/useHarvestReady";
@@ -11,6 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
+import { ClearedDialog } from "./ClearedDialog";
 
 const LIMIT = 5;
 
@@ -20,6 +23,9 @@ export const HarvestReady = memo(function HarvestReady({ items }: { items: Harve
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
   const [expanded, setExpanded] = useState(false);
+  // Clearing dates belong to crop sequences: like the inspector, only with advanced features.
+  const advancedFeatures = useStore(useShallow((s) => s.advancedFeatures));
+  const [clearing, setClearing] = useState<HarvestReadyItem | null>(null);
 
   if (items.length === 0) {
     return (
@@ -43,6 +49,7 @@ export const HarvestReady = memo(function HarvestReady({ items }: { items: Harve
   const hidden = items.length - shown.length;
 
   return (
+    <>
     <ul className="divide-y divide-gray-100 dark:divide-white/5">
       {shown.map((r) => {
         const plant = plantMap.get(r.plantId);
@@ -66,6 +73,18 @@ export const HarvestReady = memo(function HarvestReady({ items }: { items: Harve
               })
             }
             clickLabel={t("dashboard.logHarvestFor", { name: getPlantName(r.plantId) })}
+            // Two actions, both visible (a "⋯" menu only from three on).
+            actions={advancedFeatures ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t("dashboard.clearedFor", { name: getPlantName(r.plantId) })}
+                onClick={() => setClearing(r)}
+              >
+                <CircleCheck size={16} aria-hidden="true" />
+                <span className="hidden sm:inline">{t("dashboard.cleared")}</span>
+              </Button>
+            ) : undefined}
           />
         );
       })}
@@ -81,5 +100,7 @@ export const HarvestReady = memo(function HarvestReady({ items }: { items: Harve
         </li>
       )}
     </ul>
+    <ClearedDialog item={clearing} onClose={() => setClearing(null)} />
+    </>
   );
 });
