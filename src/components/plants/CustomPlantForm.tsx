@@ -15,15 +15,16 @@ import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants, usePlants } from "@/hooks/usePlants";
+import type { Feeder, Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
 import { copiedPartners } from "@/lib/partners";
-import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
-import { propagationKind } from "@/lib/seedViability";
-import { plantDescription } from "@/lib/plantEdit";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingEdits, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
+import { feederOf } from "@/lib/feeder";
 import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { endsAtFrost, isContinuousCropper } from "@/lib/season";
+import { propagationKind } from "@/lib/seedViability";
+import { plantDescription } from "@/lib/plantEdit";
 import { useFormat } from "@/hooks/useFormat";
 import { DEFAULT_VIABILITY_YEARS, depthOf, parseDepthInput, parseViabilityInput, validYears, viabilityYearsOf } from "@/lib/plantDepth";
 import { dateFromWeeks, formatDayMonth, parseDayMonth, weeksFromDate } from "@/lib/sowDate";
@@ -81,6 +82,8 @@ interface Draft {
   viability: string;
   /** Viability that counts while the field is empty (catalogue/template value, else 3): its placeholder. */
   viabilityDefault: number;
+  /** Nutrient demand; "" = follows the family. */
+  feeder: Feeder | "";
   /** Harvest end: own days (winter-hardy), own days but the first frost at the latest, or bears until the frost. */
   harvestEnd: HarvestEnd;
   /** The plant's own continuous value: winter-hardy keeps it, so an unchanged form stores nothing. */
@@ -115,15 +118,15 @@ const CUSTOM = "custom";
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false,
-
-  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed",
-  customDates: NO_CUSTOM_DATES,
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
+  sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed", feeder: "",
+  customDates: NO_CUSTOM_DATES,
 };
 
-/** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
 const PROPAGATION_KINDS: readonly PropagationKind[] = ["seed", "tubers", "cloves", "other"];
+const FEEDERS: readonly Feeder[] = ["heavy", "medium", "light", "improver", "none"];
 
+/** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
 const FAMILIES: PlantFamily[] = [...(Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other"), "other"];
 
 /** Weeks relative to the last frost, as the timing selects offer them. */
@@ -150,11 +153,12 @@ function toDraft(p: Plant | undefined, num: (n: number) => string, frost: string
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
     spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
     harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax, harvestEnd: harvestEndOf(p), continuousBase: isContinuousCropper(p),
+    ...multisowDraft(p),
     sowDepth: text(depthOf(p.sowDepthCm)), plantDepth: text(depthOf(p.plantDepthCm)),
     viability: validYears(p.seedViabilityYears) ? String(p.seedViabilityYears) : "",
     viabilityDefault: viabilityYearsOf({ ...p, seedViabilityYears: null }),
     propagation: propagationKind(p),
-    ...multisowDraft(p),
+    feeder: p.feeder ?? "",
   };
 }
 
@@ -196,7 +200,7 @@ function valuesOf(d: Draft, initial: Draft): PlantFormValues {
     ...harvestEndFields(d.harvestEnd, d.continuousBase),
     family: d.family || undefined, ...sowingFields(d.sowing), ...multisowFields(d),
     sowDepthCm: parsed(parseDepthInput(d.sowDepth)), plantDepthCm: parsed(parseDepthInput(d.plantDepth)),
-    seedViabilityYears: viabilityOf(d, initial), propagation: d.propagation,
+    seedViabilityYears: viabilityOf(d, initial), propagation: d.propagation, feeder: d.feeder || undefined,
   };
 }
 
@@ -321,6 +325,9 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
   const sowDepthError = parseDepthInput(draft.sowDepth) === "invalid" ? t("plants.form.depthError") : undefined;
   const plantDepthError = parseDepthInput(draft.plantDepth) === "invalid" ? t("plants.form.depthError") : undefined;
+  // What "follows the family" means right now, shown in the empty choice.
+  const familyFeeder = feederOf("", { family: draft.family || "other" });
+  const familyFeederLabel = familyFeeder ? t(`planner.rotation.groups.${familyFeeder}`) : t("plants.form.feeders.none");
   const viabilityError = draft.propagation === "seed" && parseViabilityInput(draft.viability) === "invalid" ? t("plants.form.viabilityError") : undefined;
   const valid = name.length > 0 && !harvestError && !sowDepthError && !plantDepthError && !viabilityError && !dateError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
     && draft.category !== "" && draft.family !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
@@ -360,6 +367,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       plantDepthCm: parsed(parseDepthInput(draft.plantDepth)),
       seedViabilityYears: viabilityOf(draft, initial),
       propagation: draft.propagation,
+      feeder: draft.feeder || undefined,
     };
     if (builtin) {
       const base = override ?? { ...builtin, family: familyOf(builtin.id) };
@@ -516,6 +524,13 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
             placeholder={t("plants.form.familyUnknown")}
             onChange={(e) => patch({ family: e.target.value as PlantFamily | "" })}
             options={FAMILIES.map((f) => ({ value: f, label: t(`planner.families.${f}`) }))}
+          />
+          <Select
+            label={t("plants.form.feeder")}
+            value={draft.feeder}
+            placeholder={t("plants.form.feederFromFamily", { feeder: familyFeederLabel })}
+            onChange={(e) => patch({ feeder: e.target.value as Feeder | "" })}
+            options={FEEDERS.map((f) => ({ value: f, label: t(`plants.form.feeders.${f}`) }))}
           />
         </div>
         <div className="space-y-3">
