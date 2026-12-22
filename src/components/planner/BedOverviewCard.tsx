@@ -1,4 +1,7 @@
+import { groupName } from "./groupText";
+import { isGroup } from "@/lib/plantGroup";
 import { memo, useMemo } from "react";
+import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Copy, Pencil, Trash2, Wand2, TriangleAlert, ShieldCheck, Maximize2 } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
@@ -57,7 +60,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const chains = useMemo<MiniChain[]>(() => {
     const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
     const day = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" });
-    const name = (c: CellPlanting) => [getPlantName(c.plantId), c.variety].filter(Boolean).join(" ");
+    const name = (c: CellPlanting) => (isGroup(c) ? groupName(t, c) : [getPlantName(c.plantId), c.variety].filter(Boolean).join(" "));
     return view.chains.map((raw) => {
       const ch = dedupeChain(raw);
       return { ...ch, title: chainTitle(ch, spanOf, name, (d) => day.format(d), (date) => t("planner.sequence.from", { date })) };
@@ -68,7 +71,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
     const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
     const { conflicts } = analyzeNeighbours(bed, plantMap, hasSuccession(bed) ? (a, b) => overlapDays(spanOf(a), spanOf(b)) > 0 : undefined);
     const counts = new Map<string, number>();
-    for (const c of bed.cells) counts.set(c.plantId, (counts.get(c.plantId) ?? 0) + 1);
+    for (const c of bed.cells) for (const id of cropIdsOf(c)) counts.set(id, (counts.get(id) ?? 0) + 1);
     const species = [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     return { conflicts, conflictMap: getCellConflicts(conflicts), species };
   }, [bed, plantMap, lastFrostDate, today]);

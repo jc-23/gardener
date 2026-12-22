@@ -1,9 +1,11 @@
 import { memo, useMemo } from "react";
+import { expandGroups } from "@/lib/groupMembers";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { plantCount } from "@/lib/blocks";
 import { refOf, type CellPos } from "@/lib/plantingRef";
+import { isMember } from "@/lib/plantGroup";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
 import { HARVEST_GRACE_DAYS, getPhaseWindows, plantedHarvestWindow, seasonFrost } from "@/lib/season";
@@ -35,10 +37,11 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
 
   const rows = useMemo(() => {
     const byPlant = new Map<string, { plant: Plant; count: number; at: CellPos; planted: string[] }>();
-    for (const cell of bed.cells) {
+    // A plant group lists its crops, each with its own count and date.
+    for (const cell of expandGroups(bed, plantMap, gridCellSizeCm).cells) {
       const plant = plantMap.get(cell.plantId);
       if (!plant) continue;
-      const row = byPlant.get(plant.id) ?? { plant, count: 0, at: refOf(bed, cell), planted: [] };
+      const row = byPlant.get(plant.id) ?? { plant, count: 0, at: refOf(bed, isMember(cell) ? cell.memberOf : cell), planted: [] };
       // Grid beds: the plants of the cell's station (1 without multisowing); free beds: the plants of the block.
       row.count += plantCount(cell, plant, bed, gridCellSizeCm);
       if (cell.plantedDate) row.planted.push(cell.plantedDate);

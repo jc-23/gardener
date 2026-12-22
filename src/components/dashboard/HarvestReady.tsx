@@ -74,7 +74,7 @@ export const HarvestReady = memo(function HarvestReady({ items }: { items: Harve
             }
             clickLabel={t("dashboard.logHarvestFor", { name: getPlantName(r.plantId) })}
             // Two actions, both visible (a "⋯" menu only from three on).
-            actions={advancedFeatures ? (
+            actions={advancedFeatures && r.clearable ? (
               <Button
                 variant="ghost"
                 size="sm"
