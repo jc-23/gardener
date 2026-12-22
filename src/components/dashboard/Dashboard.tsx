@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { HowCalculated, KeyFigures, Meter } from "@/components/ui/charts";
 import { ANNUAL_YIELD } from "@/types/animal";
 import { PlantingAdvisor } from "./PlantingAdvisor";
+import { PlannedRaisingRows } from "@/components/calendar/PlannedRaisingList";
 import { HarvestReady } from "./HarvestReady";
 import { TodayTasks } from "./TodayTasks";
 import { WeatherCard } from "./WeatherCard";
@@ -164,7 +165,7 @@ export function Dashboard() {
                 ]}
               >
                 <div className="-mt-4">
-                  {nowTab === "harvest" ? <HarvestReady items={harvestReady} /> : <PlantingAdvisor />}
+                  {nowTab === "harvest" ? <HarvestReady items={harvestReady} /> : <><PlannedRaisingRows horizonWeeks={8} /><PlantingAdvisor /></>}
                 </div>
               </Tabs>
             </Card>

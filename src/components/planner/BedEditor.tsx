@@ -1,7 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
-import type { Bed } from "@/types/garden";
+import { ArrowLeft, ArrowRight, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import type { Bed, CellPlanting } from "@/types/garden";
+import type { Layer, Section, Span } from "@/lib/sequence";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { CellConflict, ConflictPair } from "@/lib/placementValidation";
@@ -18,6 +19,8 @@ import type { PlantingPreview, Rect } from "@/lib/blocks";
 import type { CellPos } from "@/lib/moveCell";
 import { EditableBedGrid, heightBoundBedWidth, type GridMode } from "./BedGrid";
 import { BedStats } from "./BedStats";
+import { SequenceBar } from "./SequenceBar";
+import { YearStrip } from "./YearStrip";
 import { BedCropList } from "./BedCropList";
 import { GuildPicker } from "./GuildPicker";
 import { usePointerFine } from "./usePointerFine";
@@ -48,6 +51,11 @@ interface Props {
   conflictMap: Map<string, CellConflict>;
   companionPairs: number;
   selectedKey: string | null;
+  /** Crop sequences: the plantings of the chosen section (see EditableBedGrid) and a tapped badge. */
+  layers?: Layer[];
+  onSelectKey?: (key: string) => void;
+  /** Crop sequences: the sections of the bed's year, the chosen one and the standing time of a planting. */
+  sequence?: { sections: Section[]; selected: number; year: number; spanOf: (c: CellPlanting) => Span; onSelect: (index: number) => void };
   zoom: number;
   feedback: string | null;
   onZoom: (zoom: number) => void;
@@ -71,6 +79,8 @@ interface Props {
   turned?: boolean;
   onBack: () => void;
   onStopMode: () => void;
+  /** "Danach …" / "Davor …": a plant is being chosen for the ground of this one (the bar asks for it). */
+  sequencePick?: { dir: "after" | "before"; plant: Plant | null } | null;
   onSelectCell: (x: number, y: number) => void;
   onEdit: () => void;
   onAutoFill: () => void;
@@ -133,7 +143,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
     gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
-    selectedKey, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
+    selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
   const fine = usePointerFine();
@@ -183,6 +193,13 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       className={turned ? "bg-garden-200 dark:bg-garden-500/30" : undefined} />
   ) : null;
   const size = `${formatNumber((bed.width * cellSizeOf(bed, gridCellSizeCm)) / 100)} × ${formatNumber((bed.height * cellSizeOf(bed, gridCellSizeCm)) / 100)} m`;
+
+  // Crop sequences: occupancy counts every planting standing in the chosen section (fill or badge), each cell once.
+  const sectionVisible = useMemo(() => {
+    if (!layers) return undefined;
+    const standing = new Set(layers.map((l) => l.planting));
+    return (c: CellPlanting) => standing.has(c);
+  }, [layers]);
 
   // Group conflict pairs by plant combination: "Tomate ↔ Gurke · 2 Stellen".
   const conflictGroups = useMemo(() => {
@@ -258,7 +275,16 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               : "border-gray-100 bg-white/95 text-gray-600 backdrop-blur dark:border-white/5 dark:bg-gray-900/95 dark:text-gray-400"
         }`}
       >
-        {mode === "place" && placingPlant ? (
+        {sequencePick?.plant ? (
+          <>
+            {sequencePick.dir === "after" ? <ArrowRight size={18} aria-hidden="true" className="shrink-0" /> : <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />}
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold">{t(`planner.sequence.${sequencePick.dir}Of`, { plant: getPlantName(sequencePick.plant.id) })}</span>
+              <span className="block text-xs sm:inline sm:pl-2">{t(`planner.sequence.${sequencePick.dir}Pick`)}</span>
+            </span>
+            <Button size="sm" variant="secondary" onClick={onStopMode}>{t("common.cancel")}</Button>
+          </>
+        ) : mode === "place" && placingPlant ? (
           <>
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white dark:bg-white/10">
               <PlantIconDisplay plantId={placingPlant.id} emoji={placingPlant.icon} size={20} />
@@ -339,6 +365,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       >
       {/* Cells scrolled into view (focus, tests) keep clear of the sticky header block above. */}
       <div className="px-3 py-4 sm:px-4 [&_[data-x]]:scroll-mt-16 md:[&_[data-x]]:scroll-mt-40">
+        {sequence && (
+          <SequenceBar sections={sequence.sections} selected={sequence.selected} onSelect={sequence.onSelect} getPlantName={getPlantName} year={sequence.year} />
+        )}
         <EditableBedGrid
           bed={bed}
           plantMap={plantMap}
@@ -359,6 +388,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           pathCorner={pathCorner}
           preview={preview}
           previewAt={previewAt}
+          layers={layers}
+          onSelectKey={onSelectKey}
         />
 
         {(mode === "place" || mode === "move" || conflicts.length > 0) && (
@@ -380,6 +411,11 @@ export const BedEditor = memo(function BedEditor(props: Props) {
               </li>
             )}
           </ul>
+        )}
+        {sequence && (
+          <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
+            section={sequence.sections[sequence.selected]} getPlantName={getPlantName}
+            onSelectMonth={(m) => sequence.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)))} />
         )}
       </div>
 
@@ -419,7 +455,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
 
       {bed.cells.length > 0 ? (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
-          <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} />
+          <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} visible={sectionVisible} />
         </div>
       ) : free ? null : (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
