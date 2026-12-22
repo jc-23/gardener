@@ -17,6 +17,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
 import { propagationKind } from "@/lib/seedViability";
+import { plantDescription } from "@/lib/plantEdit";
 import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingEdits, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { MAX_PER_STATION, MULTISOW_FALLBACK, multisowPreset, sowsInStations } from "@/lib/multisow";
@@ -113,6 +114,7 @@ const CUSTOM = "custom";
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
   icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0, harvestEnd: "frost", continuousBase: false,
+
   sowDepth: "", plantDepth: "", viability: "", viabilityDefault: DEFAULT_VIABILITY_YEARS, propagation: "seed",
   customDates: NO_CUSTOM_DATES,
   multisow: false, multisowPerStation: MULTISOW_FALLBACK.perStation, multisowInRowCm: MULTISOW_FALLBACK.inRowCm, multisowBetweenRowsCm: MULTISOW_FALLBACK.betweenRowsCm,
@@ -373,7 +375,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       // seed saving) and, like a catalogue edit, every sowing value while the sowing is
       // untouched (the form shows one mode; many plants have both, berries neither).
       addCustomPlant(template
-        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
+        ? { ...applyEdits({ ...copyBase(template), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
         : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
       onCreated?.(id);
