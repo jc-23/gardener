@@ -25,7 +25,7 @@ const hit = (bed: Bed, rect: ReturnType<typeof cm>, plantId: string, archives: S
 describe("pauseHitAt", () => {
   const kale2026 = archive("2026", [freeBed([block("kale", 0, 0, 12, 10)])]); // 0–100 cm from the top
 
-  it("kale on top last year: brassicas wait in the whole bed (clubroot, Tobi 12.12.2026)", () => {
+  it("kale on top last year: brassicas wait in the whole bed (clubroot)", () => {
     expect(hit(freeBed([]), cm(0, 150, 120, 100), "cabbage", [kale2026])).toEqual({ family: "brassicaceae", year: 2026, until: 2030, plantIds: ["kale"] });
   });
 
@@ -120,7 +120,7 @@ describe("bedPauseHits and plantingRectCm", () => {
   });
 });
 
-describe("plantings standing since an earlier year (Tobi 12.12.2026)", () => {
+describe("plantings standing since an earlier year", () => {
   it("palm kale planted 2026 is not warned in 2027 although kale stood in the bed in 2026; new kale is", () => {
     const palm = { ...block("palm_kale", 0, 0, 7, 5), plantedDate: "2026-05-30" } as CellPlanting;
     const fresh = { ...block("kale", 0, 15, 4, 4), plantedDate: "2027-04-01" } as CellPlanting;

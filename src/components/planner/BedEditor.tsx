@@ -201,8 +201,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const getPlantName = usePlantName();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
-  // From @2xl every bed gets the side pane (crop list, figures) beside it, also square and wide ones (Tobi
-  // 10.12.2026): the grid fits the remaining width, zoom makes it larger.
+  // From @2xl every bed gets the side pane (crop list, figures) beside it, also square and wide ones: the grid fits the remaining width, zoom makes it larger.
   const sideBySide = true;
   // The divider between bed and pane stays with long beds (free-bed-cell-size), as before.
   const long = bed.height > bed.width;

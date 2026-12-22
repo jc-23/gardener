@@ -62,7 +62,7 @@ function countsArchived(c: CellPlanting, plantMap: Map<string, Plant>): boolean 
 }
 
 /**
- * Breaks this long hold for the whole bed (Tobi 12.12.2026): brassicas (clubroot) and peas (fusarium wilt) leave
+ * Breaks this long hold for the whole bed: brassicas (clubroot) and peas (fusarium wilt) leave
  * spores in the soil that spread through the bed, so their family anywhere in it counts, not only on the spot.
  */
 export const WHOLE_BED_PAUSE_YEARS = 4;

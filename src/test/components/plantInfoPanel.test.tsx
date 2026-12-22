@@ -47,13 +47,12 @@ describe("PlantInfoPanel planting date", () => {
 
   it("a continuous cropper ends with the autumn frost", () => {
     // Tomato (harvest ends with the first frost): 60 days min -> 19 Jul; first frost = 18 May + 150 days = 15 Oct.
-    // (In deploy chard has harvestEndsAtFrost false and ends with its own days.)
     render(<PlantInfoPanel plant={byId("tomato")} plantedDate="2026-05-20" />);
     expect(screen.getByText(range(new Date(2026, 6, 19), new Date(2026, 9, 15)))).toBeInTheDocument();
   });
 
   it("a clearing date before the end ends the harvest range (crop sequence)", () => {
-    // Tomato would run to the autumn frost (15 Oct); cleared on 25 Jul it ends there. (Not chard: in deploy it is
+    // Tomato would run to the autumn frost (15 Oct); cleared on 25 Jul it ends there. (Not chard: it is
     // hardy at harvest and ends with its own days.)
     render(<PlantInfoPanel plant={byId("tomato")} plantedDate="2026-05-20" planting={{ clearedDate: "2026-07-25" }} />);
     expect(screen.getByText(range(new Date(2026, 6, 19), new Date(2026, 6, 25)))).toBeInTheDocument();

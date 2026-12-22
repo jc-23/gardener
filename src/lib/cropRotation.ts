@@ -3,8 +3,9 @@ import type { Span } from "@/lib/sequence";
 import type { Plant } from "@/types/plant";
 import { familyOf, type PlantFamily } from "@/data/plantFamilies";
 import { FEEDER_ORDER, feederOf, type RotationFeeder } from "@/lib/feeder";
+import { estimateFirstFrost, seasonFrost } from "@/lib/season";
 import { fixedInBed } from "@/lib/standing";
-import { blockAreaM2, cellSizeOf, isFreeBed } from "@/lib/blocks";
+import { blockAreaM2, cellSizeOf, isFreeBed, rectOf, rectsOverlap } from "@/lib/blocks";
 import { expandGroups } from "@/lib/groupMembers";
 
 export interface PlantShare { plantId: string; weight: number; size: number; feeder: RotationFeeder | null }
@@ -25,30 +26,39 @@ export interface BedRotation {
 
 /**
  * Weight of a planting for the rotation: one per cell in grid beds, its area in m² in free beds. With standing
- * times (`spanOf`, crop sequences): area times the share of `year` the planting stands (undated: the whole year);
- * a bed whose plantings all stand outside the year falls back to plain areas.
+ * times (`spanOf`, crop sequences): area times the share of the window the planting stands (undated: all of it).
+ * The window is the garden season of `year` (last frost to estimated first frost) when `lastFrostDate` is given, for
+ * each ground where some planting stands in it; elsewhere the calendar year. A bed whose plantings all stand outside
+ * it falls back to plain areas.
  */
-export function plantingWeights(bed: Bed, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number): (c: Bed["cells"][number]) => number {
+export function plantingWeights(bed: Bed, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number, lastFrostDate?: string): (c: Bed["cells"][number]) => number {
   const free = isFreeBed(bed);
   const cellSizeCm = cellSizeOf(bed, gridCellSizeCm);
   const area = (c: Bed["cells"][number]) => (free ? blockAreaM2(c, bed, cellSizeCm) : 1);
   const y = year ?? new Date().getFullYear();
-  const yStart = new Date(y, 0, 1).getTime(), yEnd = new Date(y + 1, 0, 1).getTime();
-  const share = (c: Bed["cells"][number]) => {
+  const shareIn = (from0: number, to0: number) => (c: Bed["cells"][number]) => {
     const s = spanOf?.(c);
     if (!s || !s.start) return 1;
-    const from = Math.max(s.start.getTime(), yStart), to = Math.min(s.end?.getTime() ?? yEnd, yEnd);
-    return Math.max(0, to - from) / (yEnd - yStart);
+    const from = Math.max(s.start.getTime(), from0), to = Math.min(s.end?.getTime() ?? to0, to0);
+    return Math.max(0, to - from) / (to0 - from0);
   };
+  const yearShare = shareIn(new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime());
+  const frost = lastFrostDate ? seasonFrost(lastFrostDate, new Date(y, 0, 1)) : null;
+  const seasonShare = frost ? shareIn(frost.getTime(), estimateFirstFrost(frost).getTime()) : null;
+  // Per ground: a planting counts its share of the season where it or a planting on its ground stands in the
+  // season; ground with nothing in the season (an autumn crop on its own) keeps its share of the calendar year.
+  const seasonal = seasonShare ? bed.cells.filter((c) => seasonShare(c) > 0) : [];
+  const share = (c: Bed["cells"][number]) =>
+    seasonShare && (seasonShare(c) > 0 || seasonal.some((o) => rectsOverlap(rectOf(o), rectOf(c)))) ? seasonShare(c) : yearShare(c);
   const timed = !!spanOf && bed.cells.some((c) => share(c) > 0);
   return (c) => (timed ? area(c) * share(c) : area(c));
 }
 
 /** What a bed holds by family and by nutrient demand this season, and which demand follows. */
-export function classifyBed(raw: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number): BedRotation {
+export function classifyBed(raw: Bed, plantMap: Map<string, Plant>, gridCellSizeCm: number, spanOf?: (c: Bed["cells"][number]) => Span, year?: number, lastFrostDate?: string): BedRotation {
   // A plant group counts as its crops, weighted by their own area (lib/groupMembers).
   const bed = expandGroups(raw, plantMap, gridCellSizeCm);
-  const weight = plantingWeights(bed, gridCellSizeCm, spanOf, year);
+  const weight = plantingWeights(bed, gridCellSizeCm, spanOf, year, lastFrostDate);
   const groundOf = plantingWeights(bed, gridCellSizeCm);
   const families = new Map<PlantFamily, number>();
   const ground = new Map<PlantFamily, { size: number; by: Map<RotationFeeder, number>; plants: Map<string, PlantShare> }>();

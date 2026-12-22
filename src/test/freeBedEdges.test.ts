@@ -111,7 +111,7 @@ describe("old data with overhang is brought into the bed", () => {
     ({ id: "g", name: "g", season: "2026", beds: [{ ...bed(cells), ...over }] }) as unknown as Garden;
   const cellsOf = (gs: Garden[]) => gs[0].beds[0].cells;
 
-  it("Tobi's Beet 8: garlic from −10 cm, 140 cm long → from 0, 120 cm", () => {
+  it("garlic from −10 cm, 140 cm long → from 0, 120 cm", () => {
     const g = row({ rowDir: "width", cellX: -1, cellY: 5, spanX: 14, spanY: 3 });
     expect(rectOf(cellsOf(normalizeFreeBedEdges([garden([g])]))[0])).toEqual({ x: 0, y: 5, w: 12, h: 3 });
   });

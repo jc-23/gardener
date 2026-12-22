@@ -165,7 +165,7 @@ describe("review fixes", () => {
       cells: [{ cellX: 0, cellY: 0, plantId: "garlic", plantedDate: "2025-03-01" }] }]);
     const { cell } = renderPlanner("p", "lettuce");
     await userEvent.click(cell(1, 0));
-    // deploy also has fix/no-planted-date-on-place: setting in a bed without a sequence enters no date.
+    // Setting in a bed without a sequence enters no date.
     const lettuce = bedNow("p").cells.find((c) => c.plantId === "lettuce");
     expect(lettuce).toBeDefined();
     expect(lettuce?.plantedDate).toBeUndefined();

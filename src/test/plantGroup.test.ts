@@ -9,7 +9,7 @@ function group(w: number, h: number, extra: Partial<CellPlanting> = {}, g: Plant
 }
 
 describe("milpa schema", () => {
-  it("has Tobi's values", () => {
+  it("has the default values", () => {
     expect(MILPA_DEFAULTS).toEqual({ cornInRowCm: 40, cornRowsCm: 60, beansPerCorn: 3, squashCm: 150 });
     expect(milpaSettings({ settings: { beansPerCorn: 2 } }).beansPerCorn).toBe(2);
   });

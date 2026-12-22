@@ -631,7 +631,7 @@
       "match": "convient",
       "mismatch": "prévu : {{feeder}}",
       "share": "{{percent}} de la surface plantée",
-      "shareTimed": "Parts selon la surface et le temps en place",
+      "shareTimed": "Parts selon la surface et le temps en place pendant la saison",
       "previousYear": "{{year}}",
       "planned": "{{year}} prévu",
       "notInArchive": "Absent de l’archive {{year}}",

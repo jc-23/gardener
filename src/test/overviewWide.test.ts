@@ -10,7 +10,7 @@ describe("wide beds in the overview", () => {
     expect([...wideBeds(beds)]).toEqual(["3+4"]);
   });
 
-  it("Tobi's eight beds after the split all stay in one column (Beet 4 is only 80 cm wide)", () => {
+  it("eight beds longer than wide all stay in one column (Beet 4 is only 80 cm wide)", () => {
     const beds = [bed("1", 14, 26), bed("2", 13, 26), bed("3", 18, 18), bed("4", 8, 18), bed("5", 16, 48), bed("6", 12, 48), bed("7", 16, 48), bed("8", 12, 48)];
     expect(wideBeds(beds).size).toBe(0);
   });

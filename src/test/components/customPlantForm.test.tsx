@@ -471,7 +471,7 @@ describe("CustomPlantForm standing time (Standzeit)", () => {
   const standing = () => screen.getByLabelText("plants.form.standing");
   const firstHarvest = () => screen.queryByLabelText("plants.form.firstHarvestYear");
   const save = () => screen.getByRole("button", { name: "common.save" });
-  // The family is required on deploy (feat/plant-form-icons-family).
+  // The family is required.
   const own: Plant = { ...rhubarb, family: "other" };
 
   it("a custom plant becomes a permanent crop first harvested in its second standing year", async () => {

@@ -159,10 +159,10 @@ export function familyOf(plantId: string, plant?: { family?: PlantFamily }): Pla
 /**
  * Cultivation break per family in years: a family that stood on a spot in year Y is fine there again from
  * Y + N. Mild on purpose (mixed cropping); longer only where pathogens form resting spores (brassicas:
- * clubroot). 0 = no break. Values: docs/2026-12-11-fruchtfolge-werte.md (Tobi 11.12.2026).
+ * clubroot). 0 = no break.
  */
 const DEFAULT_PAUSE_YEARS = 2;
-// "other" is a catch-all, not a family: no break (Tobi 11.12.2026).
+// "other" is a catch-all, not a family: no break.
 const FAMILY_PAUSE_YEARS: Partial<Record<PlantFamily, number>> = { brassicaceae: 4, poaceae: 0, caprifoliaceae: 0, other: 0 };
 /** Plants that differ from their family: pea (fusarium wilt) longer; companion flowers none. */
 const PLANT_PAUSE_YEARS: Record<string, number> = {

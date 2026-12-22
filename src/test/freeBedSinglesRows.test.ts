@@ -36,7 +36,7 @@ describe("kinds and sizes", () => {
     expect(kindOf({ kind: "single" })).toBe("single");
   });
 
-  it("a new planting is always a single first, whatever the spacing (Tobi: rows are pulled up from it)", () => {
+  it("a new planting is always a single first, whatever the spacing (rows are pulled up from it)", () => {
     for (const [id, plant] of [["garlic", garlic], ["carrot", carrot], ["potato", potato], ["cucumber", cucumber]] as const) {
       const c = newPlanting(bed, { x: 6, y: 9 }, { cellX: 0, cellY: 0, plantId: id }, plant);
       expect(c?.kind).toBe("single");

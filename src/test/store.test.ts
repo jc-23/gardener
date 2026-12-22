@@ -195,7 +195,7 @@ describe("archiveSeason with plantings that stand into the next year", () => {
         { cellX: 2, cellY: 0, plantId: "kale", plantedDate: "2026-06-01" },
       ],
     };
-    // Tobi's rhubarb: an adjustment stored before the field existed, with 60–90 days.
+    // A rhubarb: an adjustment stored before the field existed, with 60–90 days.
     const rhubarb = { ...(plantsData as Plant[]).find((p) => p.id === "rhubarb")!, harvestDaysMin: 60, harvestDaysMax: 90 };
     delete (rhubarb as Partial<Plant>).standingYears;
     useStore.setState({

@@ -126,12 +126,13 @@ describe("adviseThisYear", () => {
 describe("review fixes", () => {
   const free = (cells: CellPlanting[]): Bed => ({ id: "beet-7", name: "Beet 7", x: 0, y: 0, width: 12, height: 12, layout: "free", cellSizeCm: 10, cells, environmentType: "outdoor_bed" });
 
-  it("standing time of last year's sequence uses last year's frost, also when planning in spring", () => {
-    // Lettuce 01.03.–30.06.2026 (121 days), then tomato from 01.07. until the frost 15.10.2026 (106 days).
+  it("standing time of last year's sequence counts in last year's garden season, also when planning in spring", () => {
+    // Lettuce 01.03.–30.06.2026 (43 days in the season 18.05.–15.10.), then tomato from 01.07. until the frost (106 days):
+    // the tomato is the main crop.
     const lettuce = { cellX: 0, cellY: 0, spanX: 4, spanY: 4, kind: "single", plantId: "lettuce", plantedDate: "2026-03-01", clearedDate: "2026-06-30" } as CellPlanting;
     const tomato = { cellX: 0, cellY: 0, spanX: 4, spanY: 4, kind: "single", plantId: "tomato", plantedDate: "2026-07-01" } as CellPlanting;
     const a = adviseThisYear(free([]), garden, [archive("2026", [free([lettuce, tomato])])], plantMap, 30, FROST, new Date(2027, 2, 1));
-    expect(a.previous[0][0]).toBe("medium");
+    expect(a.previous[0][0]).toBe("heavy");
   });
 
   it("a pot bed without any archive stays in the old display", () => {

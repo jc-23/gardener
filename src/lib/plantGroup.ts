@@ -12,7 +12,7 @@ export interface Pt {
   y: number;
 }
 
-/** Tobi's values (09.12.2026): corn 40 cm in the row, rows 60 cm apart, 3 beans per corn, squash every 150 cm. */
+/** Defaults: corn 40 cm in the row, rows 60 cm apart, 3 beans per corn, squash every 150 cm. */
 export const MILPA_DEFAULTS: MilpaSettings = { cornInRowCm: 40, cornRowsCm: 60, beansPerCorn: 3, squashCm: 150 };
 
 /** Days after the group's planting date: beans once the corn is 40–50 cm tall, squash with the corn. */

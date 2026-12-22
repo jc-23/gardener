@@ -124,7 +124,7 @@ test("planner overview: a much wider bed takes two columns, its miniature keeps 
 });
 
 test("planner overview: beds longer than wide stay in one column, four per row without gaps", async ({ page }) => {
-  // Tobi's eight beds after the split (free beds, 10-cm cells): Beet 4 is only 80 cm wide.
+  // Eight beds (free beds, 10-cm cells): Beet 4 is only 80 cm wide.
   await page.evaluate(() => {
     const stored = JSON.parse(localStorage.getItem("gardener-storage")!);
     stored.state.gardens[0].beds = [[14, 26], [13, 26], [18, 18], [8, 18], [16, 48], [12, 48], [16, 48], [12, 48]].map(([width, height], i) => ({

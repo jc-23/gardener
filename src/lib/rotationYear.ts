@@ -19,7 +19,7 @@ export function archiveOf(archives: SeasonArchive[], gardenId: string, year: num
 
 /**
  * Planted in an earlier year and still standing (palm kale over the winter): not planted again, so no family break
- * applies to it (Tobi 12.12.2026). Other plants of its family in last year's bed would otherwise warn against it.
+ * applies to it. Other plants of its family in last year's bed would otherwise warn against it.
  */
 export function standsSinceEarlierYear(c: Pick<CellPlanting, "plantedDate">, garden: Pick<Garden, "season">): boolean {
   const year = c.plantedDate ? Number(c.plantedDate.slice(0, 4)) : NaN;
@@ -72,10 +72,10 @@ export function adviseThisYear(
 
   // Frost-dependent ends use the frost of the year being weighed, not of today's calendar year.
   const spans = (b: Bed, y: number) => (hasSuccession(b) ? seasonSpanOf(b, plantMap, lastFrostDate, new Date(y, 6, 1)) : undefined);
-  const prev = classifyBed(before, plantMap, gridCellSizeCm, spans(before, year - 1), year - 1);
+  const prev = classifyBed(before, plantMap, gridCellSizeCm, spans(before, year - 1), year - 1, lastFrostDate);
   // Planted from September on for the coming season (garlic, winter onions) is this year's crop.
   const fresh = { ...bed, cells: bed.cells.filter((c) => !c.plantedDate || c.plantedDate >= `${year - 1}-09-01`) };
-  const cur = classifyBed(fresh, plantMap, gridCellSizeCm, spans(bed, year), year);
+  const cur = classifyBed(fresh, plantMap, gridCellSizeCm, spans(bed, year), year, lastFrostDate);
   const base = { ...empty, previous: prev.feeders, previousFamilies: prev.families, previousDetails: prev.details, previousFree: isFreeBed(before) };
   // Judged on last year only: right after archiving the bed holds just its perennials (rhubarb), not its plan.
   if (prev.fixed === "perennial") return { ...base, state: "perennial" };

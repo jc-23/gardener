@@ -65,7 +65,7 @@ describe("crop rotation in the bed editor", () => {
   });
 });
 
-describe("the break shows before placing (Tobi 12.12.2026)", () => {
+describe("the break shows before placing", () => {
   const free = (cells: CellPlanting[]): Bed => ({ id: "b1", name: "Beet 1", x: 0, y: 0, width: 12, height: 30, layout: "free", cellSizeCm: 10, cells, environmentType: "outdoor_bed" });
   const block = (plantId: string, x: number, y: number, w: number, h: number) => ({ plantId, cellX: x, cellY: y, spanX: w, spanY: h, kind: "single" }) as CellPlanting;
   function seedFree() {
@@ -140,7 +140,7 @@ describe("the break shows before placing (Tobi 12.12.2026)", () => {
   });
 });
 
-describe("standing time in the editor (Tobi 12.12.2026)", () => {
+describe("standing time in the editor", () => {
   const strawberry = (plantedDate?: string) => ({ cellX: 1, cellY: 1, plantId: "strawberry", plantedDate }) as CellPlanting;
 
   it("a strawberry past its standing time carries ⚠ without being chosen; the inspector counts the years", async () => {

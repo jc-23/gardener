@@ -6,8 +6,7 @@ export const MINI_WIDTH_PX = 300;
 const CARD_GAP_PX = 16;
 
 /**
- * Beds that take two columns in the overview: wider than long (Tobi 12.12.2026, before: 1.5 times the narrowest bed,
- * which made every bed wider than an 80-cm one span). A long bed fills one card by its height anyway; a wide one would
+ * Beds that take two columns in the overview: wider than long. A long bed fills one card by its height anyway; a wide one would
  * shrink its cells to fit one card. Width and height share a cell size, so cells compare like cm.
  */
 export function wideBeds(beds: readonly Pick<Bed, "id" | "width" | "height">[]): Set<string> {

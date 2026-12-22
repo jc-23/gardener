@@ -1,8 +1,10 @@
+import { groupName } from "./groupText";
+import { isGroup } from "@/lib/plantGroup";
 import { memo, useMemo } from "react";
 import { cropIdsOf } from "@/lib/plantGroup";
 import { useTranslation } from "react-i18next";
 import { Copy, Pencil, Trash2, Wand2, TriangleAlert, ShieldCheck, Maximize2 } from "lucide-react";
-import type { Bed } from "@/types/garden";
+import type { Bed, CellPlanting } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { bedPlantTotal, cellSizeOf, isFreeBed } from "@/lib/blocks";
@@ -15,10 +17,12 @@ import { Menu } from "@/components/ui/Menu";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { PLOT_BACKDROP } from "@/components/ui/plot";
 import { EnvironmentChip } from "./environment";
-import { MiniBedGrid } from "./BedGrid";
+import { MiniBedGrid, type MiniChain } from "./BedGrid";
 import { useStore } from "@/store";
 import { useToday } from "@/hooks/useToday";
 import { bedInSeason, hasSuccession, overlapDays, seasonSpanOf } from "@/lib/sequence";
+import { chainTitle, dedupeChain } from "@/lib/seasonChainText";
+import { usePlantName } from "@/hooks/usePlantName";
 
 interface Props {
   bed: Bed;
@@ -48,9 +52,21 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
   const today = useToday();
   // The whole season: a bed with a crop sequence shows its main crops, the others as badges; every other bed as it is.
   const view = useMemo(
-    () => bedInSeason(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear()),
+    () => bedInSeason(bed, seasonSpanOf(bed, plantMap, lastFrostDate, today), year ?? today.getFullYear(), lastFrostDate),
     [bed, plantMap, lastFrostDate, today, year],
   );
+  const getPlantName = usePlantName();
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  const chains = useMemo<MiniChain[]>(() => {
+    const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
+    const day = new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" });
+    const name = (c: CellPlanting) => (isGroup(c) ? groupName(t, c) : [getPlantName(c.plantId), c.variety].filter(Boolean).join(" "));
+    return view.chains.map((raw) => {
+      const ch = dedupeChain(raw);
+      return { ...ch, title: chainTitle(ch, spanOf, name, (d) => day.format(d), (date) => t("planner.sequence.from", { date })) };
+    });
+  }, [view.chains, bed, plantMap, lastFrostDate, today, lang, getPlantName, t]);
   const { conflicts, conflictMap, species } = useMemo(() => {
     // With a crop sequence only plantings that stand at the same time are neighbours.
     const spanOf = seasonSpanOf(bed, plantMap, lastFrostDate, today);
@@ -105,7 +121,7 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
       <div ref={areaRef} className={`pointer-events-none mt-3 flex [contain:inline-size] flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
         <MiniBedGrid
           bed={view.bed}
-          badges={view.badges}
+          chains={chains}
           plantMap={plantMap}
           conflicts={conflictMap}
           maxWidth={areaWidth || miniMaxWidth(wide)}
@@ -144,3 +160,4 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
     </article>
   );
 });
+

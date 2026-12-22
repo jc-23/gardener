@@ -375,7 +375,7 @@ describe("hardy perennial herbs harvest for their own days", () => {
 
 describe("a harvest window never ends before it starts", () => {
   const frost = new Date(2026, 3, 30); // last frost 30 Apr: estimated first frost 27 Sep
-  // Tobi's leek: planted out 6 weeks after the last frost, ready after 110–160 days.
+  // A leek: planted out 6 weeks after the last frost, ready after 110–160 days.
   const lateLeek: Plant = { ...P("leek"), sowIndoorsWeeks: -2, transplantWeeks: 6, harvestDaysMin: 110, harvestDaysMax: 160 };
 
   it("a continuous cropper ready only after the frost estimate keeps its own days: 29 Sep to 9 Dec, not 27–29 Sep", () => {
