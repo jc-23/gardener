@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Copy, Eraser, Footprints, Pencil, Trash2, Wand2, ZoomIn, ZoomOut, Check, MousePointerClick, Move, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Bed, CellPlanting } from "@/types/garden";
@@ -37,6 +37,8 @@ const subscribeSm = (cb: () => void) => {
 interface Props {
   gardenId: string;
   bed: Bed;
+  /** The garden's season, shown in the crop list; default the current year. */
+  year?: number;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
   mode: GridMode;
@@ -106,6 +108,40 @@ function HintMark({ kind, children }: { kind: "good" | "bad"; children?: ReactNo
   );
 }
 
+/**
+ * Where the side pane sticks: right below the sticky mode bar, at most as tall as the scroll area under it (a taller
+ * pane scrolls on its own). Follows the bar's height (it wraps) and the window.
+ */
+function useStickyPane(barRef: RefObject<HTMLElement | null>, on: boolean): CSSProperties | undefined {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!on || !bar) return;
+    const scroller = bar.closest("main") ?? document.documentElement;
+    // From md the whole head block (title + mode bar) sticks, a bit above the top (`md:-top-6`); below md
+    // only the mode bar. The pane starts where the sticking one ends.
+    const head = bar.parentElement?.closest<HTMLElement>("[data-bed-top]") ?? null;
+    const measure = () => setBox((b) => {
+      const stuck = [head, bar].find((el) => el && getComputedStyle(el).position === "sticky") ?? bar;
+      const top = Math.max(0, Math.round(stuck.offsetHeight + (parseFloat(getComputedStyle(stuck).top) || 0)));
+      const height = Math.max(0, scroller.clientHeight - top);
+      return b && b.top === top && b.height === height ? b : { top, height };
+    });
+    measure();
+    // jsdom and old browsers: the window's size is enough.
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    if (head) ro.observe(head);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [barRef, on]);
+  return on && box ? ({ "--pane-top": `${box.top}px`, "--pane-h": `${box.height}px` } as CSSProperties) : undefined;
+}
+
 /** Hint text without the <good>/<bad> markup, for the tooltip of a shortened hint. */
 const plainText = (s: string) => s.replace(/<\/?\w+>/g, "");
 
@@ -142,7 +178,7 @@ function ModeText({ title, name, hint, feedback }: { title: string; name: ReactN
 
 export const BedEditor = memo(function BedEditor(props: Props) {
   const {
-    gardenId, bed, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
+    gardenId, bed, year, plantMap, gridCellSizeCm, mode, placingPlant, pasting = false, movingKey, movingPlant, hints, conflicts, conflictMap, companionPairs,
     selectedKey, layers, onSelectKey, sequence, zoom, feedback, onZoom, onActivate, onResizeBlock, onPathRect, onRotate, pathCorner = null, preview, previewAt = null, previewHint = null, onTurn, turned = false, onBack, onStopMode, sequencePick = null, onSelectCell, onEdit, onAutoFill, onPathMode, onClear, onDuplicate, onDelete,
   } = props;
   const { t } = useTranslation();
@@ -153,7 +189,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   const getPlantName = usePlantName();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
-  const sideBySide = bed.height > bed.width;
+  // From @2xl every bed gets the side pane (crop list, figures) beside it, also square and wide ones: the grid fits the remaining width, zoom makes it larger.
+  const sideBySide = true;
+  // The divider between bed and pane stays with long beds (free-bed-cell-size), as before.
+  const long = bed.height > bed.width;
   // Divider between bed and figures (long beds on a card from @2xl = 42rem): the share
   // is stored per browser; without one the bed column is the height-bound width (≤ 60 %).
   const [stored, setShare] = useBedSplit();
@@ -166,7 +205,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   // Layout effect: measured before the first paint, so a stored share does not jump.
   useLayoutEffect(() => {
     const el = splitRef.current;
-    if (!el || !sideBySide) return;
+    if (!el || !long) return;
     const measure = () => {
       const width = el.getBoundingClientRect().width;
       setSplitPx(width);
@@ -176,8 +215,12 @@ export const BedEditor = memo(function BedEditor(props: Props) {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [sideBySide]);
-  const splitActive = sideBySide && splitWide;
+  }, [long]);
+  const splitActive = long && splitWide;
+  // Crop sequences: a month (year strip or crop list) picks the section that holds it.
+  const selectMonth = (m: number) => sequence?.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)));
+  const modeBarRef = useRef<HTMLDivElement>(null);
+  const paneStyle = useStickyPane(modeBarRef, sideBySide);
   // Auto-fill and guilds set one plant per cell: not for free beds (blocks).
   const free = isFreeBed(bed);
   const bedColPx = heightBoundBedWidth(bed.width, bed.height, free) + 32;
@@ -265,6 +308,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* Mode bar: always says what a tap on the grid will do. Fixed height in every mode, and feedback
           ("no room here") replaces the hint inside it: nothing above the bed changes height, so the bed never jumps. */}
       <div
+        ref={modeBarRef}
         data-mode-bar
         aria-live="polite"
         className={`flex h-[4.5rem] items-center gap-x-3 overflow-hidden border-b px-3 py-2 text-sm max-md:sticky max-md:-top-4 max-md:z-20 sm:h-16 sm:px-4 ${mode === "inspect" && selectedKey ? "max-md:invisible " : ""}${
@@ -359,7 +403,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           instead of empty space around the bed. With a share from the divider the bed column takes that share. */}
       <div
         ref={splitRef}
-        className={!sideBySide ? undefined : share !== null
+        className={!sideBySide ? undefined : long && share !== null
           // The figures keep 16rem even when the window shrinks after a wide split.
           ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-share),calc(100%-16rem)))_minmax(16rem,1fr)] @2xl:items-start"
           : "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start"}
@@ -414,14 +458,18 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             )}
           </ul>
         )}
+        {/* Next to the side pane its crop list shows the year (and picks the section): the strip only without it. */}
         {sequence && (
-          <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
-            section={sequence.sections[sequence.selected]} getPlantName={getPlantName}
-            onSelectMonth={(m) => sequence.onSelect(Math.max(0, sequence.sections.findIndex((s) => s.from <= m && m <= s.to)))} />
+          <div className={sideBySide && bed.cells.length > 0 ? "@2xl:hidden" : undefined}>
+            <YearStrip bed={bed} plantMap={plantMap} spanOf={sequence.spanOf} year={sequence.year}
+              section={sequence.sections[sequence.selected]} getPlantName={getPlantName} onSelectMonth={selectMonth} />
+          </div>
         )}
       </div>
 
-      <div className={sideBySide ? "@2xl:relative @2xl:self-stretch @2xl:border-l @2xl:border-gray-100 @2xl:[&>*:first-child]:border-t-0 @2xl:dark:border-white/5" : undefined}>
+      <div className={sideBySide ? "@2xl:relative @2xl:self-stretch @2xl:border-l @2xl:border-gray-100 @2xl:dark:border-white/5" : undefined}>
+      {/* Wide screens: the pane stays in view under the mode bar while a long bed scrolls past. */}
+      <div data-side-pane className={sideBySide ? "@2xl:sticky @2xl:top-[var(--pane-top,0px)] @2xl:max-h-[var(--pane-h,none)] @2xl:overflow-y-auto @2xl:overscroll-contain @2xl:[&>*:first-child]:border-t-0" : undefined} style={paneStyle}>
       {conflictGroups.length > 0 && (
         <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`conflicts-${bed.id}`}>
           <h3 id={`conflicts-${bed.id}`} className="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -464,14 +512,17 @@ export const BedEditor = memo(function BedEditor(props: Props) {
           <GuildPicker gardenId={gardenId} bedId={bed.id} bedWidth={bed.width} bedHeight={bed.height} />
         </div>
       )}
-      {/* Side pane only: on phones the same crops are one tap away in the grid. */}
-      {sideBySide && bed.cells.length > 0 && (
+      {/* In the side pane, or under the key figures when the bed is as wide as long or wider (no side pane). Not on
+          phones: there the same crops are one tap away in the grid. */}
+      {bed.cells.length > 0 && (
         <div className="hidden @2xl:block">
-          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} />
+          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} year={year}
+            section={sequence?.sections[sequence.selected]} onSelectMonth={sequence ? selectMonth : undefined} />
         </div>
       )}
-      {/* Last child, so the pane's first-child rule still finds its first section. */}
-      {sideBySide && (
+      </div>
+      {/* The divider stays outside the sticky wrapper: it spans the whole column. */}
+      {long && (
         <BedSplitHandle
           value={splitValue}
           min={BED_SPLIT_MIN}
