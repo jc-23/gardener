@@ -6,6 +6,7 @@ import { cellSizeOf, rectOf } from "@/lib/blocks";
 import { archiveOf, standsSinceEarlierYear } from "@/lib/rotationYear";
 import { expandGroups, memberPlantings } from "@/lib/groupMembers";
 import { isGroup } from "@/lib/plantGroup";
+import { matchPlantings } from "@/lib/samePlanting";
 
 /** Share of a new planting that must lie on last years' ground of its family before the break warns. */
 export const PAUSE_OVERLAP_SHARE = 0.1;
@@ -102,8 +103,11 @@ function pauseYears(
     if (!before) continue;
     const pieces: PauseYear["pieces"] = [];
     // Plant groups count as their crops, on both sides (lib/groupMembers).
-    for (const c of expandGroups(before, plantMap, gridCellSizeCm).cells) {
-      if (!countsArchived(c, plantMap) || carriedOver(c, todayCells) || familyOf(c.plantId, plantMap.get(c.plantId)) !== family) continue;
+    const cells = expandGroups(before, plantMap, gridCellSizeCm).cells;
+    // Still in today's bed (garlic, overwintering kale): this year's planting, never the predecessor of itself.
+    const carriedOver = matchPlantings(cells, todayCells ?? []);
+    for (const c of cells) {
+      if (!countsArchived(c, plantMap) || carriedOver.has(c) || familyOf(c.plantId, plantMap.get(c.plantId)) !== family) continue;
       const rect = intersect(plantingRectCm(c, before, gridCellSizeCm), bedRect);
       if (rect) pieces.push({ rect, plantId: c.plantId });
     }
@@ -172,16 +176,6 @@ export function pauseAreas(
   }
   const got = pauseYears(bed, plantId, garden, archives, plantMap, gridCellSizeCm);
   return { wholeBed: null, rects: got ? got.found.flatMap((f) => f.pieces.map((p) => p.rect)) : [] };
-}
-
-/**
- * Archiving keeps dated plantings that stand into the new year (garlic, overwintering kale) in today's bed too: the
- * same planting is this year's, never last year's predecessor of itself.
- */
-function carriedOver(archived: CellPlanting, today: CellPlanting[] | undefined): boolean {
-  if (!archived.plantedDate || !today) return false;
-  return today.some((c) => c.plantId === archived.plantId && c.plantedDate === archived.plantedDate
-    && c.cellX === archived.cellX && c.cellY === archived.cellY);
 }
 
 /** The break of a planting of today's bed; a plant group answers for the first of its crops that clashes. */
