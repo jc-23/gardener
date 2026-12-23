@@ -11,7 +11,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 /** A field that keeps what onChange gives it, like the callers do. */
-function Harness({ initial = "", onValue = () => {}, ...rest }: { initial?: string; onValue?: (v: string) => void; min?: string; max?: string; optional?: boolean; display?: "date" | "dayMonth" }) {
+function Harness({ initial = "", onValue = () => {}, ...rest }: { initial?: string; onValue?: (v: string) => void; min?: string; max?: string; optional?: boolean; display?: "date" | "dayMonth"; defaultYear?: number; after?: string }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -54,6 +54,37 @@ describe("DatePicker: typing", () => {
     expect(onValue).not.toHaveBeenCalled();
     await userEvent.type(field(), "27");
     expect(onValue).toHaveBeenLastCalledWith("2027-07-25");
+  });
+
+  it("correcting in the middle takes nothing before Enter: 15.10. without its 1 is not the 5th", async () => {
+    const onValue = vi.fn();
+    render(<Harness initial="2026-10-15" onValue={onValue} />);
+    await userEvent.click(field());
+    field().setSelectionRange(0, 1);
+    await userEvent.keyboard("{Delete}");
+    expect(field()).toHaveValue("5.10.2026");
+    expect(onValue).not.toHaveBeenCalled();
+    await userEvent.keyboard("2{Enter}");
+    expect(onValue).toHaveBeenCalledTimes(1);
+    expect(onValue).toHaveBeenLastCalledWith("2026-10-25");
+  });
+
+  it("an empty field without a typed year uses the year it is given", async () => {
+    const onValue = vi.fn();
+    render(<Harness onValue={onValue} defaultYear={2027} />);
+    await userEvent.type(field(), "25.4.{Enter}");
+    expect(onValue).toHaveBeenLastCalledWith("2027-04-25");
+  });
+
+  it("`after`: without a year the first such day after it, a typed year stays", async () => {
+    const onValue = vi.fn();
+    const { unmount } = render(<Harness onValue={onValue} defaultYear={2026} after="2026-10-15" />);
+    await userEvent.type(field(), "15.7.{Enter}");
+    expect(onValue).toHaveBeenLastCalledWith("2027-07-15");
+    unmount();
+    render(<Harness onValue={onValue} defaultYear={2026} after="2026-10-15" />);
+    await userEvent.type(field(), "15.7.26{Enter}");
+    expect(onValue).toHaveBeenLastCalledWith("2026-07-15");
   });
 
   it("an ISO date set on the field is taken at once (as the native field did)", () => {

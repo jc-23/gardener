@@ -17,6 +17,10 @@ interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "t
   value: string;
   /** Visible format: "date" (default, "9. Oktober 2026") or "dayMonth" for dates that recur every year. */
   display?: "date" | "dayMonth";
+  /** The year of a date typed without one while the field is empty, e.g. the season planned. Default: this year. */
+  defaultYear?: number;
+  /** ISO day this date comes after: typed without a year, it is the first such day after it. */
+  after?: string;
 }
 
 /** Opens the native calendar; showPicker() throws outside a user gesture or in some iframes. */
@@ -38,7 +42,7 @@ function changeEvent(value: string): ChangeEvent<HTMLInputElement> {
 /**
  * Date field: type the date or pick it. Without focus it shows the date in the app language ("5. Oktober 2026");
  * with focus the numbers ("05.10.2026"), all selected, to type over: "5.10.", "5.10.26", "05.10.2026" or ISO. Enter
- * or leaving the field takes it (a complete date already while typing), Esc brings the value back, an unknown date
+ * or leaving the field takes it (a complete date already while typing at its end), Esc brings the value back, an unknown date
  * stays red and changes nothing. The calendar button opens the browser's calendar. Drop-in for
  * `<Input type="date">`: `onChange` gets `e.target.value` as ISO.
  */
@@ -53,6 +57,8 @@ export function DatePicker({
   value,
   placeholder,
   display = "date",
+  defaultYear,
+  after,
   disabled,
   min,
   max,
@@ -84,8 +90,9 @@ export function DatePicker({
 
   /** Takes a typed text; false (and red) when it is no date or outside min/max. */
   const commit = (typed: string): boolean => {
-    const year = value ? Number(value.slice(0, 4)) : new Date().getFullYear();
-    const iso = parseDateInput(typed, year);
+    const year = value ? Number(value.slice(0, 4)) : (defaultYear ?? new Date().getFullYear());
+    let iso = parseDateInput(typed, year);
+    if (iso && after && iso <= after) iso = parseDateInput(typed, year + 1); // changes nothing when a year is typed
     if (iso === null || (iso && ((min && iso < String(min)) || (max && iso > String(max))))) {
       setInvalid(true);
       return false;
@@ -100,7 +107,8 @@ export function DatePicker({
     const typed = e.target.value;
     setText(typed);
     setInvalid(false);
-    if (isCompleteDateInput(typed)) commit(typed);
+    // Only at the end of the text: while correcting further left, "15.10.2026" without its 1 is a date, but not the one meant.
+    if (e.target.selectionStart === typed.length && isCompleteDateInput(typed)) commit(typed);
   };
   const handleFocus = (e: FocusEvent<HTMLInputElement>) => {
     if (!invalid) setText(editText(value, display));

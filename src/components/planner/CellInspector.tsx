@@ -5,6 +5,7 @@ import { Apple, Bug, ChevronDown, ChevronUp, NotebookPen, Plus, Trash2, X, Trian
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
+import { useStore } from "@/store";
 import { usePlantName } from "@/hooks/usePlantName";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { IconButton } from "@/components/ui/IconButton";
@@ -53,6 +54,9 @@ export const CellInspector = memo(function CellInspector({
     q.set("bed", bed.id);
     navigate(`${to}?${q.toString()}`, { state: { openAdd: true, prefill: { plantId: plant.id, bedId: bed.id, gardenId } } satisfies OpenAddState });
   };
+
+  // A date typed without a year is in the season planned, not in today's year.
+  const seasonYear = useStore((s) => Number(s.gardens.find((g) => g.id === gardenId)?.season) || undefined);
 
   return (
     <section aria-label={t("planner.inspectorLabel", { name })} className={compact ? "space-y-3" : "space-y-4"}>
@@ -128,6 +132,7 @@ export const CellInspector = memo(function CellInspector({
         <DatePicker
           label={t("planner.plantedDate")}
           value={cell.plantedDate ?? ""}
+          defaultYear={seasonYear}
           onChange={(e) => onUpdate({ plantedDate: e.target.value || undefined })}
         />
         <Textarea label={t("harvest.notes")} optional placeholder={t("common.notesPlaceholder")} rows={2} value={cell.notes ?? ""} onChange={(e) => onUpdate({ notes: e.target.value || undefined })} />
