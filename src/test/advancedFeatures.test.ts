@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { useStore } from "@/store";
 import { buildExportData, type GardenerExport } from "@/lib/dataExport";
 import { importAllData } from "@/lib/dataImport";
-import { applySnapshot } from "@/hooks/useBackendSync";
+import { adoptSnapshot } from "@/lib/syncState";
 
 const backup = (settings: Partial<GardenerExport["data"]["settings"]>): GardenerExport => {
   const data = buildExportData();
@@ -44,9 +44,9 @@ describe("advanced features switch", () => {
 
   it("sync: a snapshot without it keeps the local value; one with it sets it", () => {
     useStore.getState().setAdvancedFeatures(true);
-    applySnapshot({ settings: { theme: "dark" } }, "adopt");
+    adoptSnapshot({ settings: { theme: "dark" } });
     expect(useStore.getState().advancedFeatures).toBe(true);
-    applySnapshot({ settings: { advancedFeatures: false } }, "adopt");
+    adoptSnapshot({ settings: { advancedFeatures: false } });
     expect(useStore.getState().advancedFeatures).toBe(false);
   });
 });

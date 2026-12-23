@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useStore } from "@/store";
-import { applySnapshot } from "@/hooks/useBackendSync";
+import { adoptSnapshot } from "@/lib/syncState";
 import { importAllData } from "@/lib/dataImport";
 import { buildExportData } from "@/lib/dataExport";
 import { importTemplateToStore } from "@/lib/sharing";
@@ -34,7 +34,7 @@ describe("old custom ids on every load path", () => {
   });
 
   it("a sync pull bringing old ids back moves them again", () => {
-    applySnapshot({ gardens: [garden("g", "custom-tagetes")], customPlants: [tagetes] }, "adopt");
+    adoptSnapshot({ gardens: [garden("g", "custom-tagetes")], customPlants: [tagetes] });
     const s = useStore.getState();
     expect(cellPlant(s.gardens[0])).toBe("marigold");
     expect(s.customPlants.map((p) => p.id)).toEqual(["marigold"]);
@@ -42,7 +42,7 @@ describe("old custom ids on every load path", () => {
 
   it("a sync pull with plantings only uses the own plants already here", () => {
     useStore.setState({ customPlants: [{ ...tagetes, id: "custom-pflücksalat-1", displayName: "Pflücksalat" }] });
-    applySnapshot({ gardens: [garden("g", "custom-pflücksalat-1")] }, "adopt");
+    adoptSnapshot({ gardens: [garden("g", "custom-pflücksalat-1")] });
     const s = useStore.getState();
     expect(cellPlant(s.gardens[0])).toBe("leaf_lettuce");
     expect(s.customPlants.map((p) => p.id)).toEqual(["leaf_lettuce"]);

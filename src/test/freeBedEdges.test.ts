@@ -4,7 +4,7 @@ import type { Plant } from "@/types/plant";
 import { useStore } from "@/store";
 import { buildExportData } from "@/lib/dataExport";
 import { importAllData } from "@/lib/dataImport";
-import { applySnapshot } from "@/hooks/useBackendSync";
+import { adoptSnapshot } from "@/lib/syncState";
 import {
   blockAreaM2, clipBed, fitsPlanting, newPlanting, normalizeFreeBedEdges, previewPlace, rectInBed, rectOf, refitSpacing, rotatePlanting,
   rowLengthRect, shiftIntoBed, switchKind,
@@ -172,12 +172,9 @@ describe("old data with overhang is brought into the bed", () => {
     expect(cellsOf(useStore.getState().gardens)[0].cellX).toBe(0);
   });
 
-  it("a sync snapshot (adopt and merge) brings old data in", () => {
+  it("a sync snapshot brings old data in", () => {
     useStore.setState({ gardens: [] });
-    applySnapshot({ gardens: [garden([row({ cellX: -1 })])] }, "adopt");
-    expect(cellsOf(useStore.getState().gardens)[0].cellX).toBe(0);
-    useStore.setState({ gardens: [] });
-    applySnapshot({ gardens: [garden([row({ cellX: -1 })])] }, "merge");
+    adoptSnapshot({ gardens: [garden([row({ cellX: -1 })])] });
     expect(cellsOf(useStore.getState().gardens)[0].cellX).toBe(0);
   });
 });

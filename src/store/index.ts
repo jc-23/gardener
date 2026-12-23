@@ -44,7 +44,7 @@ const PERSISTED_KEYS = [
   // Einstellungen
   "locale", "weatherApiKey", "locationLat", "locationLon", "locationName", "locationRegion",
   "lastFrostDate", "gridCellSizeCm", "backendUrl", "theme", "alerts",
-  "lastBackupDate", "lastSyncedAt", "advancedFeatures",
+  "lastBackupDate", "lastSyncedAt", "syncBase", "advancedFeatures",
 ] as const satisfies ReadonlyArray<keyof AppStore>;
 
 /**

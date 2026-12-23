@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { useStore } from "@/store";
 import { buildExportData } from "@/lib/dataExport";
 import { importAllData } from "@/lib/dataImport";
-import { applySnapshot } from "@/hooks/useBackendSync";
+import { adoptSnapshot } from "@/lib/syncState";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 
@@ -22,11 +22,9 @@ describe("a crop sequence survives", () => {
     expect(cellsNow()).toEqual([potato, kale]);
   });
 
-  it("a sync snapshot (adopt and merge)", () => {
+  it("a sync snapshot", () => {
     useStore.setState({ gardens: [] });
-    applySnapshot({ gardens: [garden] }, "adopt");
-    expect(cellsNow()).toEqual([potato, kale]);
-    applySnapshot({ gardens: [{ ...garden, updatedAt: "x" }] }, "merge");
+    adoptSnapshot({ gardens: [garden] });
     expect(cellsNow()).toEqual([potato, kale]);
   });
 

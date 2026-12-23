@@ -147,15 +147,16 @@ environment:
 
 ### How sync behaves
 
-The backend stores one snapshot of the whole state, so this is single-user sync
-with last-write-wins at snapshot level:
+The backend stores one snapshot of the whole state, so this is single-user sync:
 
 - A device pulls before its first push, so a freshly connected device picks up
   what is already there instead of overwriting it.
 - Deletions and edits propagate: each pushed snapshot is authoritative, and the
   backend drops what the snapshot no longer contains.
-- If both sides changed since they last agreed, nothing is discarded — the
-  collections are merged by id and the local copy wins on conflict.
+- Every save names the state it is based on. If another device has saved since,
+  the backend refuses it (409) and the app fetches the newer state first.
+- If both sides changed since they last agreed, the app asks which state to
+  keep and offers the other one as a backup file. Nothing is sent until then.
 
 ## Data Safety
 

@@ -1,3 +1,4 @@
+import type { SyncBase } from "@/lib/syncState";
 import type { StateCreator } from "zustand";
 import { deviceLocale } from "@/lib/deviceLocale";
 
@@ -27,6 +28,8 @@ export interface SettingsSlice {
   lastSyncedAt: string | null;
   /** Advanced features (free beds, multisowing) offered for new beds and plants; off by default. */
   advancedFeatures: boolean;
+  /** That state in full: which server, when, and a hash of the content (lib/syncState.ts). */
+  syncBase: SyncBase | null;
   setLocale: (locale: "de" | "en" | "es" | "fr") => void;
   setWeatherApiKey: (key: string) => void;
   setLocation: (lat: number, lon: number, name: string, region?: string) => void;
@@ -36,8 +39,8 @@ export interface SettingsSlice {
   setGridCellSizeCm: (size: number) => void;
   setAlerts: (alerts: Partial<AlertConfig>) => void;
   setLastBackupDate: (date: string) => void;
-  setLastSyncedAt: (savedAt: string | null) => void;
   setAdvancedFeatures: (on: boolean) => void;
+  setSyncBase: (base: SyncBase) => void;
 }
 
 export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
@@ -53,6 +56,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   theme: "system",
   lastSyncedAt: null,
   advancedFeatures: false,
+  syncBase: null,
   alerts: {
     frostAlertEnabled: true,
     frostThresholdC: 2,
@@ -72,6 +76,6 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   setAlerts: (updates) =>
     set((state) => ({ alerts: { ...state.alerts, ...updates } })),
   setLastBackupDate: (lastBackupDate) => set({ lastBackupDate }),
-  setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
   setAdvancedFeatures: (advancedFeatures) => set({ advancedFeatures }),
+  setSyncBase: (syncBase) => set({ syncBase, lastSyncedAt: syncBase.savedAt }),
 });

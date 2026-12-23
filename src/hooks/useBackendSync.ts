@@ -1,221 +1,212 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "@/store";
-import { normalizeFreeBedEdges } from "@/lib/blocks";
-import { migrateCatalogIds, type CatalogMigratable } from "@/lib/catalogMigration";
-import type { Garden } from "@/types/garden";
+import {
+  adoptSnapshot, buildPayload, decidePull, fingerprint, hasOwnData, syncedPart,
+  type Snapshot, type SyncBase,
+} from "@/lib/syncState";
 
 /**
  * Sync semantics
  *
- * The backend keeps one snapshot of the whole state, so this is a single-user
- * sync with last-write-wins at snapshot level:
+ * The backend keeps one snapshot of the whole state for a single user:
  *
- *  - On connect the device pulls first. If it has no unsynced local changes it
- *    adopts the server snapshot wholesale, which is what makes deletions and
- *    edits from another device arrive at all.
- *  - If both sides changed since the last agreement, nothing is thrown away:
- *    the collections are merged by id (local wins on conflict) and the caller
- *    is told the merge was partial.
- *  - After a successful pull or push both sides agree on `savedAt`, which is
- *    stored as `lastSyncedAt`.
- *
- * Deletions propagate because the server treats each pushed snapshot as
- * authoritative and drops rows the snapshot no longer contains.
+ *  - The device remembers the state both sides last agreed on (`syncBase`,
+ *    persisted). Without changes of its own it adopts a newer server state
+ *    wholesale, which is what makes deletions from another device arrive.
+ *  - Every save names the state it is based on. If the server has moved on, it
+ *    refuses with 409 and the device fetches first.
+ *  - If both sides changed, nothing is sent or replaced until the user has
+ *    chosen one of the two states.
+ *  - It fetches on connecting and whenever the app comes back to the
+ *    foreground, and never saves before a fetch has succeeded.
  */
 
-const COLLECTION_KEYS = [
-  "gardens", "tasks", "harvests", "journalEntries", "expenses", "seeds",
-  "soilTests", "amendments", "pests", "waterEntries", "animals",
-  "animalProducts", "feedEntries", "healthEvents", "pantryItems",
-  "customPlants", "seasonArchives",
-] as const;
-
-const SETTINGS_KEYS = [
-  "locale", "lastFrostDate", "gridCellSizeCm", "locationLat", "locationLon",
-  "locationName", "locationRegion", "theme", "alerts", "advancedFeatures",
-] as const;
-
-export type SyncOutcome =
-  | { kind: "idle" }
-  | { kind: "adopted" }
-  | { kind: "pushed" }
-  | { kind: "merged"; reason: "both-changed" }
-  | { kind: "failed" };
-
-function buildPayload() {
-  const state = useStore.getState() as unknown as Record<string, unknown>;
-  const payload: Record<string, unknown> = {};
-  for (const key of COLLECTION_KEYS) payload[key] = state[key];
-  payload.settings = Object.fromEntries(SETTINGS_KEYS.map((k) => [k, state[k]]));
-  return payload;
+export interface SyncConflict {
+  data: Snapshot;
+  savedAt: string;
 }
 
-type Identified = { id: string };
+const PUSH_DELAY_MS = 2000;
+const HEALTH_INTERVAL_MS = 30000;
 
-function mergeById(local: Identified[], remote: Identified[]): Identified[] {
-  const known = new Set(local.map((item) => item.id));
-  return [...local, ...remote.filter((item) => !known.has(item.id))];
-}
-
-/** Takes a remote snapshot into the store (adopt: replace, merge: add unknown records). Exported for tests. */
-export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge") {
-  const state = useStore.getState() as unknown as Record<string, unknown>;
-  const updates: Record<string, unknown> = {};
-
-  for (const key of COLLECTION_KEYS) {
-    const remote = data[key];
-    if (!Array.isArray(remote)) continue;
-    const local = state[key];
-    if (!Array.isArray(local)) continue;
-    updates[key] =
-      mode === "adopt" ? remote : mergeById(local as Identified[], remote as Identified[]);
-  }
-
-  const settings = data.settings;
-  if (settings && typeof settings === "object") {
-    for (const key of SETTINGS_KEYS) {
-      const value = (settings as Record<string, unknown>)[key];
-      if (value !== undefined && value !== null) updates[key] = value;
-    }
-  }
-
-  // Free-bed plantings from before the edge rule come into the bed (same array when nothing changes).
-  if (Array.isArray(updates.gardens)) updates.gardens = normalizeFreeBedEdges(updates.gardens as Garden[]);
-
-  // Old own-plant ids (another device, an old snapshot) move to the catalogue ids. The own plants
-  // already here count too: a pull with plantings only still finds Pflücksalat by its name.
-  const ids = ["gardens", "tasks", "harvests", "journalEntries", "seeds", "pantryItems", "pests", "customPlants", "seasonArchives"] as const;
-  const before = Object.fromEntries(ids.map((k) => [k, k in updates ? updates[k] : state[k]])) as CatalogMigratable;
-  const after = migrateCatalogIds(before);
-  if (after !== before) for (const k of ids) if (after[k] !== before[k]) updates[k] = after[k];
-
-  if (Object.keys(updates).length > 0) useStore.setState(updates);
+function baseFor(url: string): SyncBase | null {
+  const { syncBase, lastSyncedAt } = useStore.getState();
+  if (syncBase) return syncBase.url === url ? syncBase : null;
+  // From before the fingerprint existed: the time is known, the content is not.
+  return lastSyncedAt ? { url, savedAt: lastSyncedAt, fingerprint: "" } : null;
 }
 
 export function useBackendSync() {
   const backendUrl = useStore((s) => s.backendUrl);
-  // Health per URL, so clearing or changing the URL needs no reset in the effect.
+  // Per URL, so clearing or changing the URL needs no reset in the effect.
   const [health, setHealth] = useState<{ url: string; ok: boolean } | null>(null);
   const connected = !!backendUrl && health?.url === backendUrl && health.ok;
   const [syncing, setSyncing] = useState(false);
-  const [outcome, setOutcome] = useState<SyncOutcome>({ kind: "idle" });
-  const lastPushedRef = useRef<string | null>(null);
-  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [found, setFound] = useState<{ url: string; conflict: SyncConflict } | null>(null);
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const conflict = found && found.url === backendUrl ? found.conflict : null;
+
+  /** The conflict as the queued work sees it, ahead of the next render. */
+  const foundRef = useRef<typeof found>(null);
+  /** The URL a fetch has succeeded for; nothing is sent before that. */
   const pulledForRef = useRef<string | null>(null);
+  /** The last attempt failed: the next successful health check tries again. */
+  const retryRef = useRef(false);
+  /** Fetches and saves run one after the other. */
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const setConflict = useCallback((next: typeof found) => {
+    if (next && foundRef.current?.url !== next.url) setConflictOpen(true);
+    foundRef.current = next;
+    setFound(next);
+  }, []);
+
+  const pull = useCallback(async (url: string): Promise<"push" | "done"> => {
+    const res = await fetch(`${url}/api/sync`);
+    if (!res.ok) throw new Error(`sync responded ${res.status}`);
+    const data = (await res.json()) as Snapshot;
+    if (useStore.getState().backendUrl !== url) return "done";
+
+    const savedAt = typeof data.savedAt === "string" ? data.savedAt : null;
+    const { setSyncBase } = useStore.getState();
+    const payload = buildPayload();
+    const local = fingerprint(payload);
+    const decision = decidePull({
+      serverSavedAt: savedAt,
+      serverFingerprint: fingerprint(syncedPart(data)),
+      base: baseFor(url),
+      localFingerprint: local,
+      hasData: hasOwnData(payload),
+    });
+    pulledForRef.current = url;
+
+    if (decision === "conflict") {
+      setConflict({ url, conflict: { data, savedAt: savedAt! } });
+      return "done";
+    }
+    setConflict(null);
+    if (decision === "agree") setSyncBase({ url, savedAt: savedAt!, fingerprint: local });
+    if (decision === "adopt") {
+      adoptSnapshot(data);
+      setSyncBase({ url, savedAt: savedAt!, fingerprint: fingerprint(buildPayload()) });
+    }
+    return decision === "push" ? "push" : "done";
+  }, [setConflict]);
+
+  /** Saves this device's state, based on the server state named; fetches instead if the server has another. */
+  const push = useCallback(async (url: string, baseSavedAt: string | null) => {
+    const payload = buildPayload();
+    const res = await fetch(`${url}/api/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, baseSavedAt }),
+    });
+    if (res.status === 409) {
+      await pull(url);
+      return;
+    }
+    if (!res.ok) throw new Error(`sync responded ${res.status}`);
+    const { savedAt } = (await res.json()) as { savedAt?: string };
+    if (savedAt && useStore.getState().backendUrl === url) {
+      useStore.getState().setSyncBase({ url, savedAt, fingerprint: fingerprint(payload) });
+    }
+  }, [pull]);
+
+  const enqueue = useCallback((url: string, work: () => Promise<void>) => {
+    queueRef.current = queueRef.current.then(async () => {
+      if (useStore.getState().backendUrl !== url) return;
+      setSyncing(true);
+      try {
+        await work();
+        retryRef.current = false;
+      } catch {
+        retryRef.current = true;
+      } finally {
+        setSyncing(false);
+      }
+    });
+    return queueRef.current;
+  }, []);
+
+  /** Fetches if asked to or still due, then saves what this device has changed. */
+  const sync = useCallback((url: string, fetchFirst: boolean) => enqueue(url, async () => {
+    if (fetchFirst || pulledForRef.current !== url) {
+      if ((await pull(url)) === "push") await push(url, baseFor(url)?.savedAt ?? null);
+      return;
+    }
+    if (foundRef.current?.url === url) return; // waiting for the user's choice
+    const base = baseFor(url);
+    const payload = buildPayload();
+    if (base ? fingerprint(payload) === base.fingerprint : !hasOwnData(payload)) return;
+    await push(url, base?.savedAt ?? null);
+  }), [enqueue, pull, push]);
 
   useEffect(() => {
     if (!backendUrl) return;
 
     let cancelled = false;
     const checkHealth = async () => {
+      let ok = false;
       try {
-        const res = await fetch(`${backendUrl}/api/health`, { signal: AbortSignal.timeout(3000) });
-        if (!cancelled) setHealth({ url: backendUrl, ok: res.ok });
+        ok = (await fetch(`${backendUrl}/api/health`, { signal: AbortSignal.timeout(3000) })).ok;
       } catch {
-        if (!cancelled) setHealth({ url: backendUrl, ok: false });
+        // not reachable
       }
+      if (cancelled) return;
+      setHealth({ url: backendUrl, ok });
+      if (ok && retryRef.current) void sync(backendUrl, true);
     };
 
-    checkHealth();
-    const interval = setInterval(checkHealth, 30000);
+    void checkHealth();
+    const interval = setInterval(() => void checkHealth(), HEALTH_INTERVAL_MS);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [backendUrl]);
+  }, [backendUrl, sync]);
 
-  const pullFromBackend = useCallback(async (): Promise<SyncOutcome> => {
-    if (!backendUrl) return { kind: "idle" };
-    setSyncing(true);
-    try {
-      const res = await fetch(`${backendUrl}/api/sync`);
-      if (!res.ok) throw new Error(`sync responded ${res.status}`);
-      const data = (await res.json()) as Record<string, unknown>;
-
-      const serverSavedAt = typeof data.savedAt === "string" ? data.savedAt : null;
-      const { lastSyncedAt, setLastSyncedAt } = useStore.getState();
-
-      // Nothing on the server yet, or we already agree with what is there.
-      if (!serverSavedAt || serverSavedAt === lastSyncedAt) {
-        const result: SyncOutcome = { kind: "idle" };
-        setOutcome(result);
-        return result;
-      }
-
-      // The server moved on. Did we, too?
-      const localChanged = lastPushedRef.current !== null
-        ? JSON.stringify(buildPayload()) !== lastPushedRef.current
-        : lastSyncedAt !== null;
-
-      if (localChanged) {
-        applySnapshot(data, "merge");
-        const result: SyncOutcome = { kind: "merged", reason: "both-changed" };
-        setOutcome(result);
-        return result;
-      }
-
-      applySnapshot(data, "adopt");
-      setLastSyncedAt(serverSavedAt);
-      lastPushedRef.current = JSON.stringify(buildPayload());
-      const result: SyncOutcome = { kind: "adopted" };
-      setOutcome(result);
-      return result;
-    } catch {
-      const result: SyncOutcome = { kind: "failed" };
-      setOutcome(result);
-      return result;
-    } finally {
-      setSyncing(false);
-    }
-  }, [backendUrl]);
-
-  // Pull once per connection, before the first push, so a fresh device picks up
-  // what is already on the server instead of overwriting it.
+  // Fetch on connecting and whenever the app comes back to the foreground.
   useEffect(() => {
     if (!connected || !backendUrl) return;
-    if (pulledForRef.current === backendUrl) return;
-    pulledForRef.current = backendUrl;
-    void pullFromBackend();
-  }, [connected, backendUrl, pullFromBackend]);
-
-  useEffect(() => {
-    if (!backendUrl) return;
-
-    const push = async () => {
-      if (pulledForRef.current !== backendUrl) return; // never push before the initial pull
-      const body = JSON.stringify(buildPayload());
-      if (body === lastPushedRef.current) return;
-
-      setSyncing(true);
-      try {
-        const res = await fetch(`${backendUrl}/api/sync`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body,
-        });
-        if (!res.ok) throw new Error(`sync responded ${res.status}`);
-        const result = (await res.json()) as { savedAt?: string };
-        lastPushedRef.current = body;
-        if (result.savedAt) useStore.getState().setLastSyncedAt(result.savedAt);
-        setOutcome({ kind: "pushed" });
-      } catch {
-        setOutcome({ kind: "failed" });
-      } finally {
-        setSyncing(false);
-      }
+    void sync(backendUrl, true);
+    const onVisible = () => {
+      if (document.visibilityState !== "hidden") void sync(backendUrl, true);
     };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [connected, backendUrl, sync]);
 
+  // Save shortly after a change.
+  useEffect(() => {
+    if (!connected || !backendUrl) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = useStore.subscribe(() => {
-      if (!connected) return;
-      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-      pushTimerRef.current = setTimeout(() => void push(), 2000);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void sync(backendUrl, false), PUSH_DELAY_MS);
     });
-
     return () => {
       unsubscribe();
-      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+      if (timer) clearTimeout(timer);
     };
-  }, [backendUrl, connected]);
+  }, [connected, backendUrl, sync]);
 
-  return { connected, syncing, outcome, pullFromBackend };
+  const takeServer = useCallback(() => {
+    const current = foundRef.current;
+    if (!current) return;
+    adoptSnapshot(current.conflict.data);
+    useStore.getState().setSyncBase({
+      url: current.url, savedAt: current.conflict.savedAt, fingerprint: fingerprint(buildPayload()),
+    });
+    setConflict(null);
+  }, [setConflict]);
+
+  /** If the server has changed once more meanwhile, it refuses and the question comes back. */
+  const keepDevice = useCallback(() => {
+    const current = foundRef.current;
+    if (!current) return;
+    setConflict(null);
+    void enqueue(current.url, () => push(current.url, current.conflict.savedAt));
+  }, [enqueue, push, setConflict]);
+
+  return { connected, syncing, conflict, conflictOpen, setConflictOpen, takeServer, keepDevice };
 }

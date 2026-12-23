@@ -1,66 +1,51 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useStore } from "@/store";
+import { buildPayload, decidePull, fingerprint, hasOwnData } from "@/lib/syncState";
 
-/**
- * Covers the snapshot semantics the sync relies on. The hook itself needs a
- * backend; what matters here is that the store can adopt a remote snapshot
- * (so deletions and edits arrive) and merge without dropping local records.
- */
-
-const COLLECTION = "harvests" as const;
-
-type Harvest = { id: string; plantId: string; date: string; weightGrams: number };
-
-function harvest(id: string, weightGrams = 100): Harvest {
-  return { id, plantId: "tomato", date: "2026-08-01", weightGrams };
-}
-
-function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
-  const known = new Set(local.map((item) => item.id));
-  return [...local, ...remote.filter((item) => !known.has(item.id))];
-}
-
-describe("Sync snapshot handling", () => {
-  beforeEach(() => {
-    useStore.setState({ [COLLECTION]: [] } as never);
+describe("fingerprint", () => {
+  it("does not depend on the key order (the server writes some keys first)", () => {
+    expect(fingerprint({ gardens: [{ id: "a", name: "G" }], tasks: [] })).toBe(fingerprint({ tasks: [], gardens: [{ name: "G", id: "a" }] }));
   });
-
-  it("adopting a snapshot removes records deleted elsewhere", () => {
-    useStore.setState({ [COLLECTION]: [harvest("a"), harvest("b")] } as never);
-
-    // Another device deleted "b" and pushed its snapshot.
-    useStore.setState({ [COLLECTION]: [harvest("a")] } as never);
-
-    const ids = useStore.getState()[COLLECTION].map((h) => h.id);
-    expect(ids).toEqual(["a"]);
+  it("ignores missing values, not order in a list or a changed value", () => {
+    expect(fingerprint({ a: 1, b: undefined })).toBe(fingerprint({ a: 1 }));
+    expect(fingerprint({ a: [1, 2] })).not.toBe(fingerprint({ a: [2, 1] }));
+    expect(fingerprint({ a: "1" })).not.toBe(fingerprint({ a: 1 }));
   });
+});
 
-  it("adopting a snapshot carries over edits made elsewhere", () => {
-    useStore.setState({ [COLLECTION]: [harvest("a", 100)] } as never);
-    useStore.setState({ [COLLECTION]: [harvest("a", 250)] } as never);
+describe("decidePull", () => {
+  const base = { url: "u", savedAt: "T1", fingerprint: "mine" };
+  const input = { serverSavedAt: "T1" as string | null, serverFingerprint: "srv", base: base as typeof base | null, localFingerprint: "mine", hasData: true };
 
-    expect(useStore.getState()[COLLECTION][0].weightGrams).toBe(250);
+  it("same content: nothing to do, whatever the times say", () => {
+    expect(decidePull({ ...input, serverSavedAt: "T9", serverFingerprint: "mine", base: null })).toBe("agree");
   });
-
-  it("merging keeps local records the remote does not know", () => {
-    const local = [harvest("local-only"), harvest("shared")];
-    const remote = [harvest("shared"), harvest("remote-only")];
-
-    const merged = mergeById(local, remote);
-
-    expect(merged.map((h) => h.id).sort()).toEqual(["local-only", "remote-only", "shared"]);
+  it("server unchanged: idle without own changes, else push", () => {
+    expect(decidePull(input)).toBe("idle");
+    expect(decidePull({ ...input, localFingerprint: "edited" })).toBe("push");
   });
-
-  it("merging prefers the local copy on conflict", () => {
-    const merged = mergeById([harvest("shared", 100)], [harvest("shared", 999)]);
-
-    expect(merged).toHaveLength(1);
-    expect(merged[0].weightGrams).toBe(100);
+  it("server newer: adopt without own changes, else conflict", () => {
+    expect(decidePull({ ...input, serverSavedAt: "T2" })).toBe("adopt");
+    expect(decidePull({ ...input, serverSavedAt: "T2", localFingerprint: "edited" })).toBe("conflict");
   });
+  it("never synced here: adopt when empty, else conflict", () => {
+    expect(decidePull({ ...input, base: null, hasData: false })).toBe("adopt");
+    expect(decidePull({ ...input, base: null })).toBe("conflict");
+  });
+  it("emptied since the last sync and the server moved on: a conflict, not a silent adopt", () => {
+    expect(decidePull({ ...input, serverSavedAt: "T2", localFingerprint: "emptied", hasData: false })).toBe("conflict");
+  });
+  it("nothing on the server yet: push what is here", () => {
+    expect(decidePull({ ...input, serverSavedAt: null, base: null })).toBe("push");
+    expect(decidePull({ ...input, serverSavedAt: null, base: null, hasData: false })).toBe("idle");
+  });
+});
 
-  it("tracks the snapshot the device last agreed with", () => {
-    expect(useStore.getState().lastSyncedAt).toBeNull();
-    useStore.getState().setLastSyncedAt("2026-08-23T10:00:00.000Z");
-    expect(useStore.getState().lastSyncedAt).toBe("2026-08-23T10:00:00.000Z");
+describe("payload", () => {
+  beforeEach(() => useStore.setState({ gardens: [], harvests: [], tasks: [] }));
+  it("counts as own data as soon as one record exists", () => {
+    expect(hasOwnData(buildPayload())).toBe(false);
+    useStore.setState({ harvests: [{ id: "h", gardenId: "g", bedId: "b", plantId: "tomato", date: "2026-08-01" }] });
+    expect(hasOwnData(buildPayload())).toBe(true);
   });
 });

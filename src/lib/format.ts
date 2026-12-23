@@ -45,9 +45,10 @@ function noNegativeZero(value: number, maximumFractionDigits: number): number {
  * - monthYear: "Oktober 2026"                            — group headers
  * - month:     "Okt."                                    — chart axes
  * - weekday:   "Sa."                                     — weather strips
+ * - dateTime:  "23. Dez., 14:05"                       — when something was saved
  * - weekdayDate: "Mo., 12. Okt."                          — the coming week (one format per group)
  */
-export type DateStyle = "short" | "numeric" | "long" | "relative" | "relativeInline" | "monthYear" | "month" | "weekday" | "weekdayDate" | "dayMonth" | "date" | "monthYearShort";
+export type DateStyle = "short" | "numeric" | "long" | "relative" | "relativeInline" | "monthYear" | "month" | "weekday" | "weekdayDate" | "dayMonth" | "date" | "dateTime" | "monthYearShort";
 
 export interface FormatOptions {
   locale?: string;
@@ -94,6 +95,8 @@ export function formatDate(value: DateInput, style: DateStyle = "short", opts: F
     case "date":
       // Form fields: "9. Oktober 2026" — no weekday, so it fits a half-width field on a phone.
       return nonBreaking(new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(d));
+    case "dateTime":
+      return nonBreaking(new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d));
     case "dayMonth":
       // A date that recurs every year (last frost): "15. Mai", no weekday or year.
       return nonBreaking(new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(d));

@@ -132,7 +132,21 @@
     "sync": {
       "syncing": "Sincronizando…",
       "connected": "Conectado al servidor",
-      "offline": "Servidor no disponible: los cambios se quedan en este dispositivo"
+      "offline": "Servidor no disponible: los cambios se quedan en este dispositivo",
+      "paused": "Sincronización en pausa: elige una versión",
+      "conflict": {
+        "title": "¿Qué versión quieres conservar?",
+        "description": "El servidor y este dispositivo tienen cambios distintos. La otra versión se reemplaza. Guárdala antes si todavía la necesitas.",
+        "server": "Versión del servidor",
+        "device": "Versión de este dispositivo",
+        "savedAt": "Guardada: {{time}}",
+        "lastSynced": "Última sincronización: {{time}}",
+        "neverSynced": "Nunca sincronizada",
+        "backup": "Guardar copia",
+        "useServer": "Usar la del servidor",
+        "useDevice": "Conservar la de aquí",
+        "later": "Decidir más tarde"
+      }
     },
     "skipToContent": "Saltar al contenido"
   },
