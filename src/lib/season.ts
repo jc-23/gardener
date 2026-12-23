@@ -5,7 +5,7 @@ import { firstHarvestYearOf, fixedInBed, staysOverWinter } from "@/lib/standing"
 import type { Plant } from "@/types/plant";
 import type { CellPlanting, EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
-import { toDate } from "@/lib/format";
+import { toDate, toISODate } from "@/lib/format";
 import { plantCount } from "@/lib/blocks";
 import { refOf, type CellPos } from "@/lib/plantingRef";
 
@@ -168,9 +168,11 @@ export function plantedHarvestWindow(
   const start = addDays(Math.min(...times), plant.harvestDaysMin);
   let end = addDays(Math.max(...times), plant.harvestDaysMax);
   if (season) {
-    // A planting dated in a later year (next season's plan) ends with the frost of that year, not of today's.
+    // The frost of the year it is harvested in, not of today's: next season's plan, or last year's bed seen in January.
     const latest = new Date(Math.max(...times));
-    const day = latest.getFullYear() > season.now.getFullYear() ? latest : season.now;
+    const day = !staysOverWinter(plant) ? addDays(latest, plant.harvestDaysMin)
+      // Bears every year it stands.
+      : latest.getFullYear() > season.now.getFullYear() ? latest : season.now;
     // Same rule as getPhaseWindows.
     end = harvestEnd(plant, start, end, addWeeks(estimateFirstFrost(seasonFrost(season.lastFrostDate, day)), season.protectionWeeks));
   }
@@ -218,17 +220,15 @@ export function harvestsFromPlanting(plant: Plant): boolean {
  * cut at the frost. A plant that stays over the winter, from its first harvest year on, has the season window of
  * that year (strawberries in their 2nd and 3rd year); before it none.
  */
-function readyWindow(plant: Plant, planted: Date, day: Date, lastFrostDate: string, protection: number, autumnFrost: Date): { from: Date; ownEnd: Date; to: Date } | null {
+function readyWindow(plant: Plant, planted: Date, day: Date, lastFrostDate: string, protection: number): { from: Date; ownEnd: Date; to: Date } | null {
   const standingYear = day.getFullYear() - planted.getFullYear() + 1;
   if (staysOverWinter(plant) && standingYear > 1) {
     if (standingYear < firstHarvestYearOf(plant)) return null;
     const season = getPhaseWindows(plant, seasonFrost(lastFrostDate, day), { frostProtectionWeeks: protection }).find((w) => w.phase === "harvest");
     return season ? { from: season.start, ownEnd: season.end, to: season.end } : null;
   }
-  if (!harvestsFromPlanting(plant)) return null;
-  const from = addDays(planted, plant.harvestDaysMin);
-  const ownEnd = addDays(planted, plant.harvestDaysMax);
-  return { from, ownEnd, to: harvestEnd(plant, from, ownEnd, addWeeks(autumnFrost, protection)) };
+  const own = plantedHarvestWindow(plant, [toISODate(planted)], { lastFrostDate, now: day, protectionWeeks: protection });
+  return own && { from: own.start, ownEnd: addDays(planted, plant.harvestDaysMax), to: own.end };
 }
 
 /**
@@ -245,7 +245,6 @@ export function getHarvestReady(
   gridCellSizeCm = 30,
 ): HarvestReadyItem[] {
   const day = startOfDay(now);
-  const autumnFrost = estimateFirstFrost(seasonFrost(lastFrostDate, now));
   const byKey = new Map<string, HarvestReadyItem>();
   for (const g of gardens) {
     for (const b of g.beds) {
@@ -256,7 +255,7 @@ export function getHarvestReady(
         if (!planted || !plant) continue;
         // Crop sequences: a crop cleared already is gone (its ground has the next one).
         if (c.clearedDate && toDate(c.clearedDate)! <= day) continue;
-        const window = readyWindow(plant, planted, day, lastFrostDate, protection, autumnFrost);
+        const window = readyWindow(plant, planted, day, lastFrostDate, protection);
         if (!window) continue;
         const { from, ownEnd, to } = window;
         // Cut off at the frost: never past it; otherwise three weeks' grace as late.
