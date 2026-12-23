@@ -346,9 +346,26 @@ describe("plantedHarvestWindow with the season", () => {
     const w = plantedHarvestWindow(tomato, ["2027-06-01"], { lastFrostDate: "2026-05-18", now: new Date(2026, 11, 13), protectionWeeks: 0 })!;
     expect(w.end).toEqual(new Date(2027, 9, 15));
   });
-  it("a plant from an earlier year still bears until this year's frost", () => {
-    const w = plantedHarvestWindow(tomato, ["2024-05-20"], { lastFrostDate: "2026-05-18", now: new Date(2026, 6, 1), protectionWeeks: 0 })!;
+  it("a perennial from an earlier year still bears until this year's frost", () => {
+    const perennial: Plant = { ...tomato, id: "own-perennial", standingYears: "permanent", harvestContinuous: true };
+    const w = plantedHarvestWindow(perennial, ["2024-05-20"], { lastFrostDate: "2026-05-18", now: new Date(2026, 6, 1), protectionWeeks: 0 })!;
     expect(w.end).toEqual(new Date(2026, 9, 15));
+  });
+  it("an annual ends with the frost of its own year, also seen from the next January", () => {
+    const w = plantedHarvestWindow(tomato, ["2026-05-20"], { lastFrostDate: "2026-05-18", now: new Date(2027, 0, 5), protectionWeeks: 0 })!;
+    expect(w.end).toEqual(new Date(2026, 9, 15));
+  });
+  it("sown in autumn, it ends with the frost of its harvest year", () => {
+    const own: Plant = { ...tomato, id: "own-autumn", harvestContinuous: true, harvestDaysMin: 200, harvestDaysMax: 230 };
+    const w = plantedHarvestWindow(own, ["2026-10-01"], { lastFrostDate: "2026-05-18", now: new Date(2026, 10, 5), protectionWeeks: 0 })!;
+    expect(w.end).toEqual(new Date(2027, 9, 15));
+  });
+  it("last year's tomatoes are not ready to harvest in January", () => {
+    const bed: Bed = { id: "b", name: "B", x: 0, y: 0, width: 2, height: 1, environmentType: "outdoor_bed", cells: [{ cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-05-20" }] };
+    const g: Garden = { id: "g", name: "G", season: "2026", beds: [bed], createdAt: "", updatedAt: "" };
+    const ready = (day: Date) => getHarvestReady([g], new Map([["tomato", tomato]]), day, "2026-05-18").length;
+    expect(ready(new Date(2026, 8, 1))).toBe(1);
+    expect(ready(new Date(2027, 0, 5))).toBe(0);
   });
 });
 
