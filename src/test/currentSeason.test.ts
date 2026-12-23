@@ -42,6 +42,16 @@ describe("gardensInSeason", () => {
     // The past season seen from 2027 is the archive alone.
     expect(ids(gardensInSeason([g], [old], 2026, new Date(2027, 1, 1)))).toEqual(["kale", "onion"]);
   });
+  it("a date corrected after archiving: still the same planting, counted once", () => {
+    const garlic = c("garlic", 8, { plantedDate: "2026-10-20" });
+    const past = archive("2026", [bed("1", [garlic])]);
+    const corrected = garden("2027", [bed("1", [{ ...garlic, plantedDate: "2026-10-12" }])]);
+    expect(ids(gardensInSeason([corrected], [past], 2026, DEC))).toEqual(["garlic"]);
+    // Sown again on the same ground much later: two plantings.
+    const radish = c("radish", 0, { plantedDate: "2026-04-01" });
+    const again = garden("2027", [bed("1", [{ ...radish, plantedDate: "2026-09-10" }])]);
+    expect(ids(gardensInSeason([again], [archive("2026", [bed("1", [radish])])], 2026, DEC))).toEqual(["radish", "radish"]);
+  });
   it("a clearing date set in the plan holds for the archived twin as well", () => {
     const g = garden("2027", [bed("1", [{ ...kale, clearedDate: "2026-12-10" }])]);
     expect(gardensInSeason([g], [old], 2026, DEC)[0].beds[0].cells[0].clearedDate).toBe("2026-12-10");
