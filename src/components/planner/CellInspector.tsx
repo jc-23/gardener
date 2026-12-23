@@ -8,6 +8,7 @@ import { Apple, ArrowLeft, ArrowRight, Bug, ChevronDown, ChevronUp, Copy, Move, 
 import type { Bed, CellPlanting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { OpenAddState } from "@/hooks/useOpenAddOnNavigate";
+import { useStore } from "@/store";
 import { usePlantName } from "@/hooks/usePlantName";
 import { isMac } from "@/lib/platform";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
@@ -128,6 +129,9 @@ export const CellInspector = memo(function CellInspector({
     q.set("bed", bed.id);
     navigate(`${to}?${q.toString()}`, { state: { openAdd: true, prefill: { plantId: plant.id, bedId: bed.id, gardenId } } satisfies OpenAddState });
   };
+
+  // A date typed without a year is in the season planned, not in today's year.
+  const seasonYear = useStore((s) => Number(s.gardens.find((g) => g.id === gardenId)?.season) || undefined);
 
   return (
     <section aria-label={t("planner.inspectorLabel", { name })} className={compact ? "space-y-3" : "space-y-4"}>
@@ -269,6 +273,7 @@ export const CellInspector = memo(function CellInspector({
         <DatePicker
           label={t("planner.plantedDate")}
           value={cell.plantedDate ?? ""}
+          defaultYear={seasonYear}
           onChange={(e) => {
             const value = e.target.value;
             if (!value && sequence && sequence.predecessors + sequence.followers > 0) return setRefusal(t("planner.sequence.plantedNeeded"));
@@ -295,6 +300,8 @@ export const CellInspector = memo(function CellInspector({
               label={t("planner.sequence.cleared")}
               optional
               value={cell.clearedDate ?? ""}
+              defaultYear={Math.max(seasonYear ?? 0, Number(cell.plantedDate?.slice(0, 4)) || 0) || undefined}
+              after={cell.plantedDate}
               disabled={!sequence.editable}
               // The help sits under the whole row (field and ↺), so the button lines up with the field.
               aria-describedby={clearedHelpId}

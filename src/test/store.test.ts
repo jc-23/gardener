@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { create } from "zustand";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
@@ -164,6 +164,26 @@ describe("archiveSeason with plantings that stand into the next year", () => {
     expect(s.seasonArchives[0].beds[0].cells.map((c) => c.plantId)).toEqual(["potato", "kale", "carrot", "garlic", "potato"]);
     expect(s.gardens[0].season).toBe("2027");
     expect(s.gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["kale", "garlic"]);
+  });
+
+  it("archived only in January: tomatoes and courgettes of the old year go, whose frost was last autumn", async () => {
+    const { useStore } = await import("@/store");
+    const bed = {
+      id: "b1", name: "Beet 1", x: 0, y: 0, width: 3, height: 1, environmentType: "outdoor_bed" as const,
+      cells: [
+        { cellX: 0, cellY: 0, plantId: "tomato", plantedDate: "2026-05-20" },
+        { cellX: 1, cellY: 0, plantId: "zucchini", plantedDate: "2026-05-20" },
+        { cellX: 2, cellY: 0, plantId: "garlic", plantedDate: "2026-10-15" },
+      ],
+    };
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 10) });
+    try {
+      useStore.setState({ seasonArchives: [], gardens: [{ id: "g1", name: "G", season: "2026", beds: [bed], createdAt: "", updatedAt: "" }] });
+      useStore.getState().archiveSeason("g1");
+      expect(useStore.getState().gardens[0].beds[0].cells.map((c) => c.plantId)).toEqual(["garlic"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps perennials (strawberry), dated or not, unless cleared within the season", async () => {

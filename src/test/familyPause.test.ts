@@ -133,6 +133,32 @@ describe("plantings standing since an earlier year", () => {
   });
 });
 
+describe("garlic planted in autumn for the coming season", () => {
+  const garlic = { ...block("garlic", 0, 0, 12, 10), plantedDate: "2026-10-10" } as CellPlanting;
+  const onion = { ...block("onion", 0, 0, 12, 10), plantedDate: "2026-04-01", clearedDate: "2026-08-20" } as CellPlanting;
+
+  it("warns on last season's onion ground, with a date as without one", () => {
+    const before = archive("2026", [freeBed([onion, garlic])]);
+    const undated = { ...garlic, plantedDate: undefined } as CellPlanting;
+    expect(bedPauseHits(freeBed([undated]), garden, [archive("2026", [freeBed([onion])])], plantMap, 30).get(undated)?.year).toBe(2026);
+    expect(bedPauseHits(freeBed([garlic]), garden, [before], plantMap, 30).get(garlic)).toMatchObject({ year: 2026, plantIds: ["onion"] });
+    expect(standsSinceEarlierYear(garlic, garden)).toBe(false);
+    expect(standsSinceEarlierYear(garlic, { season: "2028" })).toBe(true);
+  });
+
+  it("its date corrected after archiving, or moved: still not its own predecessor", () => {
+    const before = archive("2026", [freeBed([garlic])]);
+    for (const now of [{ ...garlic, plantedDate: "2026-10-18" }, { ...garlic, cellY: 15 }]) {
+      expect(bedPauseHits(freeBed([now]), garden, [before], plantMap, 30).size).toBe(0);
+    }
+  });
+
+  it("the same crop a year later on the same ground is a new planting", () => {
+    const again = { ...garlic, plantedDate: "2027-10-10" } as CellPlanting;
+    expect(bedPauseHits(freeBed([again]), { id: "g", season: "2028" }, [archive("2027", [freeBed([garlic])])], plantMap, 30).get(again)?.year).toBe(2027);
+  });
+});
+
 describe("review fixes", () => {
   it("a planting carried over the winter (garlic) does not warn against itself", () => {
     const garlic = { ...block("garlic", 0, 0, 12, 10), plantedDate: "2026-10-10" } as CellPlanting;

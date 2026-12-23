@@ -54,6 +54,22 @@ describe("BedCropList", () => {
     expect(li.querySelector("[data-runs-on]")).not.toBeNull();
   });
 
+  it("a cleared crop: its harvest ends on that day and is over at once", () => {
+    // Today is 15 July; potatoes of 1 April are ready from June on.
+    show(bed([block(0, { plantId: "potato", plantedDate: "2026-04-01", clearedDate: "2026-07-10" })]), 2026);
+    expect(rows()[0].textContent).toContain("planner.cropListHarvestOver");
+    expect(rows()[0].textContent).toMatch(/Jul/);
+    expect(rows()[0].textContent).not.toMatch(/Aug/);
+  });
+
+  it("cleared before the harvest: no harvest in the text, dated or not", () => {
+    show(bed([
+      block(0, { plantId: "potato", plantedDate: "2026-04-01", clearedDate: "2026-05-01" }),
+      block(10, { plantId: "carrot", clearedDate: "2026-02-01" }),
+    ]), 2026);
+    for (const li of rows()) expect(li.textContent).not.toContain("cropListHarvest");
+  });
+
   it("divides every bar into months: 11 lines at the real month starts", () => {
     show(bed([block(0, { plantedDate: "2026-05-20" }), block(10, { variety: "Ochsenherz" })]), 2026);
     for (const li of rows()) {

@@ -135,6 +135,22 @@ describe("review fixes", () => {
     expect(a.previous[0][0]).toBe("heavy");
   });
 
+  it("garlic planted in autumn is this year's crop only: no warning against itself", () => {
+    const at = (plantId: string, y: number, over: Partial<CellPlanting>) => ({ cellX: 0, cellY: y, spanX: 12, spanY: 6, kind: "single", plantId, ...over }) as CellPlanting;
+    const garlic = at("garlic", 0, { plantedDate: "2026-10-10" });
+    const alone = advise(free([garlic]), [archive("2026", [free([garlic])])]);
+    expect(alone.previous).toEqual([]);
+    expect(alone.matches).toBeNull();
+    // After potatoes: judged against the potatoes, also with its date corrected since.
+    const potato = at("potato", 0, { plantedDate: "2026-04-10", clearedDate: "2026-08-20" });
+    const a = advise(free([{ ...garlic, plantedDate: "2026-10-20" }]), [archive("2026", [free([potato, garlic])])]);
+    expect(a.previous.map(([f]) => f)).toEqual(["heavy"]);
+    expect(a.matches).toBe(true);
+    // Lettuce of the autumn that is gone was last year's crop.
+    const lettuce = at("lettuce", 0, { plantedDate: "2026-09-05" });
+    expect(advise(free([]), [archive("2026", [free([lettuce])])]).previous).toHaveLength(1);
+  });
+
   it("a pot bed without any archive stays in the old display", () => {
     const pot = { ...gridBed([]), environmentType: "container" } as Bed;
     expect(advise(pot, []).state).toBe("noArchive");

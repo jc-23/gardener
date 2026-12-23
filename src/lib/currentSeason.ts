@@ -5,6 +5,7 @@ import { findPlanting, type CellPos } from "@/lib/plantingRef";
 import { HARVEST_GRACE_DAYS, getPhaseWindows, seasonFrost } from "@/lib/season";
 import { computedEnd } from "@/lib/sequence";
 import { fixedInBed } from "@/lib/standing";
+import { matchPlantings } from "@/lib/samePlanting";
 import { pastSeasons } from "@/lib/seasonArchive";
 import { useStore } from "@/store";
 import { getFrostProtectionWeeks, type Bed, type CellPlanting, type Garden, type SeasonArchive } from "@/types/garden";
@@ -25,31 +26,11 @@ export function archiveOf(archives: SeasonArchive[], garden: Pick<Garden, "id" |
 }
 
 /**
- * The same planting in the archive and in the plan, moved or not: same crop, same date. Without a date in the archive:
- * on the same ground and in it by `today` – a later or undated one is next season's crop, never this one.
+ * For each archived planting the same one in the plan (matchPlantings). Without a date in the archive: on the same ground
+ * and in it by `today` – a later or undated one is next season's crop, never this one.
  */
-const isTwin = (archived: CellPlanting, planned: CellPlanting, today: string) =>
-  archived.plantId === planned.plantId
-  && (archived.plantedDate ? archived.plantedDate === planned.plantedDate
-    : !!planned.plantedDate && planned.plantedDate <= today && rectsOverlap(rectOf(archived), rectOf(planned)));
-
-/** For each of `cells` its twin in `planned` (one each; the one at the same corner first). */
-function twinsOf(cells: CellPlanting[], planned: CellPlanting[], today: string): Map<CellPlanting, CellPlanting> {
-  const left = new Set(planned);
-  const out = new Map<CellPlanting, CellPlanting>();
-  for (const sameCorner of [true, false]) {
-    for (const c of cells) {
-      if (out.has(c)) continue;
-      for (const p of left) {
-        if (!isTwin(c, p, today) || (sameCorner && (p.cellX !== c.cellX || p.cellY !== c.cellY))) continue;
-        out.set(c, p);
-        left.delete(p);
-        break;
-      }
-    }
-  }
-  return out;
-}
+const twinsOf = (archived: CellPlanting[], planned: CellPlanting[], today: string) => matchPlantings(archived, planned,
+  (a, p) => !a.plantedDate && !!p.plantedDate && p.plantedDate <= today && rectsOverlap(rectOf(a), rectOf(p)));
 
 /** An archived bed as it is today: cleared in the plan is cleared here, and what the plan already has in the ground joins. */
 function withPlanted(archived: Bed, planned: Bed | undefined, today: string): Bed {

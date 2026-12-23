@@ -1,3 +1,4 @@
+import { useStore } from "@/store";
 import { describe, it, expect, beforeEach } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,6 +62,17 @@ describe("clearing date", () => {
 });
 
 describe("order and help of the date fields", () => {
+  it("typed without a year: planting in the season planned, clearing after the planting", async () => {
+    seed([bed([{ cellX: 0, cellY: 0, plantId: "garlic" }])]);
+    useStore.setState((s) => ({ gardens: s.gardens.map((g) => ({ ...g, season: "2027" })) }));
+    const { cell } = renderPlanner("b");
+    await userEvent.click(cell(0, 0));
+    await userEvent.type(within(inspector()).getByLabelText("planner.plantedDate"), "25.4.{Enter}");
+    expect(bedNow("b").cells[0].plantedDate).toBe("2027-04-25");
+    await userEvent.type(within(inspector()).getByLabelText(/planner\.sequence\.cleared/), "3.3.{Enter}");
+    expect(bedNow("b").cells[0].clearedDate).toBe("2028-03-03");
+  });
+
   it("raising follows the planting date, before the clearing date", async () => {
     seed([bed([potato(0, "2026-07-20"), kale(0)])]);
     const { cell } = renderPlanner("b");
