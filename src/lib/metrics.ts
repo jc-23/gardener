@@ -14,14 +14,14 @@
  * All money values are **euros** (expenses are stored in cents and converted
  * here), all weights **grams** unless the name says Kg.
  */
-import type { Bed, Garden } from "@/types/garden";
+import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import type { HarvestEntry } from "@/types/harvest";
 import type { Expense, ExpenseCategory } from "@/types/expense";
 import type { Animal, AnimalProduct, FeedEntry, HealthEvent, ProductType } from "@/types/animal";
 import { ANNUAL_YIELD, EGG_WEIGHT_KG_BY_ANIMAL, PRODUCT_NUTRITION } from "@/types/animal";
 import { getFrostProtectionWeeks } from "@/types/garden";
-import { blockAreaM2, cellSizeOf, isFreeBed, stationCount } from "@/lib/blocks";
+import { blockAreaM2, cellSizeOf, clashes, isFreeBed, stationCount } from "@/lib/blocks";
 
 // ------------------------------------------------------------------ prices
 
@@ -109,7 +109,7 @@ export function plantYieldKg(plant: Pick<Plant, "spacingCm" | "rowSpacingCm" | "
 
 /**
  * Credited growing area of every plant in a bed (m²): its plantAreaM2, scaled
- * down evenly when the bed is planted denser than the spacing allows — a bed
+ * down evenly when more stands in the bed at a time than the spacing allows — a bed
  * never yields from more area than it has (usable cells, paths excluded).
  * 8 tomatoes in a 2 m² greenhouse therefore forecast ~2 m² of tomato, not 2,8 m².
  */
@@ -130,9 +130,28 @@ export function bedPlantAreas(
   const cell = (gridCellSizeCm / 100) ** 2;
   const raw = bed.cells.map((c) => ({ plantId: c.plantId, areaM2: plantAreaM2(plantMap?.get(c.plantId), gridCellSizeCm) }));
   const usable = Math.max(1, bed.width * bed.height - new Set(bed.paths ?? []).size) * cell;
-  const sum = raw.reduce((s, r) => s + r.areaM2, 0);
-  const factor = sum > usable ? usable / sum : 1;
-  return factor === 1 ? raw : raw.map((r) => ({ plantId: r.plantId, areaM2: r.areaM2 * factor }));
+  if (raw.reduce((s, r) => s + r.areaM2, 0) <= usable) return raw;
+  // Crops one after another each have the bed to themselves: only what stands at the same time shares it.
+  const { cells } = bed;
+  const together = cells.map((a) => cells.map((b) => standTogether(a, b)));
+  const startsBy = (a: CellPlanting, b: CellPlanting) => (a.plantedDate ?? "") <= (b.plantedDate ?? "");
+  // The bed's load on the day each planting comes in; the fullest day a planting sees sets its share.
+  const load = cells.map((c, i) => raw.reduce((s, r, j) => (together[i][j] && startsBy(cells[j], c) ? s + r.areaM2 : s), 0));
+  return raw.map((r, i) => {
+    const fullest = load.reduce((max, l, j) => (together[i][j] && startsBy(cells[i], cells[j]) ? Math.max(max, l) : max), usable);
+    return { plantId: r.plantId, areaM2: (r.areaM2 * usable) / fullest };
+  });
+}
+
+/** While one crop makes room for the next, both stand for a few days: still one after the other. */
+const HANDOVER_DAYS = 14;
+
+/** Two plantings of a grid bed stand at the same time, apart from a handover; on the same cell see `clashes`. */
+function standTogether(a: CellPlanting, b: CellPlanting): boolean {
+  if (clashes(a, b)) return true;
+  if (a.cellX === b.cellX && a.cellY === b.cellY) return false;
+  const [earlier, later] = a.plantedDate! < b.plantedDate! ? [a, b] : [b, a];
+  return Date.parse(earlier.clearedDate!) - Date.parse(later.plantedDate!) > HANDOVER_DAYS * 86_400_000;
 }
 
 /** Expected yield of a bed in kg (bedPlantAreas × expected kg/m²). */
