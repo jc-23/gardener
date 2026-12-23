@@ -10,7 +10,7 @@ import { useSpanOf } from "@/hooks/useSpanOf";
 import { useToday } from "@/hooks/useToday";
 import { useStore } from "@/store";
 import { bedPlantTotal, cellSizeOf, isFreeBed, plantingAt } from "@/lib/blocks";
-import { findPlanting, plantingKey, refOfKey } from "@/lib/plantingRef";
+import { findPlanting, plantingKey, posKey, refOfKey } from "@/lib/plantingRef";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
 import { bedSections, defaultSection, overlapDays, sectionLayers, showSequence } from "@/lib/sequence";
 import { bedHarvests } from "@/lib/seasonArchive";
@@ -133,7 +133,7 @@ export function SeasonBed({ bed, season, gardenId, older, newer, onSeason, onBac
                 </section>
               )}
               <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} year={year} past section={section}
-                onSelectCell={(x, y) => { const c = findPlanting(bed, { x, y }); setSelectedKey(c ? plantingKey(bed, c) : null); }}
+                onSelectCell={(at) => setSelectedKey(posKey(at))}
                 onSelectMonth={sections ? (m) => onSelectSection(Math.max(0, sections.findIndex((s) => s.from <= m && m <= s.to))) : undefined} />
             </div>
           </div>

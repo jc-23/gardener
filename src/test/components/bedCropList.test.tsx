@@ -90,7 +90,7 @@ describe("BedCropList", () => {
     const onSelect = vi.fn();
     show(bed([block(20, { variety: "Ochsenherz" }), block(30, { variety: "Ochsenherz" })]), undefined, onSelect);
     fireEvent.click(rows()[0].querySelector("button")!);
-    expect(onSelect).toHaveBeenCalledWith(0, 20);
+    expect(onSelect).toHaveBeenCalledWith({ x: 0, y: 20 });
   });
 });
 

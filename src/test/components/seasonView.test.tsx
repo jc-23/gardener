@@ -144,6 +144,16 @@ describe("looking at a past season", () => {
     }
     expect(seen.size).toBe(2);
   });
+  it("the crop list opens the later crop of a corner, not the earlier one", async () => {
+    useStore.setState({ seasonArchives: [archive("2026", [free("2", [
+      { cellX: 0, cellY: 0, plantId: "spinach", kind: "single", spanX: 4, spanY: 4, plantedDate: "2026-03-10", clearedDate: "2026-05-20", notes: "Frühling" },
+      { ...zucchini, spanX: 4, spanY: 4 },
+    ])])] });
+    show("?season=2026&bed=2");
+    const list = screen.getByRole("region", { name: "planner.cropListTitle", hidden: true });
+    await userEvent.click(within(list).getByRole("button", { name: /zucchini/, hidden: true }));
+    expect(details().getByText("Sehr ertragreich")).toBeInTheDocument();
+  });
   it("a plant that no longer exists does not break the view", () => {
     useStore.setState({ seasonArchives: [archive("2026", [free("2", [{ cellX: 0, cellY: 0, plantId: "custom-gone", kind: "single", spanX: 3, spanY: 3 }, leek])])] });
     const { container } = show("?season=2026&bed=2");

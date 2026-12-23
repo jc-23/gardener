@@ -927,7 +927,8 @@ export function clipBed(
     }
     // Free ground: no planting kept so far, none still to come, no path.
     const others = [...cells, ...bed.cells.slice(i + 1)];
-    const free = (n: CellPlanting) => fitsPlanting({ ...sized, cells: others }, n, plant);
+    // An overlap in time that is already accepted (`clashes`) removes nothing: a crop is never lost for a few days.
+    const free = (n: CellPlanting) => fitsPlanting({ ...sized, cells: others.filter((o) => clashes(o, n)) }, n, plant);
     if (kindOf(c) === "single") {
       const moved = snapped(sized, c);
       if (free(moved)) {

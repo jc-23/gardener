@@ -93,6 +93,15 @@ describe("blocks", () => {
     expect(r.removed).toEqual([out]);
   });
 
+  it("clipBed shortens two crops of a sequence that overlap by some days, instead of removing one", () => {
+    const row = { spanX: 6, spanY: 25, kind: "row", rowDir: "length" } as const;
+    const early = block({ ...row, plantId: "onion", plantedDate: "2026-04-20", clearedDate: "2026-07-10" });
+    const late = block({ ...row, plantId: "kohl", plantedDate: "2026-07-03" });
+    const r = clipBed(freeBed([early, late]), 12, 23, new Map([["onion", onion], ["kohl", kohl]]));
+    expect(r.removed).toEqual([]);
+    expect(r.bed.cells).toEqual([{ ...early, spanY: 23 }, { ...late, spanY: 23 }]);
+  });
+
   it("clipBed keeps a shortened row whose plant is unknown", () => {
     const b = block({ plantId: "ghost", spanX: 3, spanY: 4 });
     const r = clipBed(freeBed([b]), 12, 2, new Map());

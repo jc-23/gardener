@@ -2,6 +2,8 @@ import type { Bed, CellPlanting } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { expandGroups } from "@/lib/groupMembers";
+import { isMember } from "@/lib/plantGroup";
+import { refOf, type CellPos } from "@/lib/plantingRef";
 import { plantCount } from "@/lib/blocks";
 import { toDate } from "@/lib/format";
 import { getPhaseWindows, plantedHarvestWindow, type PhaseWindow } from "@/lib/season";
@@ -21,8 +23,7 @@ export interface TimelineRow {
   plant: Plant;
   count: number;
   /** The first planting of the row: a click selects it. */
-  x: number;
-  y: number;
+  pos: CellPos;
   /** At least one planting has a planting date; else every time is the crop's usual one. */
   dated: boolean;
   /** Harvest window for the text under the name: from the planting dates, else the season's. */
@@ -126,7 +127,7 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
     if (!plant) continue;
     const variety = c.variety?.trim() || undefined;
     const key = `${plant.id}|${variety ?? ""}`;
-    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, x: c.cellX, y: c.cellY, window: null, raising: [], stand: [], harvest: [], runsOn: false, planted: [] };
+    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, pos: refOf(bed, isMember(c) ? c.memberOf : c), window: null, raising: [], stand: [], harvest: [], runsOn: false, planted: [] };
     row.count += plantCount(c, plant, bed, gridCellSizeCm);
     if (c.plantedDate) row.planted.push(c.plantedDate);
     const s = spansOf(c, plant);

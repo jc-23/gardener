@@ -95,7 +95,7 @@ interface Props {
   onStopMode: () => void;
   /** "Danach …" / "Davor …": a plant is being chosen for the ground of this one (the bar asks for it). */
   sequencePick?: { dir: "after" | "before"; plant: Plant | null } | null;
-  onSelectCell: (x: number, y: number) => void;
+  onSelectCell: (at: CellPos) => void;
   onEdit: () => void;
   onAutoFill: () => void;
   onPathMode: () => void;
@@ -504,7 +504,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
                 <li key={`${g.a}|${g.b}`}>
                   <button
                     type="button"
-                    onClick={() => onSelectCell(first.x, first.y)}
+                    onClick={() => onSelectCell(first)}
                     className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-white/5"
                   >
                     {pa && <PlantIconDisplay plantId={pa.id} emoji={pa.icon} size={20} />}

@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
+import type { CellPos } from "@/lib/plantingRef";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
 import { HARVEST_GRACE_DAYS } from "@/lib/season";
@@ -17,7 +18,7 @@ interface Props {
   plantMap: Map<string, Plant>;
   getPlantName: (id: string) => string;
   /** Selects the first cell of that crop in the grid. */
-  onSelectCell: (x: number, y: number) => void;
+  onSelectCell: (at: CellPos) => void;
   /** Season year of the bar (crop sequences: the chosen one); default the current year. */
   year?: number;
   /** Crop sequences: the chosen section, framed over every bar … */
@@ -94,11 +95,11 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
         })}
       </div>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {rows.map(({ key, plant, variety, count, x, y, dated, window, raising, stand, harvest, runsOn }) => (
+        {rows.map(({ key, plant, variety, count, pos, dated, window, raising, stand, harvest, runsOn }) => (
           <li key={key}>
             <button
               type="button"
-              onClick={() => onSelectCell(x, y)}
+              onClick={() => onSelectCell(pos)}
               className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
             >
               <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={24} />

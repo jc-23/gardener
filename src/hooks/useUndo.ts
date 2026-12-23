@@ -2,7 +2,8 @@ import { useState, useCallback, useRef } from "react";
 
 interface UndoAction {
   label: string;
-  undo: () => void;
+  /** Returns false when the step was already taken back elsewhere (its toast): the step before it is undone then. */
+  undo: () => void | false;
 }
 
 /**
@@ -20,9 +21,8 @@ export function useUndo() {
   }, []);
 
   const undo = useCallback(() => {
-    const last = stack.current.pop();
+    while (stack.current.pop()?.undo() === false);
     setSize(stack.current.length);
-    last?.undo();
   }, []);
 
   return { pushUndo, undo, canUndo: size > 0 };

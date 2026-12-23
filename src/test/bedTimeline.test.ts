@@ -35,7 +35,7 @@ describe("bedTimeline", () => {
     const ox = rowOf(rows, "tomato", "Ochsenherz");
     const single = bedTimeline(free([block(0, { variety: "Ochsenherz" })]), plantMap, opts)[0];
     expect(ox.count).toBe(single.count * 2);
-    expect(ox.y).toBe(0);
+    expect(ox.pos.y).toBe(0);
     expect(rowOf(rows, "tomato", undefined)).toBeDefined();
     sane(rows);
   });
