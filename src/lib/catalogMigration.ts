@@ -27,6 +27,13 @@ const VARIETY_ON_MOVE: Readonly<Record<string, string>> = { "custom-zuckermelone
 
 const LEAF_LETTUCE_NAME = "pflücksalat";
 const LEAF_LETTUCE_ID = "leaf_lettuce";
+/** The catalogue got its Pflücksalat on 11 December 2026: an own one made later is meant as its own plant. */
+const LEAF_LETTUCE_SINCE = Date.UTC(2026, 11, 11, 23);
+/** Generated ids end in the time they were made. */
+const madeBeforeMove = (id: string) => { const made = /-(\d{13})$/.exec(id); return !made || Number(made[1]) < LEAF_LETTUCE_SINCE; };
+/** Own plants that are the old Pflücksalat, by name. */
+const oldLeafLettuces = (customPlants: Plant[] | undefined) =>
+  (customPlants ?? []).filter((p) => p.id.startsWith("custom-") && p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME && madeBeforeMove(p.id));
 
 export type CatalogMigratable = Partial<Pick<AppStore,
   "gardens" | "tasks" | "harvests" | "journalEntries" | "seeds" | "pantryItems" | "pests" | "customPlants" | "seasonArchives">>;
@@ -34,7 +41,7 @@ export type CatalogMigratable = Partial<Pick<AppStore,
 /** Old id → new id, including the one own plant named Pflücksalat (by name, or by its id pattern once it is gone). */
 function movesFor(customPlants: Plant[] | undefined): Map<string, string> {
   const moves = new Map(Object.entries(CATALOG_MOVES));
-  const leaf = (customPlants ?? []).filter((p) => p.id.startsWith("custom-") && p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME);
+  const leaf = oldLeafLettuces(customPlants);
   if (leaf.length === 1) moves.set(leaf[0].id, LEAF_LETTUCE_ID);
   return moves;
 }
@@ -48,7 +55,7 @@ export function movedCatalogId(id: string): string | undefined {
 function movedId(id: string, moves: Map<string, string>, leafAmbiguous: boolean): string | undefined {
   const to = moves.get(id);
   if (to) return to;
-  if (!leafAmbiguous && /^custom-pflücksalat-\d+$/.test(id)) return LEAF_LETTUCE_ID;
+  if (!leafAmbiguous && /^custom-pflücksalat-\d+$/.test(id) && madeBeforeMove(id)) return LEAF_LETTUCE_ID;
   return undefined;
 }
 
@@ -81,7 +88,7 @@ function asOverride(own: Plant, base: Plant): Plant | undefined {
  */
 export function migrateCatalogIds<T extends CatalogMigratable>(state: T, catalog: Plant[] = CATALOG): T {
   const moves = movesFor(state.customPlants);
-  const leafAmbiguous = (state.customPlants ?? []).filter((p) => p.id.startsWith("custom-") && p.displayName?.trim().toLowerCase() === LEAF_LETTUCE_NAME).length > 1;
+  const leafAmbiguous = oldLeafLettuces(state.customPlants).length > 1;
   let changed = false;
   const to = (id: string | undefined) => (id === undefined ? undefined : movedId(id, moves, leafAmbiguous));
 

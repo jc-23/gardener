@@ -1,6 +1,7 @@
 import type { Plant, PlantCategory } from "@/types/plant";
 import { familyOf } from "@/data/plantFamilies";
 import { hasPlantSvg } from "@/components/ui/PlantIcon";
+import { isContinuousCropper } from "@/lib/season";
 import { propagationKind } from "@/lib/seedViability";
 
 /** How a custom plant starts: sown straight into the bed, or raised indoors and planted out. */
@@ -64,6 +65,17 @@ const SINGLE_KEYS = [
   "standingYears", "firstHarvestYear",
 ] as const;
 
+type Sowing = Pick<Plant, (typeof SOWING_KEYS)[number]>;
+
+/**
+ * The sowing fields to store after editing `plant`: all three once the sowing was changed, none while it is
+ * untouched (the form shows one mode, the plant may have both or neither). An old plant without any gets what was shown.
+ */
+export function sowingEdits(plant: Partial<Sowing>, initial: Sowing, edited: Sowing): Partial<Sowing> {
+  const touched = SOWING_KEYS.some((key) => edited[key] !== initial[key]) || SOWING_KEYS.every((key) => plant[key] === undefined);
+  return touched ? { sowIndoorsWeeks: edited.sowIndoorsWeeks, sowOutdoorsWeeks: edited.sowOutdoorsWeeks, transplantWeeks: edited.transplantWeeks } : {};
+}
+
 /**
  * A catalogue plant after editing: `base` plus only what the form changed. The
  * sowing counts as one group, because the form shows a single sowing mode while
@@ -76,9 +88,7 @@ export function applyEdits(base: Plant, initial: PlantFormValues, edited: PlantF
   for (const key of SINGLE_KEYS) {
     if (edited[key] !== initial[key]) target[key] = edited[key];
   }
-  if (SOWING_KEYS.some((key) => edited[key] !== initial[key])) {
-    for (const key of SOWING_KEYS) target[key] = edited[key];
-  }
+  Object.assign(out, sowingEdits(base, initial, edited));
   if (edited.name !== initial.name) out.displayName = edited.name;
   return out;
 }
@@ -102,6 +112,6 @@ export const CATEGORY_ICON: Record<PlantCategory, string> = {
  */
 export function copyBase(source: Plant): Omit<Plant, "id" | "displayName"> {
   const { id: _id, displayName: _name, ...rest } = source;
-  // The copy is no longer on the built-in propagation list: it keeps the template's kind as its own.
-  return { ...rest, family: familyOf(source.id, source), icon: hasPlantSvg(source.id) ? source.id : source.icon, propagation: propagationKind(source) };
+  // The copy is no longer on the built-in lists (propagation, bearing until the frost): it keeps the template's values as its own.
+  return { ...rest, family: familyOf(source.id, source), icon: hasPlantSvg(source.id) ? source.id : source.icon, propagation: propagationKind(source), harvestContinuous: isContinuousCropper(source) };
 }

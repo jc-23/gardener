@@ -105,12 +105,14 @@ export function GroupInspector({ bed, cell, plant, cellCm, onResize, onRotate, o
   };
   const removeMember = (i: number) => onGroup({ ...group, members: group.members.filter((_, j) => j !== i) });
 
-  /** A new value, refused when the group then needs more than its rect (hint names the size it would need). */
   const setSetting = (key: keyof MilpaSettings, n: number) => {
     const [lo, hi] = MILPA_LIMITS[key];
     // Out of bounds: brought to the nearest bound (the field shows what was stored).
     const v = Math.min(hi, Math.max(lo, Math.round(n)));
-    const next: PlantGroup = { ...group, settings: { ...group.settings, [key]: v } };
+    setGroup({ ...group, settings: { ...group.settings, [key]: v } });
+  };
+  /** New schema values, refused when the group then needs more than its rect (hint names the size it would need). */
+  const setGroup = (next: PlantGroup) => {
     const min = groupMinCm(next);
     const along = (cell.rowDir ?? "length") === "length";
     const [w, h] = along ? [min.across, min.along] : [min.along, min.across];
@@ -123,8 +125,7 @@ export function GroupInspector({ bed, cell, plant, cellCm, onResize, onRotate, o
   };
   const resetSettings = () => {
     const { settings: _drop, ...rest } = group;
-    setHint(null);
-    onGroup(rest);
+    setGroup(rest);
   };
 
   const lim = blockSizeLimits(cell, plant, cellCm);

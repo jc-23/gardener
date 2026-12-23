@@ -14,9 +14,10 @@ import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
-import { useBuiltinPlants } from "@/hooks/usePlants";
+import { useBuiltinPlants, usePlants } from "@/hooks/usePlants";
 import type { Feeder, Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
-import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
+import { copiedPartners } from "@/lib/partners";
+import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingEdits, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { feederOf } from "@/lib/feeder";
 import { firstHarvestYearOf, standingOf, type Standing } from "@/lib/standing";
@@ -243,6 +244,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   const { customPlants, addCustomPlant, updateCustomPlant, deleteCustomPlant, lastFrostDate } = useStore(
     useShallow((s) => ({ customPlants: s.customPlants, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant, lastFrostDate: s.lastFrostDate })),
   );
+  const allPlants = usePlants();
   const builtin = useBuiltinPlants().find((p) => p.id === plant?.id);
   // The stored edit of a catalogue plant, if there is one (what "reset" removes).
   const override = builtin ? customPlants.find((p) => p.id === builtin.id) : undefined;
@@ -397,7 +399,8 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       else addCustomPlant(edited);
       toast(t("plants.saved", { name }), "success");
     } else if (plant) {
-      updateCustomPlant(plant.id, fields);
+      const { sowIndoorsWeeks: _i, sowOutdoorsWeeks: _o, transplantWeeks: _t, ...rest } = fields;
+      updateCustomPlant(plant.id, { ...rest, ...sowingEdits(plant, sowingFields(initial.sowing), sowingFields(draft.sowing)) });
       toast(t("plants.saved", { name }), "success");
     } else {
       const id = `custom-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
@@ -405,7 +408,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       // seed saving) and, like a catalogue edit, every sowing value while the sowing is
       // untouched (the form shows one mode; many plants have both, berries neither).
       addCustomPlant(template
-        ? { ...applyEdits({ ...copyBase(template), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
+        ? { ...applyEdits({ ...copyBase(template), ...copiedPartners(template, allPlants), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
         : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
       onCreated?.(id);

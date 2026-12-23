@@ -30,6 +30,12 @@ export function partnerEntries(plant: Plant, all: Plant[]): Record<PartnerSide, 
   return { good: [...good.values()], bad: [...bad.values()] };
 }
 
+/** The neighbours a copy of `plant` stores: also those only the other plant names, which does not know the copy's id. */
+export function copiedPartners(plant: Plant, all: Plant[]): Pick<Plant, "companions" | "antagonists"> {
+  const { good, bad } = partnerEntries(plant, all);
+  return { companions: good.map((e) => e.id), antagonists: bad.map((e) => e.id) };
+}
+
 /** Whether `id` may not go on `side`: it is on the other side already, in the own draft list or from the other plant. */
 export function blockedFor(side: PartnerSide, id: string, entries: Record<PartnerSide, PartnerEntry[]>, ownGood: string[], ownBad: string[]): boolean {
   const other: PartnerSide = side === "good" ? "bad" : "good";
