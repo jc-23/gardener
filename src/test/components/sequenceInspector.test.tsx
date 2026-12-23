@@ -160,3 +160,36 @@ describe("without advanced features", () => {
     expect(bedNow("b").cells[1].plantedDate).toBe("2026-07-20");
   });
 });
+
+describe("choosing a following crop ends with", () => {
+  const start = async (cell: (x: number, y: number) => HTMLElement) => {
+    await userEvent.click(cell(0, 0));
+    await userEvent.click(within(inspector()).getByRole("button", { name: "planner.sequence.after" }));
+    expect(screen.getByText("planner.sequence.afterPick")).toBeInTheDocument();
+  };
+
+  it("Escape", async () => {
+    seed([bed([potato(0)])]);
+    const { cell } = renderPlanner("b");
+    await start(cell);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByText("planner.sequence.afterPick")).toBeNull();
+  });
+
+  it("selecting another planting", async () => {
+    seed([bed([potato(0), potato(1)])]);
+    const { cell } = renderPlanner("b");
+    await start(cell);
+    await userEvent.click(cell(1, 0));
+    expect(screen.queryByText("planner.sequence.afterPick")).toBeNull();
+  });
+
+  it("leaving the bed: a plant chosen in another bed is not planted into its sequence", async () => {
+    seed([bed([potato(0)]), { ...bed([potato(0)]), id: "c", name: "Zweites" }]);
+    const { cell } = renderPlanner("b");
+    await start(cell);
+    await userEvent.click(screen.getByRole("button", { name: "planner.allBeds" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zweites" }));
+    expect(screen.queryByText("planner.sequence.afterPick")).toBeNull();
+  });
+});

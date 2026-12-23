@@ -30,7 +30,11 @@ export function refOf(bed: Pick<Bed, "cells">, c: CellPlanting): CellPos {
 
 /** UI key of a planting: "x-y", or "x-y-YYYY-MM-DD" for a later planting at the same corner. */
 export function plantingKey(bed: Pick<Bed, "cells">, c: CellPlanting): string {
-  const r = refOf(bed, c);
+  return posKey(refOf(bed, c));
+}
+
+/** The UI key of a position (see plantingKey). */
+export function posKey(r: CellPos): string {
   return r.planted ? `${r.x}-${r.y}-${r.planted}` : `${r.x}-${r.y}`;
 }
 

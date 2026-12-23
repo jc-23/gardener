@@ -37,6 +37,17 @@ describe("analyzeNeighbours", () => {
   });
 });
 
+describe("analyzeNeighbours in a crop sequence", () => {
+  it("names the later crop of a corner by its planting date", () => {
+    const b = bed([[0, 0, "lettuce"], [0, 0, "tomato"], [1, 0, "cucumber"]]);
+    b.cells[0] = { ...b.cells[0], plantedDate: "2026-03-20", clearedDate: "2026-05-20" };
+    b.cells[1] = { ...b.cells[1], plantedDate: "2026-05-20" };
+    const { conflicts } = analyzeNeighbours(b, plantMap);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].a).toMatchObject({ x: 0, y: 0, planted: "2026-05-20" });
+  });
+});
+
 describe("getPlacementHints", () => {
   it("flags free cells next to an antagonist as bad and next to a companion as good", () => {
     const hints = getPlacementHints("cucumber", bed([[0, 0, "tomato"]], ["4-3"]), plantMap);

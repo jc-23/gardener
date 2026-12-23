@@ -6,6 +6,39 @@ import { useStore } from "@/store";
 const at = (x: number, plantId: string, extra: Partial<CellPlanting> = {}): CellPlanting => ({ cellX: x, cellY: 0, plantId, ...extra });
 
 describe("revertCells: undo only what the action changed", () => {
+  it("keeps the date and note entered since on a planting whose size the action changed", () => {
+    const row = at(0, "carrot", { kind: "row", spanX: 2, spanY: 10 });
+    const wide = { ...row, spanX: 4 };
+    const edited = { ...wide, plantedDate: "2026-04-01", notes: "gut" };
+    expect(revertCells([edited], [row], [wide])).toEqual([{ ...row, plantedDate: "2026-04-01", notes: "gut" }]);
+  });
+
+  it("a value emptied since stays empty", () => {
+    const row = at(0, "carrot", { kind: "row", spanX: 2, spanY: 10, notes: "alt" });
+    const wide = { ...row, spanX: 4 };
+    const { notes: _notes, ...edited } = wide;
+    const [got] = revertCells([edited], [row], [wide])!;
+    expect(got).toMatchObject({ spanX: 2 });
+    expect(got).not.toHaveProperty("notes");
+  });
+
+  it("entries on a new planting do not go to the one it replaced", () => {
+    const lettuce = at(0, "lettuce", { plantedDate: "2026-03-20" });
+    const next = at(0, "lettuce");
+    expect(revertCells([{ ...next, notes: "neu" }], [lettuce], [next])).toEqual([lettuce]);
+  });
+
+  it("the ground of a removed planting is taken by now: null", () => {
+    const kale = at(0, "kale");
+    expect(revertCells([onion, kale], before, [onion])).toBeNull();
+  });
+
+  it("the ground of a removed planting is taken at another time of the year: back in its place", () => {
+    const early = { ...potato, clearedDate: "2026-07-20" };
+    const kale = at(0, "kale", { plantedDate: "2026-07-20" });
+    expect(revertCells([onion, kale], [early, onion], [onion])).toEqual([onion, kale, early]);
+  });
+
   const potato = at(0, "potato", { plantedDate: "2026-04-10" });
   const onion = at(1, "onion");
   const before = [potato, onion];
