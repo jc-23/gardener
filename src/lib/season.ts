@@ -1,6 +1,6 @@
 import { addDays, addWeeks, isAfter, isBefore, startOfDay } from "date-fns";
 import type { Plant } from "@/types/plant";
-import type { EnvironmentType, Garden } from "@/types/garden";
+import type { CellPlanting, EnvironmentType, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import { toDate } from "@/lib/format";
 import { plantCount } from "@/lib/blocks";
@@ -177,6 +177,34 @@ export function plantedHarvestWindow(
     end = harvestEnd(plant, start, end, addWeeks(estimateFirstFrost(seasonFrost(season.lastFrostDate, day)), season.protectionWeeks));
   }
   return { start, end };
+}
+
+/** A harvest window; `cleared`: it ends because the crop was taken out, so nothing is left to harvest late. */
+export interface HarvestWindow { start: Date; end: Date; cleared?: true }
+
+/** A window up to the clearing day (the ground is free on that day); null when it had not opened yet. */
+export function cutAtClearing(w: HarvestWindow, clearedDate: string | undefined): HarvestWindow | null {
+  const cleared = clearedDate ? toDate(clearedDate) : null;
+  if (!cleared || cleared >= w.end) return w;
+  return cleared <= w.start ? null : { start: w.start, end: cleared, cleared: true };
+}
+
+/** plantedHarvestWindow over several plantings of a crop, each up to its own clearing date. */
+export function standingHarvestWindow(
+  plant: Plant,
+  cells: Pick<CellPlanting, "plantedDate" | "clearedDate">[],
+  season: { lastFrostDate: string; now: Date; protectionWeeks: number },
+): HarvestWindow | null {
+  let all: HarvestWindow | null = null;
+  for (const c of cells) {
+    const own = c.plantedDate ? plantedHarvestWindow(plant, [c.plantedDate], season) : null;
+    const w = own && cutAtClearing(own, c.clearedDate);
+    if (!w) continue;
+    const last: HarvestWindow = !all || w.end > all.end ? w : all;
+    const start: Date = all && all.start < w.start ? all.start : w.start;
+    all = last.cleared ? { start, end: last.end, cleared: true } : { start, end: last.end };
+  }
+  return all;
 }
 
 /**

@@ -54,7 +54,8 @@ const PERSISTED_KEYS = [
  */
 function standsIntoNextYear(season: string, bed: Bed, plants: Map<string, Plant>, lastFrostDate: string) {
   const yearEnd = new Date(Number(season) + 1, 0, 1).getTime();
-  const ctx = { lastFrostDate, now: new Date(), protectionWeeks: getFrostProtectionWeeks(bed) };
+  // Seen from the season itself, whenever it is archived: its autumn frost ended the tender crops.
+  const ctx = { lastFrostDate, now: new Date(Number(season), 11, 31), protectionWeeks: getFrostProtectionWeeks(bed) };
   return (c: CellPlanting) => {
     const plant = plants.get(c.plantId);
     if (plant && isPerennial(plant)) return !c.clearedDate || (toDate(c.clearedDate)?.getTime() ?? Infinity) >= yearEnd;

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { List, ListRow } from "@/components/ui/List";
 import { EnvironmentChip } from "@/components/planner/environment";
 import { getFrostProtectionWeeks, type EnvironmentType } from "@/types/garden";
-import { HARVEST_GRACE_DAYS, PHASES, getPhaseWindows, plantedHarvestWindow, seasonFrost, type Phase } from "@/lib/season";
+import { HARVEST_GRACE_DAYS, PHASES, cutAtClearing, getPhaseWindows, seasonFrost, standingHarvestWindow, type Phase } from "@/lib/season";
 import { PhaseBadge, PhaseLegend, phaseFill } from "@/components/ui/phase";
 import { PlantableNowRows, useVisibleAgendaRows } from "./PlantableNowList";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
@@ -27,6 +27,8 @@ import { useToday } from "@/hooks/useToday";
 interface Range {
   start: Date;
   end: Date;
+  /** Ends because the crop was cleared: no grace after it. */
+  cleared?: true;
 }
 
 interface PlantTimeline {
@@ -97,7 +99,8 @@ export function SeasonTimeline() {
           // planting dates (as the bed list and the harvest log do), not the
           // frost-date estimate; autumn "possible" windows then drop out.
           const year = frostDate.getFullYear();
-          const plantedDates = bed.cells.filter((c) => c.plantId === plantId && c.plantedDate?.startsWith(String(year))).map((c) => c.plantedDate!);
+          const planted = bed.cells.filter((c) => c.plantId === plantId && c.plantedDate?.startsWith(String(year)));
+          const plantedDates = planted.map((c) => c.plantedDate!);
           let autumn = autumnPhaseWindows(plantId, year, protection, bed.environmentType, plant).map((w) => ({ phase: w.phase, range: { start: w.start, end: w.end } }));
           const times = plantedDates.flatMap((d) => toDate(d)?.getTime() ?? []);
           let done: Phase | undefined;
@@ -111,9 +114,20 @@ export function SeasonTimeline() {
             phases[phase] = { start: first, end: addDays(new Date(Math.max(...times)), 7) };
             done = phase;
             delete phases.harvest;
-            const planted = plantedHarvestWindow(plant, plantedDates, { lastFrostDate, now: today, protectionWeeks: protection });
-            if (planted) phases.harvest = planted;
+            const harvest = standingHarvestWindow(plant, planted, { lastFrostDate, now: today, protectionWeeks: protection });
+            if (harvest) phases.harvest = harvest;
             autumn = [];
+          }
+          // Cleared everywhere in the bed: nothing of this crop is due from that day on.
+          const cleared = bed.cells.filter((c) => c.plantId === plantId).map((c) => c.clearedDate ?? "");
+          if (!cleared.includes("")) {
+            const last = cleared.sort().at(-1);
+            for (const p of PHASES) {
+              const cut = phases[p] && p !== done ? cutAtClearing(phases[p], last) : phases[p];
+              if (cut) phases[p] = cut;
+              else delete phases[p];
+            }
+            autumn = autumn.flatMap((a) => { const range = cutAtClearing(a.range, last); return range ? [{ ...a, range }] : []; });
           }
           result.push({ plantId, bedId: bed.id, bedName: gardens.length > 1 ? `${g.name} · ${bed.name}` : bed.name, envType: bed.environmentType ?? "outdoor_bed", phases, autumn, done });
         }
@@ -133,7 +147,8 @@ export function SeasonTimeline() {
         // A planting that already happened is history, not something to do.
         if (!range || phase === tl.done) continue;
         // A harvest stays "now" three weeks past its window, as on "Heute" (getHarvestReady).
-        const openUntil = phase === "harvest" ? addDays(range.end, HARVEST_GRACE_DAYS) : range.end;
+        // On the clearing day the crop is gone.
+        const openUntil = range.cleared ? addDays(range.end, -1) : phase === "harvest" ? addDays(range.end, HARVEST_GRACE_DAYS) : range.end;
         if (range.start <= today && openUntil >= today) now.push({ tl, phase, range });
         else if (range.start > today && range.start <= soon) next.push({ tl, phase, range });
       }

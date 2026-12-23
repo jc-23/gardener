@@ -261,6 +261,8 @@ export const CellInspector = memo(function CellInspector({
               label={t("planner.sequence.cleared")}
               optional
               value={cell.clearedDate ?? ""}
+              defaultYear={Math.max(seasonYear ?? 0, Number(cell.plantedDate?.slice(0, 4)) || 0) || undefined}
+              after={cell.plantedDate}
               disabled={!sequence.editable}
               // The help sits under the whole row (field and ↺), so the button lines up with the field.
               aria-describedby={clearedHelpId}
