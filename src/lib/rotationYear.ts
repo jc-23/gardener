@@ -5,6 +5,7 @@ import { classifyBed, type FamilyDetail } from "@/lib/cropRotation";
 import { isFreeBed } from "@/lib/blocks";
 import { feederFits, nextFeeder, type RotationFeeder } from "@/lib/feeder";
 import { hasSuccession, seasonSpanOf } from "@/lib/sequence";
+import { matchPlantings } from "@/lib/samePlanting";
 
 /** The archive of a garden's year; with several (restored backups) the newest. */
 export function archiveOf(archives: SeasonArchive[], gardenId: string, year: number): SeasonArchive | undefined {
@@ -17,13 +18,16 @@ export function archiveOf(archives: SeasonArchive[], gardenId: string, year: num
   return best;
 }
 
+/** Planted from September on is for the coming season (garlic, winter onions): this ISO day starts `season`'s crops. */
+const freshFrom = (season: number) => `${season - 1}-09-01`;
+
 /**
- * Planted in an earlier year and still standing (palm kale over the winter): not planted again, so no family break
- * applies to it. Other plants of its family in last year's bed would otherwise warn against it.
+ * Planted for an earlier season and still standing (palm kale over the winter): not planted again, so no family break
+ * applies to it. Garlic of last autumn is this season's crop and does count. Other plants of its family in last year's bed would otherwise warn against it.
  */
 export function standsSinceEarlierYear(c: Pick<CellPlanting, "plantedDate">, garden: Pick<Garden, "season">): boolean {
-  const year = c.plantedDate ? Number(c.plantedDate.slice(0, 4)) : NaN;
-  return Number.isFinite(year) && year < Number(garden.season);
+  const season = Number(garden.season);
+  return !!c.plantedDate && Number.isInteger(season) && c.plantedDate < freshFrom(season);
 }
 
 export interface YearAdvice {
@@ -72,9 +76,11 @@ export function adviseThisYear(
 
   // Frost-dependent ends use the frost of the year being weighed, not of today's calendar year.
   const spans = (b: Bed, y: number) => (hasSuccession(b) ? seasonSpanOf(b, plantMap, lastFrostDate, new Date(y, 6, 1)) : undefined);
-  const prev = classifyBed(before, plantMap, gridCellSizeCm, spans(before, year - 1), year - 1, lastFrostDate);
-  // Planted from September on for the coming season (garlic, winter onions) is this year's crop.
-  const fresh = { ...bed, cells: bed.cells.filter((c) => !c.plantedDate || c.plantedDate >= `${year - 1}-09-01`) };
+  // What was planted last autumn for this season and still stands is no crop of last year.
+  const twins = matchPlantings(before.cells, bed.cells);
+  const past = { ...before, cells: before.cells.filter((c) => !(twins.has(c) && c.plantedDate! >= freshFrom(year))) };
+  const prev = classifyBed(past, plantMap, gridCellSizeCm, spans(before, year - 1), year - 1, lastFrostDate);
+  const fresh = { ...bed, cells: bed.cells.filter((c) => !c.plantedDate || c.plantedDate >= freshFrom(year)) };
   const cur = classifyBed(fresh, plantMap, gridCellSizeCm, spans(bed, year), year, lastFrostDate);
   const base = { ...empty, previous: prev.feeders, previousFamilies: prev.families, previousDetails: prev.details, previousFree: isFreeBed(before) };
   // Judged on last year only: right after archiving the bed holds just its perennials (rhubarb), not its plan.
