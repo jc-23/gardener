@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { Menu, Cloud, CloudOff, RefreshCw, Search, Sprout } from "lucide-react";
+import { Menu, Cloud, CloudAlert, CloudOff, RefreshCw, Search, Sprout } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { useBackendSync } from "@/hooks/useBackendSync";
 import { IconButton } from "@/components/ui/IconButton";
+import { SyncConflictDialog } from "./SyncConflictDialog";
 import { navEntry, sectionIdForPath } from "./navigation";
 
 interface TopBarProps {
@@ -22,7 +23,7 @@ export function TopBar({ onMenuClick, onSearchClick }: TopBarProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { backendUrl } = useStore(useShallow((s) => ({ backendUrl: s.backendUrl })));
-  const { connected, syncing } = useBackendSync();
+  const { connected, syncing, conflict, conflictOpen, setConflictOpen, takeServer, keepDevice } = useBackendSync();
   const entry = navEntry(sectionIdForPath(pathname));
 
   return (
@@ -58,7 +59,15 @@ export function TopBar({ onMenuClick, onSearchClick }: TopBarProps) {
         </button>
 
         <div className="ml-auto flex items-center gap-1">
-          {backendUrl && (
+          {backendUrl && conflict && (
+            <IconButton
+              icon={CloudAlert}
+              label={t("shell.sync.paused")}
+              onClick={() => setConflictOpen(true)}
+              className="!text-warning"
+            />
+          )}
+          {backendUrl && !conflict && (
             <span
               className="inline-flex size-9 items-center justify-center"
               title={syncing ? t("shell.sync.syncing") : connected ? t("shell.sync.connected") : t("shell.sync.offline")}
@@ -79,6 +88,15 @@ export function TopBar({ onMenuClick, onSearchClick }: TopBarProps) {
           </span>
         </div>
       </div>
+      {conflict && (
+        <SyncConflictDialog
+          conflict={conflict}
+          open={conflictOpen}
+          onClose={() => setConflictOpen(false)}
+          onTakeServer={takeServer}
+          onKeepDevice={keepDevice}
+        />
+      )}
     </header>
   );
 }

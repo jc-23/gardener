@@ -1,3 +1,4 @@
+import type { SyncBase } from "@/lib/syncState";
 import type { StateCreator } from "zustand";
 import { deviceLocale } from "@/lib/deviceLocale";
 
@@ -25,6 +26,8 @@ export interface SettingsSlice {
   lastBackupDate: string | null;
   /** savedAt of the backend snapshot this device last agreed with. */
   lastSyncedAt: string | null;
+  /** That state in full: which server, when, and a hash of the content (lib/syncState.ts). */
+  syncBase: SyncBase | null;
   setLocale: (locale: "de" | "en" | "es" | "fr") => void;
   setWeatherApiKey: (key: string) => void;
   setLocation: (lat: number, lon: number, name: string, region?: string) => void;
@@ -34,7 +37,7 @@ export interface SettingsSlice {
   setGridCellSizeCm: (size: number) => void;
   setAlerts: (alerts: Partial<AlertConfig>) => void;
   setLastBackupDate: (date: string) => void;
-  setLastSyncedAt: (savedAt: string | null) => void;
+  setSyncBase: (base: SyncBase) => void;
 }
 
 export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
@@ -49,6 +52,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   backendUrl: null,
   theme: "system",
   lastSyncedAt: null,
+  syncBase: null,
   alerts: {
     frostAlertEnabled: true,
     frostThresholdC: 2,
@@ -68,5 +72,5 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   setAlerts: (updates) =>
     set((state) => ({ alerts: { ...state.alerts, ...updates } })),
   setLastBackupDate: (lastBackupDate) => set({ lastBackupDate }),
-  setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+  setSyncBase: (syncBase) => set({ syncBase, lastSyncedAt: syncBase.savedAt }),
 });

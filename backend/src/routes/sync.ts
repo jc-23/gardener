@@ -17,6 +17,8 @@ const SyncPayloadSchema = z
     tasks: z
       .array(z.object({ id: z.string().min(1), gardenId: z.string().optional() }).loose())
       .default([]),
+    /** savedAt of the state this save is based on, null if the device knows of none. Older apps do not send it. */
+    baseSavedAt: z.string().nullable().optional(),
   })
   .loose();
 
@@ -50,16 +52,24 @@ router.get("/", (_req, res) => {
   });
 });
 
-// POST /api/sync — store the full state snapshot
+// POST /api/sync — store the full state snapshot; 409 if it is based on another one
 router.post("/", (req, res) => {
   const result = SyncPayloadSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: result.error.message });
     return;
   }
-  const payload = result.data;
+  const { baseSavedAt, ...payload } = result.data;
 
   const db = getDb();
+
+  // Another device has saved since: refuse instead of overwriting its state.
+  const current = db.prepare("SELECT updated_at FROM state_snapshot WHERE id = 1").get() as { updated_at: string } | undefined;
+  if (baseSavedAt !== undefined && current && current.updated_at !== baseSavedAt) {
+    res.status(409).json({ error: "The server has a newer state", savedAt: current.updated_at });
+    return;
+  }
+
   const savedAt = new Date().toISOString();
 
   const insertSnapshot = db.prepare(

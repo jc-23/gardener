@@ -128,7 +128,21 @@
     "sync": {
       "syncing": "Syncing…",
       "connected": "Connected to the server",
-      "offline": "Server unreachable – changes stay on this device"
+      "offline": "Server unreachable – changes stay on this device",
+      "paused": "Sync paused – choose a version",
+      "conflict": {
+        "title": "Which version should be kept?",
+        "description": "The server and this device have different changes. The other version is replaced. Save it first if you still need it.",
+        "server": "Version on the server",
+        "device": "Version on this device",
+        "savedAt": "Saved: {{time}}",
+        "lastSynced": "Last synced: {{time}}",
+        "neverSynced": "Never synced",
+        "backup": "Save as backup",
+        "useServer": "Use the server’s",
+        "useDevice": "Keep this device’s",
+        "later": "Decide later"
+      }
     },
     "skipToContent": "Skip to content"
   },

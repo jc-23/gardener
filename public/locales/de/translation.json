@@ -128,7 +128,21 @@
     "sync": {
       "syncing": "Wird synchronisiert …",
       "connected": "Mit dem Server verbunden",
-      "offline": "Server nicht erreichbar – Änderungen bleiben lokal"
+      "offline": "Server nicht erreichbar – Änderungen bleiben lokal",
+      "paused": "Synchronisierung angehalten – Stand auswählen",
+      "conflict": {
+        "title": "Welcher Stand soll gelten?",
+        "description": "Der Server und dieses Gerät haben unterschiedliche Änderungen. Der andere Stand wird ersetzt. Sichere ihn vorher, wenn du ihn noch brauchst.",
+        "server": "Stand vom Server",
+        "device": "Stand dieses Geräts",
+        "savedAt": "Gespeichert: {{time}}",
+        "lastSynced": "Zuletzt abgeglichen: {{time}}",
+        "neverSynced": "Noch nie abgeglichen",
+        "backup": "Als Backup sichern",
+        "useServer": "Server übernehmen",
+        "useDevice": "Dieses Gerät behalten",
+        "later": "Später entscheiden"
+      }
     },
     "skipToContent": "Zum Inhalt springen"
   },
