@@ -14,7 +14,8 @@ import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
-import { useBuiltinPlants } from "@/hooks/usePlants";
+import { useBuiltinPlants, usePlants } from "@/hooks/usePlants";
+import { copiedPartners } from "@/lib/partners";
 import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
 import { propagationKind } from "@/lib/seedViability";
 import { plantDescription } from "@/lib/plantEdit";
@@ -217,6 +218,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
   const { customPlants, addCustomPlant, updateCustomPlant, deleteCustomPlant, lastFrostDate } = useStore(
     useShallow((s) => ({ customPlants: s.customPlants, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant, lastFrostDate: s.lastFrostDate })),
   );
+  const allPlants = usePlants();
   const builtin = useBuiltinPlants().find((p) => p.id === plant?.id);
   // The stored edit of a catalogue plant, if there is one (what "reset" removes).
   const override = builtin ? customPlants.find((p) => p.id === builtin.id) : undefined;
@@ -375,7 +377,7 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       // seed saving) and, like a catalogue edit, every sowing value while the sowing is
       // untouched (the form shows one mode; many plants have both, berries neither).
       addCustomPlant(template
-        ? { ...applyEdits({ ...copyBase(template), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
+        ? { ...applyEdits({ ...copyBase(template), ...copiedPartners(template, allPlants), id, description: plantDescription(template, t) || undefined } as Plant, valuesOf(initial, initial), valuesOf(draft, initial)), displayName: name }
         : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
       onCreated?.(id);

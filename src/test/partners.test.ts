@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
-import { blockedFor, partnerEntries } from "@/lib/partners";
+import { blockedFor, copiedPartners, partnerEntries } from "@/lib/partners";
 
 const all = plantsData as Plant[];
 const garlic = all.find((p) => p.id === "garlic")!;
@@ -27,5 +27,14 @@ describe("partnerEntries", () => {
     expect(blockedFor("good", "asparagus", e, garlic.companions, garlic.antagonists)).toBe(true);
     expect(blockedFor("bad", "tomato", e, garlic.companions, garlic.antagonists)).toBe(true);
     expect(blockedFor("bad", "lambs_lettuce", e, garlic.companions, garlic.antagonists)).toBe(false);
+  });
+});
+
+describe("copiedPartners", () => {
+  it("a copy names both sides itself: nobody else knows its id", () => {
+    const { companions, antagonists } = copiedPartners(garlic, all);
+    expect(companions).toEqual(expect.arrayContaining([...garlic.companions, "potato"]));
+    expect(antagonists).toEqual(expect.arrayContaining([...garlic.antagonists, "asparagus"]));
+    expect(companions.filter((id) => antagonists.includes(id) || id === "garlic")).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ type NumberKey = "expectedYieldKgPerM2" | "caloriesPer100g" | "proteinPer100g" |
 
 /** Fields in order, with their label key and allowed range. */
 const FIELDS: { key: NumberKey; label: string; min: number; max: number }[] = [
-  { key: "expectedYieldKgPerM2", label: "plants.edit.yieldKg", min: 0.1, max: 50 },
+  { key: "expectedYieldKgPerM2", label: "plants.edit.yieldKg", min: 0, max: 50 },
   { key: "caloriesPer100g", label: "plants.edit.kcal", min: 0, max: 900 },
   { key: "proteinPer100g", label: "plants.edit.protein", min: 0, max: 100 },
   { key: "vitaminCPer100g", label: "plants.edit.vitaminC", min: 0, max: 500 },

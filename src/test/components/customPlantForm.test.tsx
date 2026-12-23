@@ -248,9 +248,18 @@ describe("CustomPlantForm copy", () => {
     const saved = useStore.getState().customPlants;
     expect(saved).toHaveLength(1);
     expect(saved[0].id).toMatch(/^custom-zapallito-/);
-    expect(saved[0]).toMatchObject({ displayName: "Zapallito", spacingCm: 60, icon: "zucchini", companions: zucchini.companions, family: familyOf("zucchini") });
+    expect(saved[0]).toMatchObject({ displayName: "Zapallito", spacingCm: 60, icon: "zucchini", companions: expect.arrayContaining(zucchini.companions), family: familyOf("zucchini") });
     expect(saved.some((p) => p.id === "zucchini")).toBe(false);
     expect(onCreated).toHaveBeenCalledWith(saved[0].id);
+  });
+
+  it("takes over neighbours that only the other plant names", async () => {
+    // The potato names garlic, garlic does not name the potato.
+    renderForm({ template: (plantsData as Plant[]).find((p) => p.id === "garlic")! });
+    await userEvent.click(screen.getByRole("button", { name: "common.save" }));
+    const [saved] = useStore.getState().customPlants;
+    expect(saved.companions).toContain("potato");
+    expect(saved.antagonists).toContain("asparagus");
   });
 
   it("selects the copy's name on the first focus only", async () => {

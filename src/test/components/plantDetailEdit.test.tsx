@@ -159,6 +159,19 @@ describe("PlantDetail editing: yield and nutrition", () => {
     expect(Object.keys(saved)).toContain("caloriesPer100g");
   });
 
+  it("a catalogue yield of 0 (borage) does not block saving the other values", async () => {
+    const user = userEvent.setup();
+    renderDetail("borage");
+    await user.click(editButton("plants.edit.yield"));
+    expect(screen.getByLabelText(/plants.edit.yieldKg/)).toHaveValue("0");
+    const kcal = screen.getByLabelText(/plants.edit.kcal/);
+    await user.clear(kcal);
+    await user.type(kcal, "25");
+    expect(save()).toBeEnabled();
+    await user.click(save());
+    expect(stored("borage")).toMatchObject({ expectedYieldKgPerM2: 0, caloriesPer100g: 25 });
+  });
+
   it("an emptied field means no value", async () => {
     const user = userEvent.setup();
     renderDetail("garlic");
