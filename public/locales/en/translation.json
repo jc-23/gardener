@@ -767,6 +767,13 @@
     "addSeeds": "Add seeds",
     "logHarvest": "Log harvest",
     "editCustom": "Edit custom plant",
+    "editPlant": "Edit plant",
+    "copy": "Copy",
+    "copyPlant": "Copy plant",
+    "copyName": "{{name}} (copy)",
+    "resetCatalog": "Reset to catalogue values",
+    "resetConfirm": "Discard your values for “{{name}}” and use the catalogue values?",
+    "resetDone": "{{name}}: catalogue values restored",
     "saved": "{{name}} saved",
     "added": "{{name}} added",
     "deleted": "{{name}} deleted",
@@ -774,11 +781,15 @@
     "form": {
       "category": "Category",
       "spacingCm": "Plant spacing (cm)",
+      "rowSpacingCm": "Row spacing (cm)",
+      "rowSpacingDefault": "Default (+10 cm)",
+      "rowSpacingDefaultAria": "Default (+10 cm): set row spacing to plant spacing + 10 cm",
       "harvestMin": "Harvest from (days)",
       "harvestMax": "Harvest until (days)",
       "harvestError": "Must not be less than the earliest value.",
       "namePlaceholder": "e.g. Ginger",
       "daysAfterSowing": "Both counted from sowing.",
+      "daysAfterTransplant": "Both counted from planting out.",
       "family": "Plant family",
       "familyUnknown": "Choose a family…",
       "sowMode": "Sowing",
@@ -794,7 +805,13 @@
       "weeksAfter_other": "{{count}} weeks after the last frost",
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
-      "iconNeutral": "Neutral"
+      "iconNeutral": "Neutral",
+      "iconsAll": "All symbols",
+      "iconsFewer": "Fewer symbols",
+      "customDate": "Custom date …",
+      "customDateLabel": "Date (DD.MM.)",
+      "customDateHint": "= {{weeks}} (last frost {{frost}})",
+      "customDateError": "Enter a date like 10.03."
     },
     "detail": {
       "today": "Today",
@@ -843,7 +860,23 @@
     },
     "sowNowFilter": "Sow & plant now",
     "waterCaption": "Water: {{level}}",
-    "spacingCaption": "Spacing {{value}}"
+    "spacingCaption": "Spacing {{value}}",
+    "view": {
+      "label": "View",
+      "cards": "Tiles",
+      "table": "Table"
+    },
+    "table": {
+      "plant": "Plant",
+      "category": "Category",
+      "sun": "Sun",
+      "water": "Water",
+      "spacing": "Spacing",
+      "rowSpacing": "Row spacing",
+      "harvest": "Harvest",
+      "harvestDays": "{{min}}–{{max}} days",
+      "harvestDaysOne": "{{days}} days"
+    }
   },
   "weather": {
     "title": "Weather",
@@ -1869,7 +1902,8 @@
     "shoppingList": "Missing for your beds",
     "quantity": "Quantity",
     "unit": "Unit",
-    "year": "Year acquired",
+    "year": "Seed year",
+    "yearHint": "Packed-for or season year on the packet, else the year you got it",
     "source": "Source",
     "expired": "Expired",
     "yearsLeft_one": "{{count}} year left",
@@ -1922,7 +1956,25 @@
     "itemsCrops_one": "{{count}} crop",
     "itemsCrops_other": "{{count}} crops",
     "sourceChoose": "Choose a source…",
-    "yearHarvested": "Harvest year"
+    "yearHarvested": "Harvest year",
+    "search": "Search seeds…",
+    "searchLabel": "Search seeds",
+    "noMatchTitle": "Nothing found",
+    "noMatchText": "No seeds match your search.",
+    "resetSearch": "Reset search",
+    "view": {
+      "list": "List"
+    },
+    "table": {
+      "plant": "Plant",
+      "variety": "Variety",
+      "quantity": "Quantity",
+      "source": "Source",
+      "year": "Seed year",
+      "viability": "Viability",
+      "cost": "Price",
+      "total": "Total"
+    }
   },
   "soil": {
     "title": "Soil",
@@ -2331,7 +2383,9 @@
     "optionalWord": "optional",
     "stillMissing": "Still needed: {{fields}}",
     "stillMissingCount_one": "{{count}} field still needed",
-    "stillMissingCount_other": "{{count}} fields still needed"
+    "stillMissingCount_other": "{{count}} fields still needed",
+    "dateInvalid": "Date not recognised, e.g. 25.7. or 25.07.2026",
+    "datePick": "Open calendar"
   },
   "companions": {
     "title": "Companions",

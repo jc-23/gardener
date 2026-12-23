@@ -115,9 +115,9 @@ export const rotationGroups = [
 ];
 
 /**
- * Family of any plant: the catalogue mapping for built-in plants, the family a
- * custom plant was given in its form, otherwise "other".
+ * Family of any plant: the family set in the plant form (custom plants and edited
+ * catalogue plants), otherwise the catalogue mapping, otherwise "other".
  */
 export function familyOf(plantId: string, plant?: { family?: PlantFamily }): PlantFamily {
-  return plantFamilyMap[plantId] ?? plant?.family ?? "other";
+  return plant?.family ?? plantFamilyMap[plantId] ?? "other";
 }

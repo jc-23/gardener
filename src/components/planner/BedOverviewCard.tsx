@@ -5,6 +5,8 @@ import type { Bed } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { analyzeNeighbours, getCellConflicts } from "@/lib/placementValidation";
+import { miniMaxWidth } from "@/lib/overviewWide";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { useFormat } from "@/hooks/useFormat";
 import { Badge } from "@/components/ui/Badge";
 import { Menu } from "@/components/ui/Menu";
@@ -17,6 +19,8 @@ interface Props {
   bed: Bed;
   plantMap: Map<string, Plant>;
   gridCellSizeCm: number;
+  /** The card spans two columns: its miniature may use that width. */
+  wide?: boolean;
   onOpen: (bedId: string) => void;
   onEdit: (bedId: string) => void;
   onAutoFill: (bedId: string) => void;
@@ -25,11 +29,12 @@ interface Props {
 }
 
 /** One bed in the overview: miniature grid, key facts, actions menu. The whole card opens the editor. */
-export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
+export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gridCellSizeCm, wide = false, onOpen, onEdit, onAutoFill, onDuplicate, onDelete }: Props) {
   const { t } = useTranslation();
   const { formatNumber } = useFormat();
   const envType = bed.environmentType ?? "outdoor_bed";
   const frostWeeks = getFrostProtectionWeeks(bed);
+  const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
 
   const { conflicts, conflictMap, species } = useMemo(() => {
     const { conflicts } = analyzeNeighbours(bed, plantMap);
@@ -76,8 +81,17 @@ export const BedOverviewCard = memo(function BedOverviewCard({ bed, plantMap, gr
         </div>
       </div>
 
-      <div className={`mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
-        <MiniBedGrid bed={bed} plantMap={plantMap} conflicts={conflictMap} />
+      {/* A picture only: clicks pass through to the card's open button (its cells are positioned and would
+          otherwise sit above the button's full-card hit area). contain-inline-size: the miniature is sized from
+          this box's width, so it must not widen the box (and the card, and the grid column) itself. */}
+      <div ref={areaRef} className={`pointer-events-none mt-3 flex [contain:inline-size] flex-1 items-center justify-center overflow-hidden rounded-lg p-3 ${PLOT_BACKDROP}`}>
+        <MiniBedGrid
+          bed={bed}
+          plantMap={plantMap}
+          conflicts={conflictMap}
+          maxWidth={areaWidth || miniMaxWidth(wide)}
+          maxHeight={areaWidth ? Math.max(220, areaWidth) : undefined}
+        />
       </div>
 
       <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5">

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { parseISO } from "date-fns";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/Button";
@@ -10,11 +11,14 @@ import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useToast } from "@/components/ui/Toast";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
+import { PLANT_SVG_IDS, hasPlantSvg } from "@/components/ui/PlantIcon";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
+import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
-import { DEFAULT_SOWING, NEUTRAL_ICON, sowingDraftOf, sowingFields, type SowingDraft } from "@/lib/customPlant";
-import { familyNameKeys, type PlantFamily } from "@/data/plantFamilies";
+import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
+import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
+import { dateFromWeeks, formatDayMonth, parseDayMonth, weeksFromDate } from "@/lib/sowDate";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -25,9 +29,13 @@ const ICON_TILES = [NEUTRAL_ICON, ...ICONS];
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** Set → edit this custom plant; unset → create a new one. */
+  /** Set → edit this plant (custom, catalogue or edited catalogue plant); unset → create a new one. */
   plant?: Plant;
+  /** Set → create a new plant as a copy of this one (never together with `plant`). */
+  template?: Plant;
   onDeleted?: () => void;
+  /** Called with the id of a newly created plant. */
+  onCreated?: (id: string) => void;
 }
 
 /**
@@ -49,67 +57,199 @@ interface Draft {
   sun: SunRequirement | "";
   water: WaterNeed | "";
   spacingCm: number;
+  rowSpacingCm: number;
+  /** Set by hand: no longer follows spacing + 10 cm. */
+  rowSpacingCustom: boolean;
   harvestMin: number;
   harvestMax: number;
+  /** Per timing list: the typed date while "Eigenes Datum …" is chosen, else null. */
+  customDates: Record<TimingKey, string | null>;
 }
+
+type TimingKey = "sow" | "indoors" | "transplant";
+/** Which sowing week each timing list edits, and the weeks it offers. */
+const TIMING: Record<TimingKey, { field: "sowWeeks" | "indoorsWeeks" | "transplantWeeks"; from: number; to: number }> = {
+  sow: { field: "sowWeeks", from: -8, to: 8 },
+  indoors: { field: "indoorsWeeks", from: -12, to: -1 },
+  transplant: { field: "transplantWeeks", from: -4, to: 6 },
+};
+const NO_CUSTOM_DATES: Record<TimingKey, string | null> = { sow: null, indoors: null, transplant: null };
+const CUSTOM = "custom";
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
-  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, harvestMin: 0, harvestMax: 0,
+  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: 0, rowSpacingCustom: false, harvestMin: 0, harvestMax: 0,
+  customDates: NO_CUSTOM_DATES,
 };
 
-const FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
+/** Required for crop rotation; "Sonstige" is a deliberate choice for an unknown family, so it comes last. */
+const FAMILIES: PlantFamily[] = [...(Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other"), "other"];
 
 /** Weeks relative to the last frost, as the timing selects offer them. */
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-function toDraft(p?: Plant): Draft {
+/** A stored week outside its list opens as a typed date (frost + weeks). */
+function customDatesOf(sowing: SowingDraft, frost: string): Record<TimingKey, string | null> {
+  const out = { ...NO_CUSTOM_DATES };
+  for (const key of Object.keys(TIMING) as TimingKey[]) {
+    const { field, from, to } = TIMING[key];
+    const weeks = sowing[field];
+    if (weeks < from || weeks > to) out[key] = formatDayMonth(dateFromWeeks(weeks, frost));
+  }
+  return out;
+}
+
+function toDraft(p: Plant | undefined, frost: string): Draft {
   if (!p) return EMPTY;
+  const sowing = sowingDraftOf(p);
   return {
+    customDates: customDatesOf(sowing, frost),
     name: p.displayName ?? "", category: p.category, family: p.family ?? "", sowing: sowingDraftOf(p),
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
-    spacingCm: p.spacingCm, harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
+    spacingCm: p.spacingCm, rowSpacingCm: p.rowSpacingCm, rowSpacingCustom: isCustomRowSpacing(p.spacingCm, p.rowSpacingCm),
+    harvestMin: p.harvestDaysMin, harvestMax: p.harvestDaysMax,
   };
 }
 
-/** One dialog for creating and editing a custom plant. Mount with a `key` per plant so the draft resets. */
-export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
-  const { t } = useTranslation();
+/** The draft as the stored fields it edits, for comparing what changed. */
+function valuesOf(d: Draft): PlantFormValues {
+  return {
+    name: d.name.trim(), category: d.category as Plant["category"], icon: d.icon,
+    sunRequirement: d.sun as SunRequirement, waterNeed: d.water as WaterNeed,
+    spacingCm: d.spacingCm, rowSpacingCm: d.rowSpacingCm, harvestDaysMin: d.harvestMin, harvestDaysMax: d.harvestMax,
+    family: d.family || undefined, ...sowingFields(d.sowing),
+  };
+}
+
+/**
+ * One dialog for creating and editing custom plants and for editing catalogue
+ * plants. A catalogue plant is saved as a custom plant with the catalogue id
+ * (usePlants prefers it), holding only what was changed on top of the catalogue.
+ * Mount with a `key` per plant so the draft resets.
+ */
+export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onCreated }: Props) {
+  const { t, i18n } = useTranslation();
   const { toast, confirm } = useToast();
   const getPlantName = usePlantName();
-  const { addCustomPlant, updateCustomPlant, deleteCustomPlant } = useStore(
-    useShallow((s) => ({ addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant })),
+  const { customPlants, addCustomPlant, updateCustomPlant, deleteCustomPlant, lastFrostDate } = useStore(
+    useShallow((s) => ({ customPlants: s.customPlants, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant, lastFrostDate: s.lastFrostDate })),
   );
-  const [draft, setDraft] = useState<Draft>(() => toDraft(plant));
-  // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more".
-  const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', draft.icon);
+  const builtin = useBuiltinPlants().find((p) => p.id === plant?.id);
+  // The stored edit of a catalogue plant, if there is one (what "reset" removes).
+  const override = builtin ? customPlants.find((p) => p.id === builtin.id) : undefined;
+  // A catalogue plant shows its translated name and its catalogue family.
+  // A copy starts from the template under "<name> (copy)", with its family and picture; a custom
+  // template without a family leaves the field empty (required, so the choice is made on purpose).
+  const [initial] = useState<Draft>(() => {
+    if (template) {
+      return { ...toDraft(template, lastFrostDate), name: t("plants.copyName", { name: getPlantName(template.id) }), family: template.family ?? plantFamilyMap[template.id] ?? "", icon: copyBase(template).icon };
+    }
+    return builtin && plant ? { ...toDraft(plant, lastFrostDate), name: getPlantName(plant.id), family: familyOf(plant.id, plant) } : toDraft(plant, lastFrostDate);
+  });
+  const [draft, setDraft] = useState<Draft>(initial);
+  // All catalogue symbols, after a click; open from the start when the chosen one is not among the 16.
+  const [allIcons, setAllIcons] = useState(() => hasPlantSvg(draft.icon) && !ICON_TILES.includes(draft.icon));
+  // Sorted in the app language, like the plant list (47 names: cheap enough for every render).
+  const collator = new Intl.Collator(i18n.resolvedLanguage ?? i18n.language);
+  const allIconTiles = [NEUTRAL_ICON, ...[...PLANT_SVG_IDS].sort((a, b) => collator.compare(getPlantName(a), getPlantName(b)))];
+  // An old emoji symbol (no SVG) stays the first tile. Collapsed, a chosen symbol outside the
+  // 16 (old emoji or one from the full list) takes the sprout's place, so the choice stays visible.
+  const oldEmoji = draft.icon !== NEUTRAL_ICON && !hasPlantSvg(draft.icon) ? draft.icon : undefined;
+  const iconTiles = allIcons
+    ? (oldEmoji ? [oldEmoji, ...allIconTiles] : allIconTiles)
+    : (ICON_TILES.includes(draft.icon) ? ICON_TILES : [draft.icon, ...ICONS]);
+  /** A catalogue symbol is named after its plant, an old emoji by itself; only the sprout is "Neutral". */
+  const iconName = (ic: string) => (hasPlantSvg(ic) ? getPlantName(ic) : ic === NEUTRAL_ICON ? t("plants.form.iconNeutral") : ic);
+  // Edge fade on the phone's scrolling symbol row (same as tab rows), so the cut tile reads as "more";
+  // keyed on the toggle too, so collapsing scrolls the row back to the chosen symbol.
+  const { ref: iconRowRef, fadeClass: iconFadeClass } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', `${draft.icon}|${allIcons}`);
+  // The copy's name is selected on the first focus only (the form is remounted per open).
+  const nameSelected = useRef(false);
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
 
   const relLabel = (w: number) => (w === 0 ? t("plants.form.atFrost") : w < 0 ? t("plants.form.weeksBefore", { count: -w }) : t("plants.form.weeksAfter", { count: w }));
   const relOptions = (from: number, to: number) => range(from, to).map((w) => ({ value: String(w), label: relLabel(w) }));
   const patchSowing = (p: Partial<SowingDraft>) => setDraft((d) => ({ ...d, sowing: { ...d.sowing, ...p } }));
 
+  const frostYear = parseISO(lastFrostDate).getFullYear();
+  const customDateError = (key: TimingKey) => {
+    const text = draft.customDates[key];
+    return text !== null && text.trim() !== "" && !parseDayMonth(text, frostYear) ? t("plants.form.customDateError") : undefined;
+  };
+  const visibleTimings: TimingKey[] = !draft.sowModeSet ? [] : draft.sowing.mode === "direct" ? ["sow"] : ["indoors", "transplant"];
+  const dateError = visibleTimings.some((k) => customDateError(k));
+
+  /** One timing list with its "Eigenes Datum …" option and the date field under it. */
+  const timingSelect = (key: TimingKey, label: string) => {
+    const { field, from, to } = TIMING[key];
+    const text = draft.customDates[key];
+    const isSet = draft.sowTimingSet[key];
+    const weeks = draft.sowing[field];
+    const setTiming = (set: boolean, p: Partial<Draft> = {}) =>
+      setDraft((d) => ({ ...d, ...p, sowTimingSet: { ...d.sowTimingSet, [key]: set } }));
+    const setText = (value: string | null) => setDraft((d) => ({ ...d, customDates: { ...d.customDates, [key]: value } }));
+    const error = customDateError(key);
+    return (
+      <div className="space-y-2">
+        <Select
+          label={label}
+          value={text !== null ? CUSTOM : isSet ? String(weeks) : ""}
+          placeholder={t("plants.form.timingChoose")}
+          onChange={(e) => {
+            if (e.target.value === CUSTOM) {
+              setText(isSet ? formatDayMonth(dateFromWeeks(weeks, lastFrostDate)) : "");
+              return;
+            }
+            setText(null);
+            setTiming(true);
+            patchSowing({ [field]: Number(e.target.value) });
+          }}
+          options={[...relOptions(from, to), { value: CUSTOM, label: t("plants.form.customDate") }]}
+        />
+        {text !== null && (
+          <Input
+            label={t("plants.form.customDateLabel")}
+            inputMode="numeric"
+            placeholder={t("common.examplePlaceholder", { value: "10.03." })}
+            value={text}
+            error={error}
+            hint={!error && isSet ? t("plants.form.customDateHint", { weeks: relLabel(weeks), frost: formatDayMonth(parseISO(lastFrostDate)) }) : undefined}
+            onChange={(e) => {
+              const value = e.target.value;
+              setText(value);
+              const date = parseDayMonth(value, frostYear);
+              setTiming(!!date);
+              if (date) patchSowing({ [field]: weeksFromDate(date, lastFrostDate) });
+            }}
+          />
+        )}
+      </div>
+    );
+  };
+
   const name = draft.name.trim();
   // Only once both are filled: typing "ab" before "bis" is not an error yet.
   const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
-  const valid = name.length > 0 && !harvestError && draft.spacingCm > 0 && draft.harvestMin > 0
-    && draft.category !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
+  const valid = name.length > 0 && !harvestError && !dateError && draft.spacingCm > 0 && draft.rowSpacingCm > 0 && draft.harvestMin > 0
+    && draft.category !== "" && draft.family !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
   // Save stays disabled until every required field is set: name what is still open.
   const plain = (label: string) => label.replace(/\s*\(.*?\)/g, "");
   const missing = [
     !name && t("plants.customName"),
     !draft.category && t("plants.form.category"),
+    !draft.family && t("plants.form.family"),
     !timingSet && t("plants.form.sowMode"),
     !(draft.harvestMin > 0) && t("plants.form.harvestMin"),
     !(draft.spacingCm > 0) && t("plants.form.spacingCm"),
+    !(draft.rowSpacingCm > 0) && t("plants.form.rowSpacingCm"),
     !draft.sun && t("plants.details.sun"),
     !draft.water && t("plants.details.water"),
   ].filter((x): x is string => !!x).map(plain);
 
   const handleSave = () => {
-    if (!valid || !draft.category || !draft.sun || !draft.water) return;
+    if (!valid || !draft.category || !draft.family || !draft.sun || !draft.water) return;
     const fields = {
       displayName: name,
       category: draft.category,
@@ -117,22 +257,31 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       sunRequirement: draft.sun,
       waterNeed: draft.water,
       spacingCm: draft.spacingCm,
-      rowSpacingCm: draft.spacingCm + 10,
+      rowSpacingCm: draft.rowSpacingCm,
       harvestDaysMin: draft.harvestMin,
       harvestDaysMax: draft.harvestMax,
-      family: draft.family || undefined,
+      family: draft.family,
       ...sowingFields(draft.sowing),
     };
-    if (plant) {
+    if (builtin) {
+      const base = override ?? { ...builtin, family: familyOf(builtin.id) };
+      const edited = applyEdits(base, valuesOf(initial), valuesOf(draft));
+      if (override) updateCustomPlant(builtin.id, edited);
+      else addCustomPlant(edited);
+      toast(t("plants.saved", { name }), "success");
+    } else if (plant) {
       updateCustomPlant(plant.id, fields);
       toast(t("plants.saved", { name }), "success");
     } else {
       const id = `custom-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
-      addCustomPlant({
-        id, ...fields,
-        companions: [], antagonists: [], color: "#6b7280",
-      });
+      // A copy keeps what the form does not show (neighbours, nutrition, yield, storage,
+      // seed saving) and, like a catalogue edit, every sowing value while the sowing is
+      // untouched (the form shows one mode; many plants have both, berries neither).
+      addCustomPlant(template
+        ? { ...applyEdits({ ...copyBase(template), id } as Plant, valuesOf(initial), valuesOf(draft)), displayName: name }
+        : { id, ...fields, companions: [], antagonists: [], color: "#6b7280" });
       toast(t("plants.added", { name }), "success");
+      onCreated?.(id);
     }
     onClose();
   };
@@ -149,21 +298,48 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
     });
   };
 
+  const handleReset = async () => {
+    if (!override) return;
+    const label = getPlantName(override.id);
+    if (!(await confirm(t("plants.resetConfirm", { name: label }), { confirmLabel: t("plants.resetCatalog") }))) return;
+    deleteCustomPlant(override.id);
+    // The plant stays in the catalogue: the detail view stays open (no onDeleted).
+    onClose();
+    toast(t("plants.resetDone", { name: label }), "success", {
+      // Saved again in the meantime: replace that edit instead of adding a second entry with the same id.
+      action: {
+        label: t("common.undo"),
+        onClick: () => {
+          deleteCustomPlant(override.id);
+          addCustomPlant(override);
+        },
+      },
+    });
+  };
+
+  const hasLeftAction = builtin ? !!override : !!plant;
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={plant ? t("plants.editCustom") : t("plants.addCustom")}
+      title={builtin ? t("plants.editPlant") : plant ? t("plants.editCustom") : template ? t("plants.copyPlant") : t("plants.addCustom")}
       footer={
         <>
-          {plant && (
+          {override && (
+            <Button variant="danger-ghost" className="mr-auto" onClick={() => void handleReset()}>
+              <RotateCcw size={16} aria-hidden="true" />
+              {t("plants.resetCatalog")}
+            </Button>
+          )}
+          {plant && !builtin && (
             <Button variant="danger-ghost" className="mr-auto" onClick={() => void handleDelete()}>
               <Trash2 size={16} aria-hidden="true" />
               {t("common.delete")}
             </Button>
           )}
           {!valid && missing.length > 0 && (
-            <p className={`min-w-0 basis-full text-xs text-gray-500 sm:basis-0 sm:flex-1 dark:text-gray-400 ${plant ? "" : "mr-auto"}`}>
+            <p className={`min-w-0 basis-full text-xs text-gray-500 sm:basis-0 sm:flex-1 dark:text-gray-400 ${hasLeftAction ? "" : "mr-auto"}`}>
               {/* Names only when few are left; a fresh form gets a count, so the line stays short. */}
               {missing.length > 3 ? t("common.stillMissingCount", { count: missing.length }) : t("common.stillMissing", { fields: missing.join(", ") })}
             </p>
@@ -174,26 +350,42 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       }
     >
       <div className="space-y-4">
-        <Input label={t("plants.customName")} value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("plants.form.namePlaceholder")} autoFocus />
-        {/* Symbol right after the name: it is identity, not a detail. */}
-        <div>
+        <Input label={t("plants.customName")} value={draft.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("plants.form.namePlaceholder")} autoFocus
+          onFocus={template ? (e) => {
+            // Select the copied name once; later focuses keep the caret where the user put it.
+            if (nameSelected.current) return;
+            nameSelected.current = true;
+            e.currentTarget.select();
+          } : undefined} />
+        {/* Symbol right after the name: it is identity, not a detail. Catalogue
+            plants always show their own picture (PlantIconDisplay), so they get no choice. */}
+        {!builtin && <div>
           {/* The chosen symbol is named next to the label; the neutral sprout is the visible default. */}
           <span id="custom-plant-icon-label" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
             {t("plants.customIcon")}
-            <span className="font-normal text-gray-600 dark:text-gray-400">: {ICONS.includes(draft.icon) ? getPlantName(draft.icon) : t("plants.form.iconNeutral")}</span>
+            <span className="font-normal text-gray-600 dark:text-gray-400">: {iconName(draft.icon)}</span>
           </span>
-          {/* Phones: one scrolling row, so the required fields stay above the fold; wider: 8 × 2. An old emoji icon of an edited plant replaces the sprout tile. */}
-          <div ref={iconRowRef} className={`-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0 ${iconFadeClass}`} role="radiogroup" aria-labelledby="custom-plant-icon-label">
-            {(ICON_TILES.includes(draft.icon) ? ICON_TILES : [draft.icon, ...ICONS]).map((ic) => (
+          {/* Phones: one scrolling row, so the required fields stay above the fold; wider: 8 × 2.
+              Opened to all symbols, a wrapping grid (6 / 8 columns). */}
+          <div
+            ref={iconRowRef}
+            className={allIcons
+              ? "grid grid-cols-6 gap-1.5 sm:grid-cols-8 sm:gap-2"
+              : `-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-8 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0 ${iconFadeClass}`}
+            id="custom-plant-icons"
+            role="radiogroup"
+            aria-labelledby="custom-plant-icon-label"
+          >
+            {iconTiles.map((ic) => (
               <button
                 key={ic}
                 type="button"
                 role="radio"
                 onClick={() => patch({ icon: ic, iconTouched: true })}
-                aria-label={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
-                title={ICONS.includes(ic) ? getPlantName(ic) : t("plants.form.iconNeutral")}
+                aria-label={iconName(ic)}
+                title={iconName(ic)}
                 aria-checked={draft.icon === ic}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border sm:w-auto ${
+                className={`flex h-11 shrink-0 items-center justify-center rounded-lg border sm:w-auto ${allIcons ? "w-auto" : "w-11"} ${
                   draft.icon === ic
                     ? "border-garden-500 bg-garden-50 ring-1 ring-garden-500 dark:bg-garden-500/15"
                     : "border-gray-200 hover:bg-gray-100 dark:border-white/10 dark:hover:bg-white/10"
@@ -203,7 +395,10 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
               </button>
             ))}
           </div>
-        </div>
+          <Button variant="ghost" size="sm" className="mt-1" aria-expanded={allIcons} aria-controls="custom-plant-icons" onClick={() => setAllIcons((v) => !v)}>
+            {allIcons ? t("plants.form.iconsFewer") : t("plants.form.iconsAll")}
+          </Button>
+        </div>}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
@@ -218,7 +413,6 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
           />
           <Select
             label={t("plants.form.family")}
-            optional
             value={draft.family}
             placeholder={t("plants.form.familyUnknown")}
             onChange={(e) => patch({ family: e.target.value as PlantFamily | "" })}
@@ -237,34 +431,16 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             />
           </div>
           {!draft.sowModeSet ? null : draft.sowing.mode === "direct" ? (
-            <Select
-              label={t("plants.form.sowWhen")}
-              value={draft.sowTimingSet.sow ? String(draft.sowing.sowWeeks) : ""}
-              placeholder={t("plants.form.timingChoose")}
-              onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, sow: true } }); patchSowing({ sowWeeks: Number(e.target.value) }); }}
-              options={relOptions(-8, 8)}
-            />
+            timingSelect("sow", t("plants.form.sowWhen"))
           ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <Select
-                label={t("plants.form.indoorsWhen")}
-                value={draft.sowTimingSet.indoors ? String(draft.sowing.indoorsWeeks) : ""}
-                placeholder={t("plants.form.timingChoose")}
-                onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, indoors: true } }); patchSowing({ indoorsWeeks: Number(e.target.value) }); }}
-                options={relOptions(-12, -1)}
-              />
-              <Select
-                label={t("plants.form.transplantWhen")}
-                value={draft.sowTimingSet.transplant ? String(draft.sowing.transplantWeeks) : ""}
-                placeholder={t("plants.form.timingChoose")}
-                onChange={(e) => { patch({ sowTimingSet: { ...draft.sowTimingSet, transplant: true } }); patchSowing({ transplantWeeks: Number(e.target.value) }); }}
-                options={relOptions(-4, 6)}
-              />
+            <div className="grid grid-cols-2 items-start gap-4">
+              {timingSelect("indoors", t("plants.form.indoorsWhen"))}
+              {timingSelect("transplant", t("plants.form.transplantWhen"))}
             </div>
           )}
         </div>
-        {/* The two harvest days form a pair with their shared hint; the spacing is a
-            separate figure on its own full row (a half row left an empty column). */}
+        {/* The two harvest days form a pair with their shared hint; spacing and row
+            spacing are the second pair. */}
         <div className="grid gap-4">
           <div>
             <div className="grid grid-cols-2 items-end gap-4">
@@ -284,15 +460,41 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
                 onChange={(e) => patch({ harvestMax: Number(e.target.value.replace(/\D/g, "")) })}
               />
             </div>
-            {!harvestError && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("plants.form.daysAfterSowing")}</p>}
+            {!harvestError && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t(draft.sowing.mode === "indoors" ? "plants.form.daysAfterTransplant" : "plants.form.daysAfterSowing")}</p>}
           </div>
-          <Input
-            label={t("plants.form.spacingCm")}
-            inputMode="numeric"
-            placeholder={t("common.examplePlaceholder", { value: 30 })}
-            value={String(draft.spacingCm || "")}
-            onChange={(e) => patch({ spacingCm: Number(e.target.value.replace(/\D/g, "")) })}
-          />
+          {/* Row spacing follows spacing + 10 cm until set by hand; the link couples it again. */}
+          <div className="grid grid-cols-2 items-start gap-4">
+            <Input
+              label={t("plants.form.spacingCm")}
+              inputMode="numeric"
+              placeholder={t("common.examplePlaceholder", { value: 30 })}
+              value={String(draft.spacingCm || "")}
+              onChange={(e) => {
+                const spacingCm = Number(e.target.value.replace(/\D/g, ""));
+                patch(draft.rowSpacingCustom ? { spacingCm } : { spacingCm, rowSpacingCm: spacingCm > 0 ? defaultRowSpacing(spacingCm) : 0 });
+              }}
+            />
+            <div>
+              <Input
+                label={t("plants.form.rowSpacingCm")}
+                inputMode="numeric"
+                placeholder={t("common.examplePlaceholder", { value: 40 })}
+                value={String(draft.rowSpacingCm || "")}
+                onChange={(e) => patch({ rowSpacingCm: Number(e.target.value.replace(/\D/g, "")), rowSpacingCustom: true })}
+              />
+              {draft.rowSpacingCustom && draft.spacingCm > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 -ml-3"
+                  aria-label={t("plants.form.rowSpacingDefaultAria")}
+                  onClick={() => patch({ rowSpacingCm: defaultRowSpacing(draft.spacingCm), rowSpacingCustom: false })}
+                >
+                  {t("plants.form.rowSpacingDefault")}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
         <div>
           <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.details.sun")}</p>

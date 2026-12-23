@@ -1,14 +1,17 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Search, Plus, SearchX, ChevronRight } from "lucide-react";
+import { Search, Plus, SearchX, ChevronRight, LayoutGrid } from "lucide-react";
+import { useStoredView } from "@/hooks/useStoredView";
+import { ViewSwitch } from "@/components/ui/ViewSwitch";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
-import { usePlants, usePlantMap } from "@/hooks/usePlants";
+import { useBuiltinPlants, usePlants, usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
 import { useVisibleAgendaRows } from "@/components/calendar/PlantableNowList";
 import { PlantCard } from "./PlantCard";
+import { PlantTable } from "./PlantTable";
 import { PlantDetail } from "./PlantDetail";
 import { CustomPlantForm } from "./CustomPlantForm";
 import { Button } from "@/components/ui/Button";
@@ -23,19 +26,29 @@ import type { Plant, PlantCategory } from "@/types/plant";
 type CategoryFilter = PlantCategory | "all" | "now";
 const categories: CategoryFilter[] = ["all", "now", "vegetable", "fruit", "berry", "herb", "flower"];
 
+/** Tiles or table (large screens only); remembered per browser, since it depends on the screen. */
+type PlantView = "cards" | "table";
+const PLANT_VIEWS: readonly PlantView[] = ["cards", "table"];
+
 export function PlantList() {
   const { t } = useTranslation();
   const plants = usePlants();
+  // "Eigene" marks plants the user created, not catalogue plants with edited values.
+  const builtinPlants = useBuiltinPlants();
+  const builtinIds = useMemo(() => new Set(builtinPlants.map((p) => p.id)), [builtinPlants]);
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
-  const { gardens, customPlants } = useStore(useShallow((s) => ({ gardens: s.gardens, customPlants: s.customPlants })));
+  const { gardens } = useStore(useShallow((s) => ({ gardens: s.gardens })));
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const { ref: filterRef, fadeClass: filterFade, moreEnd: filterMore } = useScrollFade<HTMLDivElement>('[aria-checked="true"]', category);
+  const [view, setView] = useStoredView("gardener-plant-view", PLANT_VIEWS, "cards");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Plant | undefined>(undefined);
+  // The template of a copy being made (the form then creates a new plant).
+  const [copying, setCopying] = useState<Plant | undefined>(undefined);
 
   // Debounce the search input (200 ms) so typing stays smooth.
   useEffect(() => {
@@ -51,6 +64,8 @@ export function PlantList() {
     document.querySelector("main")?.scrollTo({ top: 0 });
   }, [setSearchParams]);
 
+  // Edited catalogue plants are not "custom" (same rule as the tiles).
+  const customIds = useMemo(() => new Set(plants.filter((p) => !builtinIds.has(p.id)).map((p) => p.id)), [plants, builtinIds]);
   const plantedIds = useMemo(() => {
     const ids = new Set<string>();
     for (const g of gardens) for (const b of g.beds) for (const c of b.cells) ids.add(c.plantId);
@@ -85,16 +100,20 @@ export function PlantList() {
 
   // Bumped on every open so the dialog starts from a fresh draft.
   const [formKey, setFormKey] = useState(0);
-  const openCreate = () => { setEditing(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
-  const openEdit = (p: Plant) => { setEditing(p); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openCreate = () => { setEditing(undefined); setCopying(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openEdit = (p: Plant) => { setEditing(p); setCopying(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
+  const openCopy = (p: Plant) => { setEditing(undefined); setCopying(p); setFormKey((k) => k + 1); setFormOpen(true); };
 
   const form = (
     <CustomPlantForm
-      key={`${editing?.id ?? "new"}-${formKey}`}
+      key={`${copying ? `copy-${copying.id}` : editing?.id ?? "new"}-${formKey}`}
       open={formOpen}
       plant={editing}
+      template={copying}
       onClose={() => setFormOpen(false)}
       onDeleted={() => openPlant(null)}
+      // A new plant (also a copy) opens its own detail view.
+      onCreated={(id) => openPlant(id)}
     />
   );
 
@@ -105,16 +124,24 @@ export function PlantList() {
           plant={selected}
           onBack={() => openPlant(null)}
           onSelectPlant={openPlant}
-          onEdit={customPlants.some((p) => p.id === selected.id) ? () => openEdit(selected) : undefined}
+          // Every plant is editable: catalogue plants are saved as an override with their id.
+          onEdit={() => openEdit(selected)}
+          onCopy={() => openCopy(selected)}
         />
         {form}
       </>
     );
   }
 
+  // Table on large screens: the page fills <main>, header, search and filters stay put and
+  // only the table body scrolls (its header sticks). Too short a window falls back to
+  // scrolling the page, so the table never shrinks below a few rows.
+  const tableMode = view === "table" && filtered.length > 0;
+
   return (
-    <div>
+    <div className={tableMode ? "lg:flex lg:h-full lg:flex-col" : undefined}>
       <PageHeader
+        className={tableMode ? "lg:shrink-0" : ""}
         title={t("plants.title")}
         description={t("plants.subtitle", { count: plants.length })}
         actions={
@@ -126,7 +153,7 @@ export function PlantList() {
         }
       />
 
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="mb-6 flex flex-col gap-3 lg:shrink-0 lg:flex-row lg:items-center">
         <div className="relative lg:w-80">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
           <Input
@@ -165,6 +192,8 @@ export function PlantList() {
           </button>
         )}
         </div>
+        {/* Large screens: tiles or a sortable table. Below lg there are always tiles. */}
+        <ViewSwitch value={view} onChange={setView} first={{ value: "cards", label: t("plants.view.cards"), icon: LayoutGrid }} />
       </div>
 
       {filtered.length === 0 ? (
@@ -188,11 +217,18 @@ export function PlantList() {
         </Card>
       ) : (
         // Phones: one surface with hairlines (DESIGN_SYSTEM §4, no card per row); wider screens: a tile grid.
-        <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent">
+        <>
+        {view === "table" && (
+          <div className="hidden lg:flex lg:min-h-64 lg:flex-1 lg:flex-col">
+            <PlantTable plants={filtered} plantedIds={plantedIds} customIds={customIds} onOpen={openPlant} />
+          </div>
+        )}
+        <div className={`${view === "table" ? "lg:hidden " : ""}divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent`}>
           {filtered.map((plant) => (
-            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={customPlants.some((p) => p.id === plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
+            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={!builtinIds.has(plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
           ))}
         </div>
+        </>
       )}
 
       {form}

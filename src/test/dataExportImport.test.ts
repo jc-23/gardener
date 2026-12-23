@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { buildExportData, type GardenerExport } from "@/lib/dataExport";
 import { importAllData, validateExportFile } from "@/lib/dataImport";
 import { useAnalysisPrefs } from "@/store/analysisPrefs";
+import { renderHook } from "@testing-library/react";
+import { useStore } from "@/store";
+import { usePlantMap } from "@/hooks/usePlants";
+import plantsData from "@/data/plants.json";
+import type { Plant } from "@/types/plant";
 
 function makeExport(overrides: Partial<GardenerExport["data"]> = {}): GardenerExport {
   return {
@@ -142,5 +147,36 @@ describe("Data import validation", () => {
 
   it("should reject number input", () => {
     expect(validateExportFile(42)).toBe(false);
+  });
+});
+
+describe("Edited catalogue plants in backups", () => {
+  // An edited catalogue plant is a custom plant with the catalogue id.
+  const corn = (plantsData as unknown as Plant[]).find((p) => p.id === "corn")!;
+  const cinema: Plant = { ...corn, displayName: "Popcornmais Cinema", spacingCm: 20, rowSpacingCm: 40, family: "poaceae" };
+
+  it("survives export and an overwrite import into an empty state", () => {
+    useStore.setState({ customPlants: [cinema] });
+    const backup = JSON.parse(JSON.stringify(buildExportData())) as GardenerExport;
+    useStore.setState({ customPlants: [] });
+    importAllData(backup, "overwrite");
+    expect(useStore.getState().customPlants).toEqual([cinema]);
+    // The app then uses the edited values instead of the catalogue values.
+    const { result } = renderHook(() => usePlantMap());
+    expect(result.current.get("corn")).toMatchObject({ spacingCm: 20, rowSpacingCm: 40, displayName: "Popcornmais Cinema" });
+  });
+
+  it("merge adds the edit when the catalogue plant is untouched and keeps a local edit otherwise", () => {
+    useStore.setState({ customPlants: [cinema] });
+    const backup = JSON.parse(JSON.stringify(buildExportData())) as GardenerExport;
+
+    useStore.setState({ customPlants: [] });
+    importAllData(backup, "merge");
+    expect(useStore.getState().customPlants).toEqual([cinema]);
+
+    const local = { ...corn, spacingCm: 25 };
+    useStore.setState({ customPlants: [local] });
+    importAllData(backup, "merge");
+    expect(useStore.getState().customPlants).toEqual([local]);
   });
 });
