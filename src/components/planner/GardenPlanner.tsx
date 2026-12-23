@@ -12,6 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { useStore } from "@/store";
 import { normalizeFreeBedEdges } from "@/lib/blocks";
+import { migrateCatalogIds } from "@/lib/catalogMigration";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -1553,7 +1554,7 @@ export function GardenPlanner() {
         const gardenEntries = parsed
           .filter((g) => g.id && g.name && Array.isArray(g.beds))
           .map((g) => ({ ...g, beds: g.beds.map((b) => ({ ...b, cells: b.cells ?? [] })) }));
-        const imported = normalizeFreeBedEdges(gardenEntries);
+        const imported = migrateCatalogIds({ gardens: normalizeFreeBedEdges(gardenEntries) }).gardens;
         const store = useStore.getState();
         let count = 0;
         for (const g of imported) {

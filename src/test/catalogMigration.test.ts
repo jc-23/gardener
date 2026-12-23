@@ -135,6 +135,22 @@ describe("migrateCatalogIds", () => {
     expect(migrateCatalogIds(two, catalog)).toBe(two);
   });
 
+  it("an own Pflücksalat made after the move stays an own plant", () => {
+    const leaf = (id: string): Plant => ({ ...tagetes, id, displayName: "Pflücksalat", category: "vegetable" });
+    const made = "custom-pflücksalat-1798000000000", renamed = "custom-mein-salat-1798000000001";
+    for (const id of [made, renamed]) {
+      const own = { customPlants: [leaf(id)], gardens: [garden(id)] };
+      expect(migrateCatalogIds(own, catalog)).toBe(own);
+    }
+    const gone = { customPlants: [], gardens: [garden(made)] };
+    expect(migrateCatalogIds(gone, catalog)).toBe(gone);
+    // Next to it the old one still moves.
+    const old = "custom-pflücksalat-1796994430874";
+    const out = migrateCatalogIds({ customPlants: [leaf(old), leaf(made)], gardens: [garden(old), garden(made)] }, catalog);
+    expect(out.gardens!.map((g) => g.beds[0].cells[0].plantId)).toEqual(["leaf_lettuce", made]);
+    expect(out.customPlants!.map((p) => p.id)).toEqual(["leaf_lettuce", made]);
+  });
+
   it("old ids are rewritten even when the own plant is gone (e.g. plantings from a sync)", () => {
     const out = migrateCatalogIds({ gardens: [garden("custom-tagetes"), garden("custom-pflücksalat-1796994430874")], customPlants: [] }, catalog);
     expect(out.gardens!.map((g) => g.beds[0].cells[0].plantId)).toEqual(["marigold", "leaf_lettuce"]);

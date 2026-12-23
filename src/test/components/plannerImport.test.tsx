@@ -35,6 +35,11 @@ describe("importing a garden file", () => {
     expect(g.beds[0].cells).toEqual([expect.objectContaining({ cellX: 7, cellY: 2, spanX: 5, spanY: 6 })]);
   });
 
+  it("moves old own-plant ids to the catalogue", async () => {
+    const [g] = await importFile([garden([{ cellX: 0, cellY: 0, plantId: "custom-tagetes", kind: "single", spanX: 2, spanY: 2 }])]);
+    expect(g.beds[0].cells[0].plantId).toBe("marigold");
+  });
+
   it("takes a bed without plantings and skips entries that are no garden", async () => {
     const [g] = await importFile([{ name: "ohne Beete" }, garden(undefined)]);
     expect(g.beds[0].cells).toEqual([]);
