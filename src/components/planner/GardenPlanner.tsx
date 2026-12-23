@@ -9,6 +9,7 @@ import {
   type DragStartEvent, type DragEndEvent, type Modifier,
 } from "@dnd-kit/core";
 import { useStore } from "@/store";
+import { normalizeFreeBedEdges } from "@/lib/blocks";
 import { resizeToastText } from "@/lib/resizeToast";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
@@ -917,12 +918,15 @@ export function GardenPlanner() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const imported = JSON.parse(ev.target?.result as string) as Garden[];
-        if (!Array.isArray(imported)) throw new Error("Invalid format");
+        const parsed = JSON.parse(ev.target?.result as string) as Garden[];
+        if (!Array.isArray(parsed)) throw new Error("Invalid format");
+        const gardenEntries = parsed
+          .filter((g) => g.id && g.name && Array.isArray(g.beds))
+          .map((g) => ({ ...g, beds: g.beds.map((b) => ({ ...b, cells: b.cells ?? [] })) }));
+        const imported = normalizeFreeBedEdges(gardenEntries);
         const store = useStore.getState();
         let count = 0;
         for (const g of imported) {
-          if (!g.id || !g.name || !Array.isArray(g.beds)) continue;
           const id = store.addGarden(g.name);
           count++;
           for (const bed of g.beds) {
@@ -933,7 +937,7 @@ export function GardenPlanner() {
               raisedBedConfig: bed.raisedBedConfig, coldFrameConfig: bed.coldFrameConfig,
             });
             const newBed = useStore.getState().gardens.find((sg) => sg.id === id)?.beds.at(-1);
-            if (newBed) useStore.getState().updateBed(id, newBed.id, { cells: bed.cells ?? [] });
+            if (newBed) useStore.getState().updateBed(id, newBed.id, { cells: bed.cells });
           }
         }
         toast(t("planner.importDone", { count }), "success");
