@@ -2,7 +2,7 @@
 FROM node:26-alpine AS frontend-build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN npm run build
 
@@ -12,13 +12,17 @@ FROM node:26-alpine AS backend-build
 RUN apk add --no-cache python3 make g++
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json* ./
-RUN npm ci
+RUN npm ci --ignore-scripts --no-audit --no-fund
+RUN cd node_modules/better-sqlite3 && node /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js rebuild --release --nodedir=/usr/local
 COPY backend/ .
-RUN npx tsc
+RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
 # Stage 3: Production
 FROM node:26-alpine
-RUN apk add --no-cache nginx
+# The runtime starts Node directly and does not need npm or its dependencies.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache nginx \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Copy frontend
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
