@@ -110,6 +110,17 @@ describe("the inspector of a milpa group", () => {
     expect(within(box).getByRole("status").textContent).toMatch(/140 × 150 cm/);
   });
 
+  it("↺ on a group made smaller than the standard needs: refused with the hint, nothing changes", async () => {
+    // 50 cm between corn rows and a squash every 100 cm fit 100 × 100 cm; the standard needs 120 × 150 cm.
+    const settings = { cornRowsCm: 50, squashCm: 100 };
+    seed([{ ...milpa(), spanX: 10, spanY: 10, group: { ...newMilpaGroup(), settings } }]);
+    const box = await inspect();
+    await userEvent.click(within(box).getByRole("button", { name: "Anpassen" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Standardwerte" }));
+    expect(groupNow().group!.settings).toEqual(settings);
+    expect(within(box).getByRole("status").textContent).toMatch(/120 × 150 cm/);
+  });
+
   it("„Mehr davon setzen“ places another group, not plain corn", async () => {
     seed([{ ...milpa(), spanY: 20 }]);
     const box = await inspect();
