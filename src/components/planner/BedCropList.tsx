@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useStore } from "@/store";
 import { plantCount } from "@/lib/blocks";
+import { refOf, type CellPos } from "@/lib/plantingRef";
 import { useFormat } from "@/hooks/useFormat";
 import { useToday } from "@/hooks/useToday";
 import { HARVEST_GRACE_DAYS, getPhaseWindows, plantedHarvestWindow, seasonFrost } from "@/lib/season";
@@ -17,7 +18,7 @@ interface Props {
   plantMap: Map<string, Plant>;
   getPlantName: (id: string) => string;
   /** Selects the first cell of that crop in the grid. */
-  onSelectCell: (x: number, y: number) => void;
+  onSelectCell: (at: CellPos) => void;
 }
 
 /**
@@ -33,11 +34,11 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
   const today = useToday();
 
   const rows = useMemo(() => {
-    const byPlant = new Map<string, { plant: Plant; count: number; x: number; y: number; planted: string[] }>();
+    const byPlant = new Map<string, { plant: Plant; count: number; at: CellPos; planted: string[] }>();
     for (const cell of bed.cells) {
       const plant = plantMap.get(cell.plantId);
       if (!plant) continue;
-      const row = byPlant.get(plant.id) ?? { plant, count: 0, x: cell.cellX, y: cell.cellY, planted: [] };
+      const row = byPlant.get(plant.id) ?? { plant, count: 0, at: refOf(bed, cell), planted: [] };
       // Grid beds: the plants of the cell's station (1 without multisowing); free beds: the plants of the block.
       row.count += plantCount(cell, plant, bed, gridCellSizeCm);
       if (cell.plantedDate) row.planted.push(cell.plantedDate);
@@ -75,11 +76,11 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
     <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`crops-${bed.id}`}>
       <h3 id={`crops-${bed.id}`} className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{t("planner.cropListTitle")}</h3>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {rows.map(({ plant, count, x, y, window }) => (
+        {rows.map(({ plant, count, at, window }) => (
           <li key={plant.id}>
             <button
               type="button"
-              onClick={() => onSelectCell(x, y)}
+              onClick={() => onSelectCell(at)}
               className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
             >
               <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={24} />
