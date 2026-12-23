@@ -35,7 +35,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { List, ListRow } from "@/components/ui/List";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useToast, useConfirmDelete } from "@/components/ui/Toast";
-import { cellsUndo } from "@/lib/cellsUndo";
+import { cellsUndo, undoOnce } from "@/lib/cellsUndo";
 import type { Bed, CellPlanting, Garden } from "@/types/garden";
 import { getFrostProtectionWeeks } from "@/types/garden";
 import type { Plant } from "@/types/plant";
@@ -45,7 +45,7 @@ import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
 import { blockDragTarget, blockDropTarget, dragTap, moveDropOutcome, moveRefusal, type CellPos } from "@/lib/moveCell";
-import { findPlanting, plantingKey, plantingsAtCorner, refOf, refOfKey } from "@/lib/plantingRef";
+import { findPlanting, plantingKey, plantingsAtCorner, refOf, refOfKey, posKey } from "@/lib/plantingRef";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
 import { wideBeds } from "@/lib/overviewWide";
@@ -244,6 +244,7 @@ export function GardenPlanner() {
     setInspectKey(null);
     setPathMode(false);
     setMovingKey(null);
+    setSeqPick(null);
     setSheetOpen(false);
     if (!bedParam || prevBedParam) setPlacingPlant(null);
     setZoom(1);
@@ -252,6 +253,9 @@ export function GardenPlanner() {
   // The planting being moved. When it is gone (undo, "Beet leeren", removed), move mode ends.
   const movingCell = openBed && movingKey ? findByKey(openBed, movingKey) : undefined;
   if (movingKey && !movingCell) setMovingKey(null);
+
+  // "Danach …" waits only for the palette: another mode, a selected planting or another bed ends it.
+  if (seqPick && (placingPlant || movingKey || pathMode || inspectKey || !openBed || !findByKey(openBed, seqPick.key))) setSeqPick(null);
 
   const mode = pathMode ? "path" : movingCell ? "move" : placingPlant ? "place" : "inspect";
 
@@ -437,7 +441,7 @@ export function GardenPlanner() {
       return false;
     }
     const gid = activeGardenId;
-    let revert: () => void;
+    let revert: () => void | false;
     // A later section of a crop sequence: the new planting follows what stood there (its date, their clearing dates).
     const follow = !template && seqPlace && bed.id === openBed?.id ? seqPlace : null;
     if (follow) {
@@ -475,11 +479,7 @@ export function GardenPlanner() {
       // The new planting is the last one; its top-left is where newPlanting / pastedPlanting put it.
       const placed = useStore.getState().gardens.find((g) => g.id === gid)?.beds.find((b) => b.id === bed.id)?.cells.at(-1);
       if (!placed) return false;
-      revert = () => {
-        const now = bedNow(gid, bed.id);
-        const ref = now && refOf(now, placed);
-        if (ref) useStore.getState().removeCell(gid, bed.id, ref.x, ref.y, ref.planted);
-      };
+      revert = cellsUndo(gid, bed.id, bed.cells, staleUndo);
     } else {
       // In a section of the year: planted today if today lies in it, else on its first day (it must stay in view).
       const win = section && shown && bed.id === openBed?.id ? sectionWindow(section, seqYear) : null;
@@ -497,22 +497,12 @@ export function GardenPlanner() {
         setFeedback(t("planner.noRoomHere"));
         return false;
       }
-      // Only the replacement (no crop of another time touched): the store's setCell and the old undo, as before.
+      // Only the replacement (no crop of another time touched): the store's setCell.
       const plain = got.placed === next && got.cells.slice(0, -1).every((c) => bed.cells.includes(c));
-      if (plain) {
-        const previous = got.replaced;
-        setCell(gid, bed.id, next, previous);
-        revert = () => {
-          const now = bedNow(gid, bed.id);
-          const placed = now && plantingsAtCorner(now, x, y).find((c) => c.plantedDate === next.plantedDate);
-          if (now && placed) useStore.getState().updateBed(gid, bed.id, { cells: [...now.cells.filter((c) => c !== placed), ...previous] });
-        };
-      } else {
-        // Dates of other crops were written too: undo puts the whole bed back (like a following crop, Task 6).
-        const before = bed.cells;
-        useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
-        revert = cellsUndo(gid, bed.id, before, staleUndo);
-      }
+      if (plain) setCell(gid, bed.id, next, got.replaced);
+      // Dates of other crops are written too.
+      else useStore.getState().updateBed(gid, bed.id, { cells: got.cells });
+      revert = cellsUndo(gid, bed.id, bed.cells, staleUndo);
     }
     pushUndo({ label: "place", undo: revert });
     // Unfavourable neighbours: placed anyway, with a hint and a one-tap undo.
@@ -592,11 +582,7 @@ export function GardenPlanner() {
     const gid = activeGardenId;
     setMovingKey(null);
     if (!useStore.getState().moveCell(gid, bed.id, from, to, plant)) return false;
-    const revert = () => {
-      const now = bedNow(gid, bed.id);
-      const moved = now && plantingsAtCorner(now, to.x, to.y).find((c) => c.plantedDate === source.plantedDate);
-      if (now && moved) useStore.getState().moveCell(gid, bed.id, refOf(now, moved), { x: from.x, y: from.y }, plant);
-    };
+    const revert = cellsUndo(gid, bed.id, bed.cells, staleUndo);
     pushUndo({ label: "move", undo: revert });
     setInspectKey(keyNow(gid, bed.id, to.x, to.y, source.plantedDate));
     setSheetOpen(true);
@@ -610,7 +596,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell]);
+  }, [staleUndo, activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell]);
 
   /**
    * Free beds, tap or click: moves `source` to the tapped cell as the preview shows it (turned on
@@ -636,7 +622,7 @@ export function GardenPlanner() {
     setMovingKey(null);
     const moved = useStore.getState().moveBlock(gid, bed.id, refOf(bed, source), tap, plant, turned);
     if (!moved) return false;
-    const revert = () => { useStore.getState().replaceBlock(gid, bed.id, refOf(bedNow(gid, bed.id) ?? bed, moved), source, moved); };
+    const revert = cellsUndo(gid, bed.id, bed.cells, staleUndo);
     pushUndo({ label: "move", undo: revert });
     setInspectKey(keyNow(gid, bed.id, moved.cellX, moved.cellY, moved.plantedDate));
     setSheetOpen(true);
@@ -649,7 +635,7 @@ export function GardenPlanner() {
       setFeedback(result.issues.length > 0 ? t(result.issues[0].messageKey, resolveParams(result.issues[0].messageParams)) : null);
     }
     return true;
-  }, [activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, turned]);
+  }, [staleUndo, activeGardenId, plantMap, gridCellSizeCm, pushUndo, t, resolveParams, setFeedback, toast, setMovingKey, setInspectKey, setSheetOpen, revealCell, turned]);
 
   /** Free beds, mouse: a handle drag ends; the rect is already clamped to what fits. */
   const handleResizeBlock = useCallback((at: CellPos, rect: Rect) => {
@@ -663,9 +649,16 @@ export function GardenPlanner() {
     if (!useStore.getState().resizeBlock(gid, bed.id, at, rect, plant)) return;
     // Undo also brings the selection back to the old corner (a north/west change moved the key).
     const revert = cellsUndo(gid, bed.id, before, staleUndo);
-    pushUndo({ label: "resize", undo: () => { revert(); setInspectKey(`${at.x}-${at.y}`); } });
+    const oldKey = plantingKey(bed, block!);
+    const newKey = keyNow(gid, bed.id, rect.x, rect.y, block?.plantedDate);
+    pushUndo({ label: "resize", undo: () => {
+      if (revert() === false) return false;
+      // Only while it is still selected, and only when it really is back there (not refused).
+      const now = bedNow(gid, bed.id);
+      if (now && findByKey(now, oldKey)) setInspectKey((key) => (key === newKey ? oldKey : key));
+    } });
     // A north or west handle moves the top-left, which is the block's key: keep it selected.
-    setInspectKey(keyNow(gid, bed.id, rect.x, rect.y, block?.plantedDate));
+    setInspectKey(newKey);
     setFeedback(null);
   }, [staleUndo, openBed, activeGardenId, plantMap, pushUndo, setInspectKey, setFeedback]);
 
@@ -716,10 +709,9 @@ export function GardenPlanner() {
     const bed = openBed;
     if (!bed || !activeGardenId) return;
     const gid = activeGardenId;
-    const before = { cells: bed.cells, paths: bed.paths ?? [] };
     useStore.getState().setPathRect(gid, bed.id, rect, on);
-    pushUndo({ label: "path", undo: () => useStore.getState().updateBed(gid, bed.id, before) });
-  }, [openBed, activeGardenId, pushUndo]);
+    pushUndo({ label: "path", undo: cellsUndo(gid, bed.id, bed.cells, staleUndo, bed.paths ?? []) });
+  }, [staleUndo, openBed, activeGardenId, pushUndo]);
 
   // One handler for every cell tap; what it does depends on the mode.
   const handleActivate = (tapX: number, tapY: number) => {
@@ -748,10 +740,9 @@ export function GardenPlanner() {
       return;
     }
     if (pathMode) {
-      const before = { cells: bed.cells, paths: bed.paths ?? [] };
       togglePath(activeGardenId, bed.id, x, y);
       const gid = activeGardenId;
-      pushUndo({ label: "path", undo: () => useStore.getState().updateBed(gid, bed.id, before) });
+      pushUndo({ label: "path", undo: cellsUndo(gid, bed.id, bed.cells, staleUndo, bed.paths ?? []) });
       return;
     }
     if (movingKey) {
@@ -1150,13 +1141,13 @@ export function GardenPlanner() {
     removeCell(gid, bedId, ref.x, ref.y, ref.planted);
     setInspectKey(null);
     setMovingKey(null);
-    // Back in its place without replacing another crop of a sequence on that corner.
-    const revert = () => useStore.getState().setCell(gid, bedId, cell, []);
+    // Back in its place, unless something else stands there by now.
+    const revert = cellsUndo(gid, bedId, openBed.cells, staleUndo);
     pushUndo({ label: "remove", undo: revert });
     toast(t("planner.plantRemoved", { name: getPlantName(cell.plantId) }), "success", {
       action: { label: t("common.undo"), onClick: revert },
     });
-  }, [activeGardenId, openBed, removeCell, pushUndo, toast, t, getPlantName, setInspectKey, setMovingKey]);
+  }, [staleUndo, activeGardenId, openBed, removeCell, pushUndo, toast, t, getPlantName, setInspectKey, setMovingKey]);
 
   // Keyboard: Esc leaves the current mode step by step, Ctrl/Cmd+Z undoes,
   // M starts (or ends) moving the selected planting, Delete/Backspace removes it.
@@ -1166,6 +1157,7 @@ export function GardenPlanner() {
       const typing = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         if (placingPlant) setPlacingPlant(null);
+        else if (seqPick) setSeqPick(null);
         else if (movingKey) setMovingKey(null);
         // Touch path rectangle: Escape drops only the first corner, path mode stays.
         else if (pathCorner) setPathCorner(null);
@@ -1213,7 +1205,7 @@ export function GardenPlanner() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [placingPlant, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, handleRemoveCell, selectedCell, copied, copySelected, startPaste]);
+  }, [placingPlant, seqPick, movingKey, pathMode, pathCorner, inspectKey, openBed, startMove, undo, handleRemoveCell, selectedCell, copied, copySelected, startPaste]);
 
   const handleAutoFill = (strategy: PlantingStrategy, direction: PlantingDirection) => {
     const bed = autoFillBedId ? findBed(autoFillBedId) : undefined;
@@ -1249,15 +1241,15 @@ export function GardenPlanner() {
         if (result && affected) {
           const bedOf = () => useStore.getState().gardens.find((g) => g.id === gid)?.beds.find((b) => b.id === before.id);
           const after = JSON.stringify(bedOf());
-          const undo = () => useStore.getState().replaceBed(gid, before);
+          const undo = undoOnce(() => {
+            if (JSON.stringify(bedOf()) === after) useStore.getState().replaceBed(gid, before);
+            else staleUndo();
+          });
           pushUndo({ label: "resize", undo });
           toast(resizeToastText(t, result.clipped, result.removed.length), "success", {
             action: {
               label: t("common.undo"),
-              onClick: () => {
-                if (JSON.stringify(bedOf()) === after) undo();
-                else toast(t("planner.bedResizeUndoStale"), "warning");
-              },
+              onClick: undo,
             },
           });
         }
@@ -1577,7 +1569,7 @@ export function GardenPlanner() {
                 onBack={closeBed}
                 onStopMode={() => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setSeqPick(null); }}
                 sequencePick={seqPick ? { dir: seqPick.dir, plant: plantMap.get(findByKey(openBed, seqPick.key)?.plantId ?? "") ?? null } : null}
-                onSelectCell={(x, y) => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setInspectKey(`${x}-${y}`); setSheetOpen(true); revealCell(x, y); }}
+                onSelectCell={(at) => { setPlacingPlant(null); setPathMode(false); setMovingKey(null); setInspectKey(posKey(at)); setSheetOpen(true); revealCell(at.x, at.y); }}
                 onEdit={() => setBedDialog({ open: true, bedId: openBed.id })}
                 onAutoFill={() => setAutoFillBedId(openBed.id)}
                 onPathMode={() => { setPlacingPlant(null); setMovingKey(null); setInspectKey(null); setPathMode((p) => !p); }}

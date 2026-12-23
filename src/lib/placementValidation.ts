@@ -4,6 +4,7 @@ import {
   FREE_CELL_CM, NEIGHBOUR_GAP_CM, anchorTopLeft, cellSizeOf, NEW_PLANTING_KIND, fitsPlanting, plantingBase, footprint, isFreeBed, kindOf, newPlanting, rectGapCm,
   rectOf, type Rect,
 } from "@/lib/blocks";
+import { refOf, type CellPos } from "@/lib/plantingRef";
 
 /**
  * Free beds: the rect a new planting of `plant` tapped at (x, y) would get
@@ -256,9 +257,7 @@ export function calculateBedScore(bed: Bed, plantMap: Map<string, Plant>): {
 
 export type CellSide = "top" | "right" | "bottom" | "left";
 
-export interface NeighbourCell {
-  x: number;
-  y: number;
+export interface NeighbourCell extends CellPos {
   plantId: string;
 }
 
@@ -300,7 +299,7 @@ export function analyzeNeighbours(
     const size = cellSizeOf(bed, FREE_CELL_CM);
     const conflicts: ConflictPair[] = [];
     let companionPairs = 0;
-    const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ x: c.cellX, y: c.cellY, plantId: c.plantId });
+    const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ ...refOf(bed, c), plantId: c.plantId });
     for (let i = 0; i < bed.cells.length; i++) {
       for (let j = i + 1; j < bed.cells.length; j++) {
         const ca = bed.cells[i];
@@ -322,7 +321,7 @@ export function analyzeNeighbours(
   }
   const conflicts: ConflictPair[] = [];
   let companionPairs = 0;
-  const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ x: c.cellX, y: c.cellY, plantId: c.plantId });
+  const cellOf = (c: Bed["cells"][number]): NeighbourCell => ({ ...refOf(bed, c), plantId: c.plantId });
   for (const ca of bed.cells) {
     const pa = plantMap.get(ca.plantId);
     for (const [dx, dy] of FORWARD) {
