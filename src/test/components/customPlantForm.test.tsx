@@ -189,6 +189,33 @@ describe("PlantList with an edited catalogue plant", () => {
   });
 });
 
+describe("CustomPlantForm editing an own plant's sowing", () => {
+  const weeks = (p: Plant) => [p.sowIndoorsWeeks, p.sowOutdoorsWeeks, p.transplantWeeks];
+  const save = async (plant: Plant) => {
+    useStore.setState({ customPlants: [plant] });
+    renderForm({ plant });
+    await userEvent.type(screen.getByLabelText("plants.customName"), " neu");
+    await userEvent.click(screen.getByRole("button", { name: "common.save" }));
+    return useStore.getState().customPlants[0];
+  };
+  const own: Plant = { ...rhubarb, family: "other" };
+
+  it("a changed name leaves the sowing dates alone, which the form shows only in part", async () => {
+    const both = await save({ ...own, sowIndoorsWeeks: -4, sowOutdoorsWeeks: 1, transplantWeeks: 2 });
+    expect(both.displayName).toBe("Rhabarber neu");
+    expect(weeks(both)).toEqual([-4, 1, 2]);
+  });
+
+  it("a plant that is only planted gets no sowing", async () => {
+    expect(weeks(await save({ ...own, sowOutdoorsWeeks: null, transplantWeeks: 3 }))).toEqual([null, null, 3]);
+  });
+
+  it("an old plant without any timing gets the one the form shows", async () => {
+    const { sowIndoorsWeeks: _i, sowOutdoorsWeeks: _o, transplantWeeks: _t, ...old } = own;
+    expect(weeks(await save(old as Plant))).toEqual([null, 0, null]);
+  });
+});
+
 describe("CustomPlantForm copy", () => {
   const zucchini = (plantsData as Plant[]).find((p) => p.id === "zucchini")!;
   const name = () => screen.getByLabelText("plants.customName");

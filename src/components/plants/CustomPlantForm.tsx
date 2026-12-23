@@ -17,7 +17,7 @@ import { usePlantName } from "@/hooks/usePlantName";
 import { useBuiltinPlants } from "@/hooks/usePlants";
 import type { Plant, PlantCategory, PropagationKind, SunRequirement, WaterNeed } from "@/types/plant";
 import { propagationKind } from "@/lib/seedViability";
-import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
+import { DEFAULT_SOWING, NEUTRAL_ICON, applyEdits, copyBase, defaultRowSpacing, isCustomRowSpacing, sowingDraftOf, sowingEdits, sowingFields, type PlantFormValues, type SowingDraft } from "@/lib/customPlant";
 import { familyNameKeys, familyOf, plantFamilyMap, type PlantFamily } from "@/data/plantFamilies";
 import { endsAtFrost, isContinuousCropper } from "@/lib/season";
 import { useFormat } from "@/hooks/useFormat";
@@ -329,7 +329,8 @@ export function CustomPlantForm({ open, onClose, plant, template, onDeleted, onC
       else addCustomPlant(edited);
       toast(t("plants.saved", { name }), "success");
     } else if (plant) {
-      updateCustomPlant(plant.id, fields);
+      const { sowIndoorsWeeks: _i, sowOutdoorsWeeks: _o, transplantWeeks: _t, ...rest } = fields;
+      updateCustomPlant(plant.id, { ...rest, ...sowingEdits(plant, sowingFields(initial.sowing), sowingFields(draft.sowing)) });
       toast(t("plants.saved", { name }), "success");
     } else {
       const id = `custom-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
