@@ -109,7 +109,7 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                   {t("planner.cropListCount", { count })}
                   {/* A window (plus the late grace) that is over says so: the cells are free to clear. */}
                   {window && <> · {t(
-                    addDays(window.end, HARVEST_GRACE_DAYS) < today ? "planner.cropListHarvestOver"
+                    (window.cleared ? window.end <= today : addDays(window.end, HARVEST_GRACE_DAYS) < today) ? "planner.cropListHarvestOver"
                       // Past its window but still listed on Heute and Kalender: the same "Zügig ernten".
                       : window.end < today ? "planner.cropListHarvestLate"
                       : "planner.cropListHarvest",

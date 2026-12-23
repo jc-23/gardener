@@ -6,7 +6,7 @@ import { isMember } from "@/lib/plantGroup";
 import { refOf, type CellPos } from "@/lib/plantingRef";
 import { plantCount } from "@/lib/blocks";
 import { toDate } from "@/lib/format";
-import { getPhaseWindows, plantedHarvestWindow, type PhaseWindow } from "@/lib/season";
+import { cutAtClearing, getPhaseWindows, plantedHarvestWindow, standingHarvestWindow, type HarvestWindow, type PhaseWindow } from "@/lib/season";
 import { autumnPhaseWindows } from "@/lib/advisor";
 import { raisingStart, standing } from "@/lib/sequence";
 
@@ -24,8 +24,8 @@ export interface TimelineRow {
   count: number;
   /** The first planting of the row: a click selects it. */
   pos: CellPos;
-  /** Harvest window for the text under the name: from the planting dates, else the season's. */
-  window: { start: Date; end: Date } | null;
+  /** Harvest window for the text under the name: from the planting dates, else the season's; up to the clearing. */
+  window: HarvestWindow | null;
   /** Each phase as separate parts (two sowings of one crop leave their gap), sorted, overlapping parts joined. */
   raising: Seg[];
   stand: Seg[];
@@ -102,7 +102,7 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
     };
   };
 
-  type Acc = TimelineRow & { planted: string[] };
+  type Acc = TimelineRow & { planted: string[]; own: CellPlanting[] };
   const rows = new Map<string, Acc>();
   // Adds a part, joining it with every part it overlaps or touches.
   const add = (list: Seg[], s: Seg | undefined): Seg[] => {
@@ -125,9 +125,10 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
     if (!plant) continue;
     const variety = c.variety?.trim() || undefined;
     const key = `${plant.id}|${variety ?? ""}`;
-    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, pos: refOf(bed, isMember(c) ? c.memberOf : c), window: null, raising: [], stand: [], harvest: [], runsOn: false, planted: [] };
+    const row = rows.get(key) ?? { key, plantId: plant.id, variety, plant, count: 0, pos: refOf(bed, isMember(c) ? c.memberOf : c), window: null, raising: [], stand: [], harvest: [], runsOn: false, planted: [], own: [] };
     row.count += plantCount(c, plant, bed, gridCellSizeCm);
     if (c.plantedDate) row.planted.push(c.plantedDate);
+    row.own.push(c);
     const s = spansOf(c, plant);
     const r = seg(s.raising), st = seg(s.stand), h = seg(s.harvest);
     row.raising = add(row.raising, r?.seg);
@@ -138,11 +139,14 @@ export function bedTimeline(bed: Bed, plantMap: Map<string, Plant>, { gridCellSi
   }
 
   return [...rows.values()]
-    .map(({ planted, ...r }) => {
+    .map(({ planted, own, ...r }) => {
       // Real planting dates win (as in the harvest log): earliest planting + min days … latest + max days.
-      const fromDates = plantedHarvestWindow(r.plant, planted, season);
+      const byDates = plantedHarvestWindow(r.plant, planted, season) !== null;
       const h = windowsOf(r.plant).find((x) => x.phase === "harvest");
-      return { ...r, window: fromDates ?? (h ? { start: h.start, end: h.end } : null) };
+      // Cleared everywhere: the season's window ends there too.
+      const cleared = own.every((c) => c.clearedDate) ? own.map((c) => c.clearedDate!).sort().at(-1) : undefined;
+      const window = byDates ? standingHarvestWindow(r.plant, own, season) : h ? cutAtClearing({ start: h.start, end: h.end }, cleared) : null;
+      return { ...r, window };
     })
     // Crops without a seasonal window (perennials) go last.
     .sort((a, b) => (a.window?.start.getTime() ?? Infinity) - (b.window?.start.getTime() ?? Infinity) || a.key.localeCompare(b.key));
