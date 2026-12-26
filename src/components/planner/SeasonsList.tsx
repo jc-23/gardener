@@ -4,6 +4,7 @@ import { Archive, CalendarDays, History, LayoutGrid } from "lucide-react";
 import type { Garden, SeasonArchive } from "@/types/garden";
 import { gardenSeasonsList, seasonMiddleMonth, type SeasonEntry } from "@/lib/lifecycle";
 import { seasonOf, type OccupancyCtx } from "@/lib/occupancy";
+import { useGroundText } from "@/hooks/useGroundText";
 import { useFormat } from "@/hooks/useFormat";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
@@ -75,6 +76,7 @@ function SeasonDialog({ entry, ctx, onClose, onOpenBed }: { entry: SeasonEntry; 
   const { t } = useTranslation();
   const { formatDate } = useFormat();
   const getPlantName = usePlantName();
+  const ground = useGroundText();
   const month = seasonMiddleMonth(entry.season, ctx) ?? seasonOpeningMonth(entry.season, ctx);
 
   return (
@@ -110,7 +112,7 @@ function SeasonDialog({ entry, ctx, onClose, onOpenBed }: { entry: SeasonEntry; 
                   <li key={crop.plantId} className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
                     <PlantIconDisplay plantId={crop.plantId} emoji={ctx.plantMap.get(crop.plantId)?.icon ?? ""} size={18} />
                     <span>{getPlantName(crop.plantId)}</span>
-                    <span className="text-xs text-gray-500 tabular-nums dark:text-gray-400">{t("season.cells", { count: crop.cells })}</span>
+                    <span className="text-xs text-gray-500 tabular-nums dark:text-gray-400">{ground.cells(bed.grid, crop.cells)}</span>
                   </li>
                 ))}
               </ul>

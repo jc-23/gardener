@@ -38,6 +38,7 @@ import { historySeasonCount } from "@/lib/lifecycle";
 import { toISODate } from "@/lib/format";
 import { getGardenSowingAgenda, getPlantableNow } from "@/lib/advisor";
 import { usePointerFine } from "./usePointerFine";
+import { bedRoom, isFreeBed } from "@/lib/freeBeds";
 import { validatePlacement, analyzeNeighbours, getCellConflicts, getPlacementHints } from "@/lib/placementValidation";
 import { bedCellCm, plantsOnRows } from "@/lib/plantCounts";
 import { recommendBedPlanting, getRecommendedPlants, type PlantingStrategy, type PlantingDirection } from "@/lib/bedRecommendation";
@@ -268,7 +269,7 @@ export function GardenPlanner() {
       ? getPlantableNow(plants, lastFrostDate, { frostProtectionWeeks: frostWeeks, environmentType: openBed.environmentType })
       : getGardenSowingAgenda(plants, lastFrostDate, (activeGarden?.beds ?? []).map((b) => ({
           id: b.id, name: b.name, environmentType: b.environmentType ?? "outdoor_bed", frostProtectionWeeks: getFrostProtectionWeeks(b),
-          freeCells: b.width * b.height - new Set(b.paths ?? []).size - b.cells.length,
+          ...bedRoom(b),
           plantIds: [...new Set(b.cells.map((c) => c.plantId))],
         }))).now.filter((r) => r.action !== "sow_indoors"),
     [plants, lastFrostDate, frostWeeks, openBed, activeGarden?.beds],
@@ -290,7 +291,7 @@ export function GardenPlanner() {
 
   /** Validate and place; returns false when refused (feedback explains why). */
   const placeAt = useCallback((bed: Bed, plantId: string, x: number, y: number): boolean => {
-    if (!activeGardenId) return false;
+    if (!activeGardenId || isFreeBed(bed)) return false;
     if ((bed.paths ?? []).includes(`${x}-${y}`)) {
       setFeedback(t("planner.onPath"));
       return false;
@@ -457,7 +458,7 @@ export function GardenPlanner() {
     const y = over?.data.current?.y as number | undefined;
     if (!plantId || !bedId || x === undefined || y === undefined) return;
     const bed = activeGarden?.beds.find((b) => b.id === bedId);
-    if (!bed) return;
+    if (!bed || isFreeBed(bed)) return;
     // A month view plans, also on top of a crop (the overlap is reported, not refused).
     if (viewMonth && bed.id === openBed?.id) {
       planAt(plantId, x, y);
@@ -504,8 +505,8 @@ export function GardenPlanner() {
 
   const handleDuplicateBed = useCallback((bedId: string) => {
     if (!activeGardenId) return;
-    duplicateBed(activeGardenId, bedId);
-    toast(t("planner.bedDuplicated"), "success");
+    // Refused at a free bed's storage limit: useFreeBedNotice says why.
+    if (duplicateBed(activeGardenId, bedId)) toast(t("planner.bedDuplicated"), "success");
   }, [activeGardenId, duplicateBed, toast, t]);
 
   // Clear (design §4.4): every growing crop goes into the bed's history today; plans stay.
@@ -608,7 +609,8 @@ export function GardenPlanner() {
       if (!(await confirm(t("site.duplicateWithoutMap"), { confirmLabel: t("site.duplicateWithoutMapAction"), danger: false }))) return;
       withSite = false;
     }
-    const { siteCopied } = duplicateGarden(garden.id, { withSite });
+    const { siteCopied, refused } = duplicateGarden(garden.id, { withSite });
+    if (refused) return;
     closeBed();
     if (siteCopied || !garden.site) toast(t("planner.gardenDuplicated"), "success");
     else toast(t("site.gardenDuplicatedWithoutMap"), "info");
@@ -702,7 +704,8 @@ export function GardenPlanner() {
   // Growing crops keep today's inspector (links, edit fields); plans and history get the timeline view.
   const inspectedEditable = !!inspectedCell && (!view || inspectedPlanting?.status === "growing");
   const inspectedPos = inspectKey ? inspectKey.split("-").map(Number) : null;
-  const inspecting = !!openBed && !!inspectKey && (!!inspectedCell
+  const openBedFree = !!openBed && isFreeBed(openBed);
+  const inspecting = !!openBed && !openBedFree && !!inspectKey && (!!inspectedCell
     || openBed.plantings.some((p) => p.cells.includes(inspectKey) && (viewMonth ? !isSkippedPlan(p) : p.status === "planned")));
   // The inspector closed (any path, or its cell emptied): a pending timeline focus request is dropped, and
   // focus that went with the inspector returns to the cell that was inspected.
@@ -869,7 +872,8 @@ export function GardenPlanner() {
         ) : openBed ? (
           /* ------------------------------------------------ bed editor */
           <>
-            <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
+            {/* A free bed has no palette yet: it can only be viewed (PR 3b of design plant-counts §13). */}
+            <div className={openBedFree ? "grid items-start" : "grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]"}>
               <BedEditor
                 gardenId={activeGarden.id}
                 bed={shownBed ?? openBed}
@@ -918,9 +922,11 @@ export function GardenPlanner() {
                 onShowOnMap={hasMap ? () => showOnMap(openBed.id) : undefined}
                 placedOnMap={placedOnMap.has(openBed.id)}
               />
-              <aside className="sticky top-4 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-xs md:block dark:border-white/10 dark:bg-gray-900">
-                {paletteOrInspector("desktop")}
-              </aside>
+              {!openBedFree && (
+                <aside className="sticky top-4 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-xs md:block dark:border-white/10 dark:bg-gray-900">
+                  {paletteOrInspector("desktop")}
+                </aside>
+              )}
             </div>
 
             {/* Mobile: palette / inspector in a bottom sheet that reaches down behind the
@@ -928,6 +934,7 @@ export function GardenPlanner() {
                 peek (actions only, ~30 % height) so the bed and the selected cell stay
                 visible; "Details" pulls it up. The spacer lets the last rows scroll above it. */}
             {/* Room for the sheet below the bed. Closed, it is only its handle row, which main's bottom padding already covers. */}
+            {!openBedFree && <>
             <div className={!sheetOpen ? "hidden" : sheetFull || !inspecting ? "h-[72dvh] md:hidden" : "h-[40dvh] md:hidden"} aria-hidden="true" />
             <section
               data-planner-sheet
@@ -981,6 +988,7 @@ export function GardenPlanner() {
                 </div>
               )}
             </section>
+            </>}
           </>
         ) : (
           /* ------------------------------------------------ overview */

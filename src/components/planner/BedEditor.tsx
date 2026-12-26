@@ -16,6 +16,8 @@ import { EnvironmentChip } from "./environment";
 import { EditableBedGrid, heightBoundBedWidth, type CellTimeInfo, type GridMode } from "./BedGrid";
 import { BedStats } from "./BedStats";
 import { BedCropList } from "./BedCropList";
+import { FreeBedCanvas, freeBedWidth } from "./FreeBedCanvas";
+import { isFreeBed } from "@/lib/freeBeds";
 import { GuildPicker } from "./GuildPicker";
 import { usePointerFine } from "./usePointerFine";
 import { bedCellCm, bedCellCount, GRID_LIMITS, plantsOnRows } from "@/lib/plantCounts";
@@ -139,6 +141,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
   } = props;
   // Auto-fill and Clear bed act on today's crops: only offered in the Now view.
   const planView = !!planMonth;
+  // Free beds are shown, not edited, here (their editor is PR 3b of design plant-counts §13).
+  const free = isFreeBed(bed);
   const message: Feedback | null = feedback ? { text: feedback, tone: feedbackTone, id: feedbackId } : null;
   // The sticky banner + mode bar vary in height (banner in plan views, wrapping on phones): their measured height is the
   // scroll margin of the cells, so a focused cell never lands underneath.
@@ -235,9 +239,9 @@ export const BedEditor = memo(function BedEditor(props: Props) {
                 "separator" as const,
               ]),
               { label: t("planner.editBed"), icon: Pencil, onSelect: onEdit },
-              ...(planView ? [] : [{ label: t("planner.autoFill"), icon: Wand2, onSelect: onAutoFill }]),
+              ...(planView || free ? [] : [{ label: t("planner.autoFill"), icon: Wand2, onSelect: onAutoFill }]),
               // Past months are history: paths are edited in the present.
-              ...(readOnly ? [] : [{ label: mode === "path" ? t("planner.pathModeDone") : t("planner.pathMode"), icon: Footprints, onSelect: onPathMode }]),
+              ...(readOnly || free ? [] : [{ label: mode === "path" ? t("planner.pathModeDone") : t("planner.pathMode"), icon: Footprints, onSelect: onPathMode }]),
               { label: t("common.duplicate"), icon: Copy, onSelect: onDuplicate },
               ...(onShowOnMap ? [{ label: t(placedOnMap ? "site.list.showOnMap" : "site.list.placeOnMap"), icon: MapPin, onSelect: onShowOnMap }] : []),
               "separator",
@@ -305,8 +309,10 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         ) : (
           <>
             {/* A message brings its own warning sign; the click icon belongs to the hint only. */}
-            {!message && <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />}
-            {message ? <FeedbackText key={message.id} feedback={message} className="min-w-0 flex-1 @max-xl/bed:line-clamp-3 @max-xl/bed:text-xs @xl/bed:line-clamp-2" /> : (
+            {!message && !free && <MousePointerClick size={16} aria-hidden="true" className="shrink-0" />}
+            {message ? <FeedbackText key={message.id} feedback={message} className="min-w-0 flex-1 @max-xl/bed:line-clamp-3 @max-xl/bed:text-xs @xl/bed:line-clamp-2" /> : free ? (
+              <span data-mode-text className="line-clamp-2 min-w-0 flex-1 text-xs @xl/bed:text-sm">{t("planner.free.viewOnly")}</span>
+            ) : (
               <>
                 {/* Narrow card: "how to place" is the sheet's or the palette's job ("Antippen, dann Felder im Beet tippen"), so only the inspect half here. */}
                 <span data-mode-text className="line-clamp-2 min-w-0 flex-1 text-xs @xl/bed:hidden">{fine ? t("planner.inspectHintShortClick") : t("planner.inspectHintShort")}</span>
@@ -323,7 +329,7 @@ export const BedEditor = memo(function BedEditor(props: Props) {
       {/* The grid column is as wide as the height-bound grid (+ its padding), so the side pane gets the rest instead of empty space around the bed. */}
       <div
         className={sideBySide ? "@2xl:grid @2xl:grid-cols-[minmax(0,min(var(--bed-col),60%))_minmax(16rem,1fr)] @2xl:items-start" : undefined}
-        style={sideBySide ? ({ "--bed-col": `${heightBoundBedWidth(bed.width, bed.height) + 32}px` } as CSSProperties) : undefined}
+        style={sideBySide ? ({ "--bed-col": `${(free ? freeBedWidth(bed) : heightBoundBedWidth(bed.width, bed.height)) + 32}px` } as CSSProperties) : undefined}
       >
       {/* Cells scrolled into view (focus) keep clear of the sticky banner and mode bar above (--bed-top-h, measured). */}
       <div className="px-3 py-4 sm:px-4 [&_[data-x]]:scroll-mt-[calc(var(--bed-top-h,9rem)+0.5rem)]">
@@ -332,6 +338,8 @@ export const BedEditor = memo(function BedEditor(props: Props) {
             <p>{t("planner.largeBedConfirm", { count: cellCount, cells: formatNumber(cellCount) })}</p>
             <Button variant="secondary" onClick={() => setLargeBedShown(bed.id)}>{t("planner.largeBedShow")}</Button>
           </div>
+        ) : free ? (
+          <FreeBedCanvas bed={bed} cellCm={cellCm} gridCellSizeCm={gridCellSizeCm} plantMap={plantMap} getPlantName={getPlantName} zoom={zoom} timeInfo={timeInfo} />
         ) : (
           <EditableBedGrid
             bed={bed}
@@ -409,15 +417,18 @@ export const BedEditor = memo(function BedEditor(props: Props) {
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
           <BedStats bed={bed} plantMap={plantMap} gridCellSizeCm={gridCellSizeCm} companionPairs={companionPairs} conflictPairs={conflicts.length} />
         </div>
+      ) : free ? (
+        <p className="border-t border-gray-100 px-3 py-4 text-sm text-gray-500 sm:px-4 dark:border-white/5 dark:text-gray-400">{t("planner.bedEmpty")}</p>
       ) : readOnly ? null : (
         <div className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5">
           <GuildPicker gardenId={gardenId} bedId={bed.id} bedWidth={bed.width} bedHeight={bed.height} view={planMonth ? bed : undefined} planMonth={planMonth} />
         </div>
       )}
-      {/* Side pane only: on phones the same crops are one tap away in the grid. */}
-      {sideBySide && bed.cells.length > 0 && (
-        <div className="hidden @2xl:block">
-          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={onSelectCell} />
+      {/* Side pane only: on phones the same crops are one tap away in the grid. A free bed always lists them:
+          small plantings carry no name in the drawing. */}
+      {(sideBySide || free) && bed.cells.length > 0 && (
+        <div className={free ? undefined : "hidden @2xl:block"}>
+          <BedCropList bed={bed} plantMap={plantMap} getPlantName={getPlantName} onSelectCell={free ? undefined : onSelectCell} />
         </div>
       )}
       </div>

@@ -1,9 +1,10 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { familyColors, familyOf } from "@/data/plantFamilies";
 import { hasPlantSvg } from "@/components/ui/PlantIcon";
-import { useRenderProbe } from "./renderProbe";
+import { cellRects, outlinePath, plantingShapes, tintOf } from "@/lib/freeBeds";
+import { cellDetail, useRenderProbe } from "./renderProbe";
 
 interface Props {
   bed: Bed;
@@ -60,3 +61,42 @@ export const SiteBedContents = memo(function SiteBedContents({ bed, cellCm, deta
   );
 }, (a, b) => a.bed.cells === b.bed.cells && a.bed.paths === b.bed.paths && a.bed.id === b.bed.id && a.cellCm === b.cellCm
   && a.detail === b.detail && a.plantMap === b.plantMap && a.symbolPrefix === b.symbolPrefix);
+
+/**
+ * A free bed's contents: one tinted ground per planting with one icon on it,
+ * by the size of the planting on screen instead of its 10 cm cells (design
+ * plant-counts §7.3). `scale` is the bucketed zoom, px per cm.
+ */
+export const SiteFreeBedContents = memo(function SiteFreeBedContents({ bed, cellCm, scale, plantMap, symbolPrefix }: Omit<Props, "detail"> & { scale: number }) {
+  useRenderProbe("bedContents", bed.id);
+  const shapes = useMemo(() => plantingShapes(bed.cells), [bed.cells]);
+  const paths = useMemo(() => cellRects((bed.paths ?? []).map((k) => { const [x, y] = k.split("-").map(Number); return { x, y }; })), [bed.paths]);
+  return (
+    <g aria-hidden="true">
+      {paths.map((r) => (
+        <rect key={`${r.x}-${r.y}`} x={r.x * cellCm} y={r.y * cellCm} width={r.w * cellCm} height={r.h * cellCm} className="fill-gray-100/80 dark:fill-white/10" />
+      ))}
+      {shapes.map((s) => {
+        const side = Math.min(s.main.w, s.main.h) * cellCm;
+        const detail = cellDetail(side * scale);
+        if (detail === "soil") return null;
+        const plant = plantMap.get(s.plantId);
+        const symbol = detail === "icon" ? plantSymbolId(s.plantId, plant) : null;
+        const size = Math.min(side * 0.78, 40 / scale);
+        return (
+          <g key={s.id} data-planting={s.id}>
+            {s.rects.map((r) => (
+              <rect key={`${r.x}-${r.y}`} x={r.x * cellCm} y={r.y * cellCm} width={r.w * cellCm} height={r.h * cellCm} fill={tintOf(s.plantId, plant)} fillOpacity={0.35} />
+            ))}
+            {/* Neighbouring plantings of one family share a colour: a thin edge keeps them apart. */}
+            <path d={outlinePath(s.rects, cellCm)} fill="none" strokeWidth={0.75} vectorEffect="non-scaling-stroke" className="stroke-earth-700/40 dark:stroke-white/25" />
+            {symbol && (
+              <use href={`#${symbolPrefix}${symbol}`} x={(s.main.x + s.main.w / 2) * cellCm - size / 2} y={(s.main.y + s.main.h / 2) * cellCm - size / 2} width={size} height={size} />
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}, (a, b) => a.bed.cells === b.bed.cells && a.bed.paths === b.bed.paths && a.bed.id === b.bed.id && a.cellCm === b.cellCm
+  && a.scale === b.scale && a.plantMap === b.plantMap && a.symbolPrefix === b.symbolPrefix);

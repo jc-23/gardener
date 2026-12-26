@@ -15,8 +15,8 @@ interface Props {
   bed: Bed;
   plantMap: Map<string, Plant>;
   getPlantName: (id: string) => string;
-  /** Selects the first cell of that crop in the grid. */
-  onSelectCell: (x: number, y: number) => void;
+  /** Selects the first cell of that crop in the grid; without it the rows are plain text. */
+  onSelectCell?: (x: number, y: number) => void;
 }
 
 const HARVEST_STATUS_KEY: Record<HarvestStatus, string> = {
@@ -81,13 +81,9 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
     <section className="border-t border-gray-100 px-3 py-4 sm:px-4 dark:border-white/5" aria-labelledby={`crops-${bed.id}`}>
       <h3 id={`crops-${bed.id}`} className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{t("planner.cropListTitle")}</h3>
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
-        {rows.map(({ plant, count, x, y, window }) => (
-          <li key={plant.id}>
-            <button
-              type="button"
-              onClick={() => onSelectCell(x, y)}
-              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
-            >
+        {rows.map(({ plant, count, x, y, window }) => {
+          const content = (
+            <>
               <PlantIconDisplay plantId={plant.id} emoji={plant.icon} size={24} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{getPlantName(plant.id)}</span>
@@ -97,9 +93,22 @@ export const BedCropList = memo(function BedCropList({ bed, plantMap, getPlantNa
                   {window && <> · {t(HARVEST_STATUS_KEY[harvestStatus(window, today)], { range: range(window.start, window.end) })}</>}
                 </span>
               </span>
-            </button>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={plant.id}>
+              {onSelectCell ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectCell(x, y)}
+                  className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  {content}
+                </button>
+              ) : <div className="flex min-h-11 items-center gap-3 py-1.5">{content}</div>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

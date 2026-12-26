@@ -7,6 +7,8 @@ import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
+import { useGroundText } from "@/hooks/useGroundText";
+import { isFreeBed } from "@/lib/freeBeds";
 import { useFormat } from "@/hooks/useFormat";
 import { applyTheme } from "@/lib/theme";
 import { exportAllData } from "@/lib/dataExport";
@@ -95,6 +97,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
   );
   const plants = usePlants();
   const getPlantName = usePlantName();
+  const ground = useGroundText();
   const isDark = theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   // Where focus goes back to after Esc or a click outside. Opened with Ctrl+K
@@ -242,7 +245,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
             for (const b of g.beds) {
               const count = b.cells.filter((c) => c.plantId === p.id).length;
               if (!count || !cap("beds")) continue;
-              const cells = t("shell.command.cellCount", { count });
+              const cells = isFreeBed(b) ? ground.cells(b, count) : t("shell.command.cellCount", { count });
               out.push({
                 id: `bedplant:${b.id}:${p.id}`, group: "beds", // The bed leads (free text, never glued into a sentence, DS §14);
                 // the plant and its cell count are the hint.
@@ -295,7 +298,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
       }
     }
     return out;
-  }, [go, debounced, plants, gardens, animals, tasks, journalEntries, getPlantName, t, formatDate, setActiveGarden]);
+  }, [go, debounced, plants, gardens, animals, tasks, journalEntries, getPlantName, ground, t, formatDate, setActiveGarden]);
 
   const results = useMemo(() => {
     const q = normalize(query.trim());

@@ -5,7 +5,8 @@ import type { SiteObject } from "@/types/site";
 import { bedCellCm } from "@/lib/plantCounts";
 import { bedFootprintCm, centreOf, DEFAULT_LABEL_FONT_CM, mapBedName, MARKER_DIAMETER_CM, objectBounds, type SiteCtx } from "@/lib/site";
 import { KIND_ICON } from "./kinds";
-import { SiteBedContents } from "./SiteBedContents";
+import { SiteBedContents, SiteFreeBedContents } from "./SiteBedContents";
+import { isFreeBed } from "@/lib/freeBeds";
 import { bucketScale, cellDetail, useRenderProbe } from "./renderProbe";
 
 interface Props {
@@ -90,7 +91,9 @@ export const SiteObjectShape = memo(function SiteObjectShape({ object: o, bed, c
             <rect x={-8} y={-8} width={fp.widthCm + 16} height={fp.heightCm + 16} rx={rx + 8} fill="none" strokeWidth={2} {...STROKE} className="stroke-water-400/80 dark:stroke-water-300/50" />
           )}
           <rect width={fp.widthCm} height={fp.heightCm} rx={rx} fill={`url(#${idPrefix}soil)`} />
-          <SiteBedContents bed={bed!} cellCm={bedCm} detail={cellDetail(bedCm * s)} plantMap={plantMap} symbolPrefix={`${idPrefix}pi-`} />
+          {isFreeBed(bed!)
+            ? <SiteFreeBedContents bed={bed!} cellCm={bedCm} scale={s} plantMap={plantMap} symbolPrefix={`${idPrefix}pi-`} />
+            : <SiteBedContents bed={bed!} cellCm={bedCm} detail={cellDetail(bedCm * s)} plantMap={plantMap} symbolPrefix={`${idPrefix}pi-`} />}
           <rect width={fp.widthCm} height={fp.heightCm} rx={rx} fill="none" strokeWidth={look.width} strokeDasharray={look.dash} {...STROKE} className={look.className} />
         </>
       );

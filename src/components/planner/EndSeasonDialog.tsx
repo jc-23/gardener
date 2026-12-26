@@ -6,6 +6,7 @@ import type { Garden, Planting } from "@/types/garden";
 import { defaultEndSeasonIds, endSeasonItems, type EndSeasonItem } from "@/lib/lifecycle";
 import { seasonOf, type OccupancyCtx } from "@/lib/occupancy";
 import { isIsoDay } from "@/lib/plantings";
+import { useGroundText } from "@/hooks/useGroundText";
 import { useFormat } from "@/hooks/useFormat";
 import { cropLabel, usePlantName } from "@/hooks/usePlantName";
 import { Modal } from "@/components/ui/Modal";
@@ -44,6 +45,7 @@ export function EndSeasonDialog({ garden, ctx, onClose, onConfirm, onTurnIntoPla
   const { t } = useTranslation();
   const { formatDate } = useFormat();
   const getPlantName = usePlantName();
+  const ground = useGroundText();
   const todayIso = format(startOfDay(ctx.today), "yyyy-MM-dd");
   const items = useMemo(() => endSeasonItems(garden, ctx), [garden, ctx]);
   // Rows turned into a plan stay in place with an inline Undo until the dialog closes.
@@ -106,7 +108,7 @@ export function EndSeasonDialog({ garden, ctx, onClose, onConfirm, onTurnIntoPla
   });
 
   const reason = (item: EndSeasonItem) => {
-    const cells = t("season.cells", { count: item.planting.cells.length });
+    const cells = ground.planting(garden.beds.find((b) => b.id === item.bedId), item.planting.cells);
     if (item.kind === "perennial") return `${cells} · ${t("season.keepPerennial")}`;
     if (item.kind === "future") return `${cells} · ${t("season.keepFuture", { date: formatDate(item.planting.plantedDate!, "short") })}`;
     if (item.kind === "open" && item.harvestEnd) return `${cells} · ${t("season.harvestOpenUntil", { date: formatDate(item.harvestEnd, "short") })}`;

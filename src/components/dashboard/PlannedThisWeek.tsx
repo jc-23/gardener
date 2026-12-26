@@ -8,6 +8,7 @@ import { useStore } from "@/store";
 import { endOfThisWeek, plansDueBy, type DuePlan } from "@/lib/lifecycle";
 import { toDate } from "@/lib/format";
 import { useToday } from "@/hooks/useToday";
+import { useGroundText } from "@/hooks/useGroundText";
 import { useFormat } from "@/hooks/useFormat";
 import { usePlantMap } from "@/hooks/usePlants";
 import { cropLabel, usePlantName } from "@/hooks/usePlantName";
@@ -34,6 +35,7 @@ export const PlannedThisWeek = memo(function PlannedThisWeek() {
   const { formatDate } = useFormat();
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
+  const ground = useGroundText();
   const today = useToday();
   const gardens = useStore(useShallow((s) => s.gardens));
   const { promote, postpone, skip } = usePlantingLifecycle();
@@ -92,7 +94,7 @@ export const PlannedThisWeek = memo(function PlannedThisWeek() {
                   meta={[
                     multipleGardens && plan.gardenName,
                     bed.name,
-                    t("season.cells", { count: planting.cells.length }),
+                    ground.planting(bed, planting.cells),
                     <time key="d" dateTime={planting.plannedDate}>{formatDate(planting.plannedDate!, "short")}</time>,
                   ]}
                   onClick={() => open(plan)}

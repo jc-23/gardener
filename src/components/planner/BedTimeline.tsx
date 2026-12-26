@@ -5,6 +5,7 @@ import { ChartGantt, ChevronDown, TriangleAlert } from "lucide-react";
 import type { Bed, Planting } from "@/types/garden";
 import { bedIssues, isSkippedPlan, occupancy, seasonStart, type OccupancyCtx, type PlantingIssue } from "@/lib/occupancy";
 import { cn } from "@/lib/cn";
+import { useGroundText } from "@/hooks/useGroundText";
 import { useFormat } from "@/hooks/useFormat";
 import { cropLabel, usePlantName } from "@/hooks/usePlantName";
 import { useIssueText } from "@/hooks/useIssueText";
@@ -110,6 +111,7 @@ export const BedTimeline = memo(function BedTimeline({ bed, ctx, season, month =
 function TimelineBody({ rows, bed, from, month, ctx }: { rows: Row[]; bed: Bed; from: Date; month: Date | null; ctx: OccupancyCtx }) {
   const { t } = useTranslation();
   const bedName = bed.name || t("planner.bed");
+  const ground = useGroundText();
   // Same-cell overlaps with another planting (overlap / occupied), by planting id.
   const overlaps = useMemo(() => {
     const out = new Map<string, PlantingIssue>();
@@ -182,7 +184,7 @@ function TimelineBody({ rows, bed, from, month, ctx }: { rows: Row[]; bed: Bed; 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{cropLabel(getPlantName(r.planting.plantId), r.planting.variety)}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    {t("season.cells", { count: r.planting.cells.length })} · {dates(r)}
+                    {ground.planting(bed, r.planting.cells)} · {dates(r)}
                   </span>
                 </span>
                 <Badge tone={tone} icon={icon}>{t(`planner.plan.status.${r.status}`)}</Badge>

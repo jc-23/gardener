@@ -5,6 +5,7 @@ import type { Bed } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 import { useFormat } from "@/hooks/useFormat";
 import { cn } from "@/lib/cn";
+import { isFreeBed } from "@/lib/freeBeds";
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 
@@ -36,7 +37,8 @@ export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, 
     { label: t("bedStats.occupancy"), value: formatPercent(stats.occupancy) },
     { label: t("bedStats.species"), value: String(stats.species) },
     { label: t("bedStats.forecast"), value: `~${formatWeight(stats.yieldGrams)}` },
-    {
+    // Free beds have no neighbour check yet (analyzeNeighbours): no "0 good pairs" that reads like a result.
+    ...(isFreeBed(bed) ? [] : [{
       label: t("bedStats.neighbours"),
       value: (
         <>
@@ -44,7 +46,7 @@ export const BedStats = memo(function BedStats({ bed, plantMap, gridCellSizeCm, 
           {conflictPairs > 0 && <Badge tone="warning" icon={TriangleAlert} className="ml-1.5 align-middle">{t("bedStats.conflictPairs", { count: conflictPairs })}</Badge>}
         </>
       ),
-    },
+    }]),
   ];
 
   return (
