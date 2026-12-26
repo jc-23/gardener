@@ -1,6 +1,7 @@
 import type { Plant } from "@/types/plant";
 import type { Bed, EnvironmentType } from "@/types/garden";
 import { bedLayout } from "./plantCounts";
+import { isFreeBed } from "./freeBeds";
 
 export type ValidationSeverity = "error" | "warning" | "info";
 
@@ -245,8 +246,11 @@ const FORWARD: Array<[number, number]> = [[1, 0], [0, 1], [1, 1], [-1, 1]];
  * Concrete neighbour pairs in a bed: conflicts (antagonists touching, incl.
  * diagonals) and the number of good companion pairs. Only direct neighbours
  * count — a tomato three cells away from a cucumber is not a conflict.
+ * Free beds report nothing: pairs of 10 cm cells say nothing about plants
+ * (they get their own check per planting with their editor).
  */
 export function analyzeNeighbours(bed: Bed, plantMap: Map<string, Plant>): { conflicts: ConflictPair[]; companionPairs: number } {
+  if (isFreeBed(bed)) return { conflicts: [], companionPairs: 0 };
   const byKey = new Map<string, NeighbourCell>();
   for (const c of bed.cells) byKey.set(`${c.cellX}-${c.cellY}`, { x: c.cellX, y: c.cellY, plantId: c.plantId });
   const conflicts: ConflictPair[] = [];
@@ -304,6 +308,7 @@ export function getCellConflicts(pairs: ConflictPair[]): Map<string, CellConflic
  * direct neighbour is a companion and none is an antagonist.
  */
 export function getPlacementHints(plantId: string, bed: Bed, plantMap: Map<string, Plant>): Map<string, "good" | "bad"> {
+  if (isFreeBed(bed)) return new Map();
   const plant = plantMap.get(plantId);
   const hints = new Map<string, "good" | "bad">();
   if (!plant) return hints;

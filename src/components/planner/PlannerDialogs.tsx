@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { UnitInput } from "@/components/ui/UnitInput";
 import { fromDisplay, type UnitSystem } from "@/lib/units";
-import { metresToCells } from "@/lib/plantCounts";
+import { bedCellCount, bedLayout, GRID_LIMITS, metresToCells } from "@/lib/plantCounts";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
 import { ENVIRONMENT_LUCIDE } from "./environment";
@@ -85,7 +85,7 @@ interface BedDialogProps {
  */
 export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete }: BedDialogProps) {
   const { t } = useTranslation();
-  const { formatDimensions, formatShown, toDisplay, unitSystem } = useFormat();
+  const { formatArea, formatDimensions, formatShown, toDisplay, unitSystem } = useFormat();
   const [draft, setDraft] = useState<BedDraft>(() => bedToDraft(bed, gridCellSizeCm, unitSystem));
   const patch = (p: Partial<BedDraft>) => setDraft((d) => ({ ...d, ...p }));
   // The draft holds what was typed, in metres (NaN while unreadable); only usable sizes count.
@@ -97,7 +97,9 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
   const outside = (k: string) => { const [x, y] = k.split("-").map(Number); return x >= cols || y >= rows; };
   const shrinks = bed && (cols < bed.width || rows < bed.height)
     && (bed.cells.some((c) => c.cellX >= cols || c.cellY >= rows) || (bed.plantings ?? []).some((p) => p.status === "planned" && p.cells.some(outside)));
-  const valid = draft.name.trim().length > 0 && widthM > 0 && heightM > 0;
+  // The cap the store enforces on a free bed (freeBedRefusal), said before saving.
+  const tooLarge = !!bed && bedLayout(bed) === "free" && cols * rows > Math.max(GRID_LIMITS.freeBedCells, bedCellCount(bed));
+  const valid = draft.name.trim().length > 0 && widthM > 0 && heightM > 0 && !tooLarge;
 
   return (
     <Modal
@@ -137,6 +139,11 @@ export function BedDialog({ open, bed, gridCellSizeCm, onClose, onSave, onDelete
               cells: `${cols} × ${rows}`,
               size: formatShown("cm", toDisplay("cm", gridCellSizeCm), 2),
             })}
+          </p>
+        )}
+        {tooLarge && (
+          <p role="alert" className="-mt-2 text-xs font-medium text-danger">
+            {t("planner.free.tooLarge", { area: formatArea(GRID_LIMITS.freeBedCells * (gridCellSizeCm / 100) ** 2) })}
           </p>
         )}
         {shrinks && <p className="-mt-2 text-xs font-medium text-warning">{t("planner.shrinkWarning")}</p>}

@@ -17,6 +17,7 @@ last column shows up again.
 | polytunnel | Folientunnel | túnel de plástico | tunnel plastique | odlingstunnel | es *tunel de plastico* (no accents) |
 | cold frame | Frühbeet | cama fría | châssis froid | kallbänk | – |
 | planner cell | Feld | casilla | case | ruta | de *Zelle*; es *celda*; fr *cellule*; sv *cell* |
+| free bed | Freiformbeet | bancal libre | planche libre | fri bädd | – |
 | path (in a bed or on the map) | Weg | camino | allée | gång | es *sendero* |
 | row | Reihe | fila | rang | rad | es *hilera* |
 | planting | Pflanzung | plantación | plantation | plantering | – |

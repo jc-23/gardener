@@ -7,6 +7,7 @@ import { BottomNav } from "./BottomNav";
 import { QuickAdd } from "./QuickAdd";
 import { SectionTabs } from "./SectionTabs";
 import { usePlanTaskSync } from "@/hooks/usePlanTaskSync";
+import { useFreeBedNotice } from "@/hooks/useFreeBedNotice";
 import { isFullBleed } from "./navigation";
 import { QuickAddContext, type QuickAddRegistration } from "./quickAddContext";
 import { usePaletteLoader } from "./usePaletteLoader";
@@ -20,6 +21,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   usePlanTaskSync();
+  useFreeBedNotice();
   const [quickAdd, setQuickAdd] = useState<QuickAddRegistration | null>(null);
   const quickAddValue = useMemo(() => ({ registration: quickAdd, setRegistration: setQuickAdd }), [quickAdd]);
   // The map fills the box between top bar and bottom nav and scrolls nothing itself.

@@ -7,7 +7,7 @@ import {
   resolveDoubleClaims, sameFields, sanitizeBedGrid, sanitizeCells, splitPlanting, withPlantings, type CropFields,
 } from "@/lib/plantings";
 import {
-  bedCellCm, bedLayout, centreKeys, freeBedRefusal, isGrownAs, metresToCells, sanitizeCellSize, withCount, type FreeBedRefusal,
+  bedCellCm, bedLayout, centreKeys, freeBedCopyRefusal, freeBedRefusal, isGrownAs, metresToCells, sanitizeCellSize, withCount, type FreeBedRefusal,
 } from "@/lib/plantCounts";
 import { plantMapOf } from "@/lib/plantCatalog";
 import { DEFAULT_METRIC_GRID_CM } from "./settingsSlice";
@@ -55,6 +55,9 @@ export interface BedGridUpdate {
  */
 export type BedGridResult = "ok" | "unchanged" | "missing" | "invalid" | "sizeLocked" | FreeBedRefusal;
 
+/** "tooLarge" / "budget": the write was refused. "budgetOver": it was done, the bed is now over its byte budget. */
+export type FreeBedNoticeReason = FreeBedRefusal | "budgetOver";
+
 /**
  * Bed fields only setBedGrid changes: updateBed drops them. addBed accepts them
  * (garden files carry them) and sanitises them with sanitizeBedGrid.
@@ -69,6 +72,12 @@ type GridField = "layout" | "cellSizeCm" | "gridUpdatedAt";
 export interface GardenSlice {
   gardens: Garden[];
   activeGardenId: string | null;
+  /**
+   * Not persisted: the last bed write a free bed's limits stopped or flagged
+   * (design plant-counts §4.2). A new object per event; useFreeBedNotice shows
+   * it as a toast, so the callers of the actions need no result.
+   */
+  freeBedNotice: { reason: FreeBedNoticeReason } | null;
   addGarden: (name: string) => string;
   deleteGarden: (id: string) => void;
   setActiveGarden: (id: string | null) => void;
@@ -103,11 +112,12 @@ export interface GardenSlice {
    * Copies a garden (beds with growing and planned crops, and by default its
    * map with the bed placements remapped). `siteCopied` is false when the
    * garden had no map, `withSite` is false, or the copy would cross a map
-   * size limit (the copy then has no map, never a partial one).
+   * size limit (the copy then has no map, never a partial one). `refused`:
+   * the free beds of the copy would cross their byte budget (nothing is written).
    */
-  duplicateGarden: (gardenId: string, opts?: { withSite?: boolean }) => { id: string; siteCopied: boolean };
-  /** The copy is placed beside the original on the map when the original is placed. */
-  duplicateBed: (gardenId: string, bedId: string) => void;
+  duplicateGarden: (gardenId: string, opts?: { withSite?: boolean }) => { id: string; siteCopied: boolean; refused: boolean };
+  /** The copy is placed beside the original on the map when the original is placed. False when nothing was copied. */
+  duplicateBed: (gardenId: string, bedId: string) => boolean;
   /**
    * Undo for deleteBed: puts the bed (same id) back at its old position, and
    * its map placement (captured before the delete) when the bed has none.
@@ -278,23 +288,42 @@ function withoutPlacement(site: SiteLayer | undefined, bedId: string): SiteLayer
 }
 
 export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = (set, get) => {
-  /** Applies `fn` to one bed of one garden and stamps the garden. */
+  /**
+   * Applies `fn` to one bed of one garden and stamps the garden. A write that
+   * grows a free bed past its byte budget (design plant-counts §4.2) is refused;
+   * with `overBudget: "warn"` it is done and flagged: actions that record what
+   * happened (planted, cleared, undone) must never be blocked.
+   */
   // A bed that `fn` returns unchanged leaves the garden (and its updatedAt) and the state untouched.
-  const updateBedIn = (gardenId: string, bedId: string, fn: (bed: Bed, garden: Garden, now: string, gardens: Garden[]) => Bed) =>
+  const updateBedIn = (
+    gardenId: string,
+    bedId: string,
+    fn: (bed: Bed, garden: Garden, now: string, gardens: Garden[]) => Bed | FreeBedRefusal,
+    overBudget: "refuse" | "warn" = "refuse",
+  ) =>
     set((state) => {
       const now = new Date().toISOString();
       let changed = false;
+      const notice: { reason?: FreeBedNoticeReason } = {};
       const gardens = state.gardens.map((g) => {
         if (g.id !== gardenId) return g;
         const beds = g.beds.map((b) => {
           if (b.id !== bedId) return b;
           const next = fn(b, g, now, state.gardens);
-          if (next !== b) changed = true;
+          if (next === b) return b;
+          const refusal = typeof next === "string" ? next : freeBedRefusal(b, next, state.gardens);
+          if (typeof next === "string" || (refusal && overBudget === "refuse")) {
+            notice.reason = refusal ?? undefined;
+            return b;
+          }
+          if (refusal) notice.reason = "budgetOver";
+          changed = true;
           return next;
         });
         return changed ? { ...g, beds, updatedAt: now } : g;
       });
-      return changed ? { gardens } : state;
+      if (!changed && !notice.reason) return state;
+      return { gardens: changed ? gardens : state.gardens, freeBedNotice: notice.reason ? { reason: notice.reason } : state.freeBedNotice };
     });
 
   /** Normalises gardens put back from a snapshot, and maps archives of them. */
@@ -308,6 +337,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
   return {
     gardens: [],
     activeGardenId: null,
+    freeBedNotice: null,
 
     addGarden: (name) => {
       const id = genId();
@@ -352,12 +382,12 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         void _p; void _s; void _id; void _l; void _cs; void _gu;
         const requested: Bed = { ...b, ...fields };
         // Checked before sanitising, which would turn a free bed above its cap into a classic one.
-        if (freeBedRefusal(b, requested, gardens)) return b;
+        const refusal = freeBedRefusal(b, requested, gardens);
+        if (refusal) return refusal;
         const merged = sanitizeBedGrid(requested);
         const resized = "width" in fields || "height" in fields || "paths" in fields;
         const plantings = resized ? fitToBed(merged, b.plantings, now) : b.plantings;
-        const next = "cells" in updates ? handOverCells(g, { ...merged, plantings }, cells, now) : withPlantings(merged, plantings);
-        return freeBedRefusal(b, next, gardens) ? b : next;
+        return "cells" in updates ? handOverCells(g, { ...merged, plantings }, cells, now) : withPlantings(merged, plantings);
       }),
 
     setBedGrid: (gardenId, bedId, grid, now = new Date().toISOString()) => {
@@ -500,6 +530,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
     duplicateGarden: (gardenId, opts) => {
       const id = genId();
       let siteCopied = false;
+      let refused = false;
       set((state) => {
         const source = state.gardens.find((g) => g.id === gardenId);
         if (!source) return state;
@@ -520,6 +551,11 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
           createdAt: now,
           updatedAt: now,
         };
+        const reason = freeBedCopyRefusal(clone.beds, state.gardens);
+        if (reason) {
+          refused = true;
+          return { freeBedNotice: { reason } };
+        }
         if (site && site.version === 1 && opts?.withSite !== false) {
           const copy = cloneSite(site, bedIdMap, now);
           // The action re-checks the caps itself (canCloneSite is only the UI's pre-check).
@@ -530,32 +566,36 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         }
         return { gardens: [...state.gardens, clone], activeGardenId: id };
       });
-      return { id, siteCopied };
+      return { id, siteCopied, refused };
     },
 
-    duplicateBed: (gardenId, bedId) =>
-      set((state) => ({
-        gardens: state.gardens.map((g) => {
-          if (g.id !== gardenId) return g;
-          const source = g.beds.find((b) => b.id === bedId);
-          if (!source) return g;
-          const now = new Date().toISOString();
-          const clone = cloneBed(source, { id: genId(), name: `${source.name} (copy)`, y: g.beds.length }, now);
-          const next: Garden = { ...g, beds: [...g.beds, clone], updatedAt: now };
-          // Placed beside the original (same y and rotation) when the original is placed and the map has room.
-          const placed = g.site?.version === 1 ? g.site.objects.find((o) => o.id === bedObjectId(source.id)) : undefined;
-          if (g.site && placed) {
-            const fp = bedFootprintCm(source, state.gridCellSizeCm ?? 30);
-            const copy: SiteBedObject = {
-              id: bedObjectId(clone.id), kind: "bed", bedId: clone.id, x: clampCoord(placed.x + fp.widthCm + AISLE_CM), y: placed.y,
-              rotationDeg: placed.rotationDeg, z: placed.z, updatedAt: now,
-            };
-            const site: SiteLayer = { ...g.site, objects: [...g.site.objects, copy] };
-            if (!exceedsLimits(g.site, site, state.gardens)) next.site = site;
-          }
-          return next;
-        }),
-      })),
+    duplicateBed: (gardenId, bedId) => {
+      let done = false;
+      set((state) => {
+        const garden = state.gardens.find((g) => g.id === gardenId);
+        const source = garden?.beds.find((b) => b.id === bedId);
+        if (!garden || !source) return state;
+        const now = new Date().toISOString();
+        const clone = cloneBed(source, { id: genId(), name: `${source.name} (copy)`, y: garden.beds.length }, now);
+        const reason = freeBedCopyRefusal([clone], state.gardens);
+        if (reason) return { freeBedNotice: { reason } };
+        const next: Garden = { ...garden, beds: [...garden.beds, clone], updatedAt: now };
+        // Placed beside the original (same y and rotation) when the original is placed and the map has room.
+        const placed = garden.site?.version === 1 ? garden.site.objects.find((o) => o.id === bedObjectId(source.id)) : undefined;
+        if (garden.site && placed) {
+          const fp = bedFootprintCm(source, state.gridCellSizeCm ?? 30);
+          const copy: SiteBedObject = {
+            id: bedObjectId(clone.id), kind: "bed", bedId: clone.id, x: clampCoord(placed.x + fp.widthCm + AISLE_CM), y: placed.y,
+            rotationDeg: placed.rotationDeg, z: placed.z, updatedAt: now,
+          };
+          const site: SiteLayer = { ...garden.site, objects: [...garden.site.objects, copy] };
+          if (!exceedsLimits(garden.site, site, state.gardens)) next.site = site;
+        }
+        done = true;
+        return { gardens: state.gardens.map((g) => (g === garden ? next : g)) };
+      });
+      return done;
+    },
 
     restoreBed: (gardenId, bed, index, placement) =>
       set((state) => {
@@ -586,7 +626,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
       }),
 
     setBedPlantings: (gardenId, bedId, plantings) =>
-      updateBedIn(gardenId, bedId, (b) => withPlantings(b, resolveDoubleClaims(fitToBed(b, plantings)))),
+      updateBedIn(gardenId, bedId, (b) => withPlantings(b, resolveDoubleClaims(fitToBed(b, plantings))), "warn"),
 
     addPlanting: (gardenId, bedId, plan, opts) => {
       let created: string | null = null;
@@ -682,7 +722,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         const skipped: Planting = { ...plan, status: "cleared", clearedDate, updatedAt: now };
         delete skipped.plantedDate;
         return withPlantings(b, b.plantings.map((p) => (p === plan ? skipped : p)));
-      }),
+      }, "warn"),
 
     setPlanTasksDismissed: (entries, dismissed) =>
       set((state) => {
@@ -735,7 +775,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         if (!r) return b;
         promoted = r.promotedId;
         return withPlantings(b, resolveDoubleClaims(r.plantings));
-      });
+      }, "warn");
       return promoted;
     },
 
@@ -744,7 +784,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         const today = toISODate();
         const plantings = clearInPlantings(b.plantings, id, clampToToday(date, today), keys ? planKeys(b, keys) : undefined, today, now);
         return plantings ? withPlantings(b, plantings) : b;
-      }),
+      }, "warn"),
 
     clearBed: (gardenId, bedId, date) =>
       updateBedIn(gardenId, bedId, (b, _g, now) => {

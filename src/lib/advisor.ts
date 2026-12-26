@@ -1,3 +1,4 @@
+import { hasRoomFor } from "@/lib/freeBeds";
 import type { Plant } from "@/types/plant";
 import type { EnvironmentType } from "@/types/garden";
 import { addDays, addWeeks } from "date-fns";
@@ -212,6 +213,8 @@ export interface AgendaBedContext extends AgendaBed {
   frostProtectionWeeks: number;
   /** Free cells now; a full bed offers nothing to sow or plant *now*. Unknown = not checked. */
   freeCells?: number;
+  /** Free beds only: the free ground, which must hold one plant at the crop's spacing. */
+  freeAreaCm2?: number;
   /** Crops standing in the bed: no second sowing of the same crop is suggested there now. */
   plantIds?: string[];
 }
@@ -232,11 +235,12 @@ export function getGardenSowingAgenda(
   if (beds.length === 0) return getSowingAgenda(plants, lastFrostDate, { ...opts, includeIndoor: true });
   const now = new Map<string, PlantableNow>();
   const soon = new Map<string, PlantableSoon>();
+  const plantById = new Map(plants.map((p) => [p.id, p]));
   for (const bed of beds) {
     const agenda = getSowingAgenda(plants, lastFrostDate, { ...opts, frostProtectionWeeks: bed.frostProtectionWeeks, environmentType: bed.environmentType });
     for (const item of agenda.now) {
       // "Now" needs room now, and not the same crop again where it still stands.
-      if (bed.freeCells === 0 || bed.plantIds?.includes(item.plantId)) continue;
+      if (!hasRoomFor(bed, plantById.get(item.plantId)) || bed.plantIds?.includes(item.plantId)) continue;
       const key = `${item.plantId}|${item.action}`;
       const ref = { id: bed.id, name: bed.name, date: item.until };
       const hit = now.get(key);

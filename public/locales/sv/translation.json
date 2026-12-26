@@ -669,7 +669,13 @@
     },
     "largeBedConfirm_one": "Bädden har {{cells}} ruta och kan visas långsamt. Visa ändå?",
     "largeBedConfirm_other": "Bädden har {{cells}} rutor och kan visas långsamt. Visa ändå?",
-    "largeBedShow": "Visa bädd"
+    "largeBedShow": "Visa bädd",
+    "free": {
+      "tooLarge": "En fri bädd får vara högst {{area}}.",
+      "budget": "Inte sparat: lagringsutrymmet för fria bäddar är fullt. Korta anteckningar eller röj gamla grödor.",
+      "budgetOver": "Sparat, men lagringsutrymmet för fria bäddar är fullt. Korta anteckningar eller röj gamla grödor.",
+      "viewOnly": "Den här fria bädden kan tills vidare bara visas här."
+    }
   },
   "plants": {
     "title": "Växter",

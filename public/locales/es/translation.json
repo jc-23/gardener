@@ -697,7 +697,13 @@
     "largeBedConfirm_one": "Este bancal tiene {{cells}} casilla y puede tardar en mostrarse. ¿Mostrarlo de todos modos?",
     "largeBedConfirm_many": "Este bancal tiene {{cells}} casillas y puede tardar en mostrarse. ¿Mostrarlo de todos modos?",
     "largeBedConfirm_other": "Este bancal tiene {{cells}} casillas y puede tardar en mostrarse. ¿Mostrarlo de todos modos?",
-    "largeBedShow": "Mostrar bancal"
+    "largeBedShow": "Mostrar bancal",
+    "free": {
+      "tooLarge": "Un bancal libre puede medir como máximo {{area}}.",
+      "budget": "No se ha guardado: el espacio para los bancales libres está lleno. Acorta las notas o retira cultivos antiguos.",
+      "budgetOver": "Guardado, pero el espacio para los bancales libres está lleno. Acorta las notas o retira cultivos antiguos.",
+      "viewOnly": "Por ahora, este bancal libre solo se puede ver aquí."
+    }
   },
   "plants": {
     "title": "Plantas",

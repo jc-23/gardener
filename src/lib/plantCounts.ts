@@ -13,10 +13,12 @@
 import type { Bed, BedLayout, CellKey, CellPlanting, Garden, GrownAs, PlantCount, Planting } from "@/types/garden";
 import type { Plant } from "@/types/plant";
 
-/** Limits of the grid model (§9); lib/plantings.ts LIMITS includes them. */
 /** The global cell size of a new metric installation (Settings), in cm. */
 export const DEFAULT_METRIC_GRID_CM = 30;
+/** The usual grid of a free bed, in cm. */
+export const DEFAULT_FREE_GRID_CM = 10;
 
+/** Limits of the grid model (§9); lib/plantings.ts LIMITS includes them. */
 export const GRID_LIMITS = {
   /** Cell side in cm, the Settings range. */
   cellSizeMin: 10,
@@ -361,6 +363,16 @@ export function freeBedRefusal(before: Bed | undefined, after: Bed, gardens: rea
     let others = 0;
     for (const g of gardens) for (const b of g.beds) if (b.id !== after.id) others += own(b);
     if (others + next > GRID_LIMITS.freeBedsBytes) return "budget";
+  }
+  return null;
+}
+
+/** Why adding copies of `beds` to `gardens` is refused (the caps of freeBedRefusal over all copies together), or null. */
+export function freeBedCopyRefusal(beds: readonly Bed[], gardens: readonly Garden[]): FreeBedRefusal | null {
+  const all = [...gardens, { beds } as Garden];
+  for (const bed of beds) {
+    const reason = freeBedRefusal(undefined, bed, all);
+    if (reason) return reason;
   }
   return null;
 }

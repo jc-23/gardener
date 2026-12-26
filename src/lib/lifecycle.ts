@@ -247,6 +247,8 @@ export interface SeasonBed {
   /** The bed still exists in the garden (it can be opened in the planner). */
   live: boolean;
   crops: SeasonCrop[];
+  /** The bed's grid, to show its crops' cells as an area in a free bed. */
+  grid?: Pick<Bed, "layout" | "cellSizeCm">;
 }
 
 export interface SeasonEntry {
@@ -291,7 +293,7 @@ export function gardenSeasonsList(garden: Garden, archives: SeasonArchive[], ctx
       const e = entry(season);
       let sb = e.beds.find((b) => b.bedId === bed.id && !b.fromArchive);
       if (!sb) {
-        sb = { bedId: bed.id, name: bed.name, fromArchive: false, live: true, crops: [] };
+        sb = { bedId: bed.id, name: bed.name, fromArchive: false, live: true, crops: [], ...(bed.layout && { grid: { layout: bed.layout, cellSizeCm: bed.cellSizeCm } }) };
         e.beds.push(sb);
       }
       addCrop(sb, p.plantId, p.cells.length);

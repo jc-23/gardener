@@ -3,6 +3,7 @@ import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { getGardenSowingAgenda, type AgendaBedContext } from "@/lib/advisor";
+import { bedRoom } from "@/lib/freeBeds";
 import { getFrostProtectionWeeks } from "@/types/garden";
 
 /**
@@ -21,7 +22,7 @@ export function useSowingAgenda() {
       name: gardens.length > 1 ? `${g.name} · ${b.name}` : b.name,
       environmentType: b.environmentType ?? "outdoor_bed",
       frostProtectionWeeks: getFrostProtectionWeeks(b),
-      freeCells: b.width * b.height - new Set(b.paths ?? []).size - b.cells.length,
+      ...bedRoom(b),
       plantIds: [...new Set(b.cells.map((c) => c.plantId))],
     }))),
     [gardens],

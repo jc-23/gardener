@@ -669,7 +669,13 @@
     },
     "largeBedConfirm_one": "Dieses Beet hat {{cells}} Feld und wird eventuell langsam angezeigt. Trotzdem anzeigen?",
     "largeBedConfirm_other": "Dieses Beet hat {{cells}} Felder und wird eventuell langsam angezeigt. Trotzdem anzeigen?",
-    "largeBedShow": "Beet anzeigen"
+    "largeBedShow": "Beet anzeigen",
+    "free": {
+      "tooLarge": "Ein Freiformbeet darf höchstens {{area}} groß sein.",
+      "budget": "Nicht gespeichert: Der Speicherplatz für Freiformbeete ist voll. Kürze Notizen oder räume alte Kulturen ab.",
+      "budgetOver": "Gespeichert, aber der Speicherplatz für Freiformbeete ist voll. Kürze Notizen oder räume alte Kulturen ab.",
+      "viewOnly": "Dieses Freiformbeet lässt sich hier vorerst nur ansehen."
+    }
   },
   "plants": {
     "title": "Pflanzen",

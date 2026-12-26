@@ -697,7 +697,13 @@
     "largeBedConfirm_one": "Cette planche a {{cells}} case et peut être lente à afficher. L’afficher quand même ?",
     "largeBedConfirm_many": "Cette planche a {{cells}} cases et peut être lente à afficher. L’afficher quand même ?",
     "largeBedConfirm_other": "Cette planche a {{cells}} cases et peut être lente à afficher. L’afficher quand même ?",
-    "largeBedShow": "Afficher la planche"
+    "largeBedShow": "Afficher la planche",
+    "free": {
+      "tooLarge": "Une planche libre peut mesurer au plus {{area}}.",
+      "budget": "Non enregistré : l’espace réservé aux planches libres est plein. Raccourcissez les notes ou retirez d’anciennes cultures.",
+      "budgetOver": "Enregistré, mais l’espace réservé aux planches libres est plein. Raccourcissez les notes ou retirez d’anciennes cultures.",
+      "viewOnly": "Pour l’instant, cette planche libre peut seulement être consultée ici."
+    }
   },
   "plants": {
     "title": "Plantes",
