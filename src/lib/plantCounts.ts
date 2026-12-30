@@ -243,25 +243,40 @@ export function freezeClearedDensity(p: Planting, plant: Plant | undefined, bed:
 /**
  * The bed `next` with freezeClearedDensity applied to the plantings, in both layers, that
  * this change cleared: cleared in `next` but not in `prev` under the same id, or a new id
- * on keys a not-cleared planting of the same crop held in `prev` (a split-off part).
- * History cleared before keeps its stored form. Returns `next` itself when nothing changes.
+ * on keys a not-cleared planting of the same crop held in `prev` (a split-off part or a
+ * handed-over `~c-` block). History cleared before keeps its stored form, and skipped plans
+ * (cleared without a planting day, like occupancy's isSkippedPlan) never grew and are left
+ * alone. `plants` is called only when something is to be frozen. Returns `next` itself when
+ * nothing changes.
+ *
+ * Limitation: only this build's store actions freeze. A clear or handover that arrives in a
+ * sync merge from an older build stays without a count and reads by the history rule.
  */
 export function freezeNewlyCleared(
   prev: Pick<Bed, "plantings" | "intercrops">,
   next: Bed,
-  plantMap: ReadonlyMap<string, Plant>,
+  plants: () => ReadonlyMap<string, Plant>,
   gridCellSizeCm: number,
 ): Bed {
+  if (bedLayout(next) !== "squares") return next;
+  let plantMap: ReadonlyMap<string, Plant> | undefined;
+  const candidate = (p: Planting) => p.status === "cleared" && !effectiveCount(p) && !(!p.plantedDate && p.plannedDate);
   const layer = (before: readonly Planting[] | undefined, after: Planting[] | undefined): Planting[] | undefined => {
-    if (!after?.some((p) => p.status === "cleared" && !p.count)) return after;
+    if (!after?.some(candidate)) return after;
     const byId = new Map((before ?? []).map((p) => [p.id, p]));
     const live = (before ?? []).filter((p) => p.status !== "cleared");
     let changed = false;
     const out = after.map((p) => {
-      if (p.status !== "cleared" || p.count) return p;
+      if (!candidate(p)) return p;
       const old = byId.get(p.id);
-      const fresh = old ? old.status !== "cleared" : live.some((o) => o.plantId === p.plantId && o.cells.some((k) => p.cells.includes(k)));
+      let fresh: boolean;
+      if (old) fresh = old.status !== "cleared";
+      else {
+        const keys = new Set(p.cells);
+        fresh = live.some((o) => o.plantId === p.plantId && o.cells.some((k) => keys.has(k)));
+      }
       if (!fresh) return p;
+      plantMap ??= plants();
       const frozen = freezeClearedDensity(p, plantMap.get(p.plantId), next, gridCellSizeCm);
       if (frozen !== p) changed = true;
       return frozen;

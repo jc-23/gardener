@@ -424,7 +424,7 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
           const changedBed = fn(b, g, now, state.gardens);
           if (changedBed === b) return b;
           // Every clear path in a bed action ends here: what it cleared keeps its square density.
-          const next = freezeNewlyCleared(b, changedBed, plantMapOf(state.customPlants ?? []), state.gridCellSizeCm ?? DEFAULT_METRIC_GRID_CM);
+          const next = freezeNewlyCleared(b, changedBed, () => plantMapOf(state.customPlants ?? []), state.gridCellSizeCm ?? DEFAULT_METRIC_GRID_CM);
           const refusal = freeBedRefusal(b, next, state.gardens);
           if (refusal && budget === "refuse") {
             pendingNotice = refusal;
@@ -1210,13 +1210,14 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         return {
           gardens: state.gardens.map((g) => {
             if (g.id !== gardenId) return g;
-            const plantMap = plantMapOf(state.customPlants ?? []);
+            let plantMap: Map<string, Plant> | undefined;
+            const plants = () => (plantMap ??= plantMapOf(state.customPlants ?? []));
             const cm = state.gridCellSizeCm ?? DEFAULT_METRIC_GRID_CM;
             return {
               ...ended,
               beds: ended.beds.map((b) => {
                 const before = garden.beds.find((x) => x.id === b.id);
-                const frozen = before ? freezeNewlyCleared(before, b, plantMap, cm) : b;
+                const frozen = before ? freezeNewlyCleared(before, b, plants, cm) : b;
                 return withPlantings(frozen, frozen.plantings);
               }),
             };

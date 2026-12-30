@@ -151,6 +151,43 @@ describe("clearing freezes the square density (§3.6)", () => {
     expect(total(history.bed())).toBe(2);
   });
 
+  it("an invalid count (a stale plantId) is replaced by the frozen density", () => {
+    const { store, gid, bid, lettuceOf } = setup({ count: { plants: 9, cells: 1, plantId: "carrot" } });
+    store.getState().clearPlanting(gid, bid, "let", "2026-07-01");
+    expect(lettuceOf().count).toEqual({ plants: 4, cells: 1, plantId: "lettuce" });
+  });
+
+  it("freezes in the intercrop layer too", () => {
+    const { store, gid, bid, bed } = setup();
+    const ic = planting({ id: "ic", plantId: "lettuce", cells: ["2-0"], plantedDate: "2026-04-01" });
+    store.getState().setBedPlantings(gid, bid, bed().plantings, [ic]);
+    store.getState().clearPlanting(gid, bid, "ic", "2026-07-01");
+    expect(bed().intercrops?.find((p) => p.id === "ic")).toMatchObject({ status: "cleared", count: { plants: 4, cells: 1 } });
+  });
+
+  it("freezes a handed-over (~c-) block and an occupant cleared by promoting a plan", () => {
+    const handed = setup();
+    const tomato = planting({ id: "tom", plantId: "tomato", cells: ["1-0"], plantedDate: "2026-06-01", updatedAt: "2026-06-01T00:00:00.000Z" });
+    handed.store.getState().setBedPlantings(handed.gid, handed.bid, [...handed.bed().plantings, tomato]);
+    const block = handed.bed().plantings.find((p) => p.id.startsWith("let~c-"))!;
+    expect(block).toMatchObject({ status: "cleared", cells: ["1-0"], count: { plants: 4, cells: 1 } });
+
+    const promoted = setup();
+    const plan = planting({ id: "plan", plantId: "tomato", cells: ["1-0"], status: "planned", plannedDate: "2026-06-01" });
+    promoted.store.getState().setBedPlantings(promoted.gid, promoted.bid, [...promoted.bed().plantings, plan]);
+    promoted.store.getState().promotePlanting(promoted.gid, promoted.bid, "plan", "2026-06-01");
+    const occupant = promoted.bed().plantings.find((p) => p.plantId === "lettuce" && p.status === "cleared")!;
+    expect(occupant).toMatchObject({ cells: ["1-0"], count: { plants: 4, cells: 1 } });
+    expect(total(promoted.bed())).toBe(8);
+  });
+
+  it("never freezes a skipped plan: it never grew", () => {
+    const { store, gid, bid, lettuceOf } = setup({ status: "planned", plannedDate: "2026-05-01", plantedDate: undefined });
+    store.getState().skipPlanting(gid, bid, "let", "2026-05-02");
+    expect(lettuceOf()).toMatchObject({ status: "cleared", plannedDate: "2026-05-01" });
+    expect(lettuceOf().count).toBeUndefined();
+  });
+
   it("freezeClearedDensity changes nothing outside square beds", () => {
     const p = planting({ plantId: "lettuce", cells: keys(2), status: "cleared" });
     expect(freezeClearedDensity(p, plant("lettuce"), classic, 30)).toBe(p);
