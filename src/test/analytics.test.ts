@@ -220,6 +220,17 @@ describe("gardenAnalytics: planned vs actual", () => {
     expect(a2.season(2026).plantings[0].actualKg).toBeCloseTo(0.15, 6);
   });
 
+  it("a custom annual without harvest timing stands in every season until cleared, as in occupancy", () => {
+    const untimed: Plant = { ...plantMap.get("lettuce")!, id: "custom-untimed", harvestDaysMin: 0, harvestDaysMax: 0 };
+    const c = ctx({ plantMap: new Map([...plantMap, [untimed.id, untimed]]) });
+    const crop = growing(untimed.id, ["0-0"], "2024-04-01", { id: "untimed" });
+    const hv = [harvest("b1", untimed.id, "2026-06-01", 300)];
+    const a2 = gardenAnalytics(garden([bed("b1", [crop])]), hv, c);
+    expect(a2.seasons).toEqual([2026, 2025, 2024]);
+    expect(a2.attribution.get(hv[0].id)).toBe("untimed");
+    expect(a2.season(2026).totals.actualKg).toBeCloseTo(0.3, 6);
+  });
+
   it("south of the equator a March harvest belongs to the season that began the July before", () => {
     const a2 = gardenAnalytics(garden([bed("b1", [])]), [harvest("b1", "tomato", "2027-03-01", 1000)], ctx({ locationLat: -35, today: D("2027-04-01") }));
     expect(a2.seasons).toEqual([2026]);

@@ -101,8 +101,8 @@ export function isSkippedPlan(p: Planting): boolean {
   return p.status === "cleared" && !p.plantedDate && !!p.plannedDate;
 }
 
-/** Perennials and crops without a harvest window stand until cleared. */
-function isOpenEnded(plant: Plant): boolean {
+/** Perennials and crops without a harvest window (no timing, or a year or more) stand until cleared. Shared with analytics. */
+export function isOpenEnded(plant: Plant): boolean {
   return isPerennial(plant) || !harvestTiming(plant);
 }
 
