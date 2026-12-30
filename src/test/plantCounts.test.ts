@@ -55,6 +55,36 @@ describe("defaultPerSquare (§3.4 table)", () => {
     expect(defaultPerSquare(undefined, 30)).toBe(1);
     expect(defaultPerSquare({ spacingCm: 0 }, 30)).toBe(1);
   });
+
+  it("prefers a positive squareSpacingCm and falls back to spacingCm otherwise", () => {
+    expect(defaultPerSquare({ spacingCm: 30, squareSpacingCm: 15 }, 30)).toBe(4);
+    expect(defaultPerSquare({ spacingCm: 10, squareSpacingCm: 0 }, 30)).toBe(9);
+    expect(defaultPerSquare({ spacingCm: 10, squareSpacingCm: -5 }, 30)).toBe(9);
+  });
+
+  it("gives 1, never NaN, for non-numeric spacings from an unsanitised import", () => {
+    const bad = (raw: Record<string, unknown>) => raw as unknown as Pick<Plant, "spacingCm" | "squareSpacingCm">;
+    expect(defaultPerSquare(bad({ spacingCm: "abc" }), 30)).toBe(1);
+    expect(defaultPerSquare(bad({ spacingCm: 10, squareSpacingCm: "x" }), 30)).toBe(9);
+    expect(defaultPerSquare(bad({ spacingCm: "10", squareSpacingCm: "x" }), 30)).toBe(1);
+    expect(defaultPerSquare({ spacingCm: 10 }, Number.NaN)).toBe(1);
+  });
+
+  it("keeps history at the plain spacing so past numbers never move (§3.6)", () => {
+    const lettuce = plant("lettuce");
+    expect(lettuce.squareSpacingCm).toBeGreaterThan(0);
+    const old = defaultPerSquare({ spacingCm: lettuce.spacingCm }, 30);
+    expect(defaultPerSquare(lettuce, 30)).toBe(4);
+    expect(defaultPerSquare(lettuce, 30, { history: true })).toBe(old);
+    expect(old).toBe(1);
+    // Through the one counting entry point: a growing or planned lettuce square gets 4,
+    // the same square cleared into history keeps its old count.
+    const growing = planting({ plantId: "lettuce", cells: keys(2) });
+    expect(plantsInPlanting(growing, lettuce, squares(30), 30)).toBe(8);
+    expect(plantsInPlanting({ ...growing, status: "planned" }, lettuce, squares(30), 30)).toBe(8);
+    const cleared = { ...growing, status: "cleared" as const, grownAs: "squares" as const };
+    expect(plantsInPlanting(cleared, lettuce, classic, 30)).toBe(2 * old);
+  });
 });
 
 describe("defaultFreePlants", () => {

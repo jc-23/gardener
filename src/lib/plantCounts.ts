@@ -195,10 +195,21 @@ export function sameDensity(a: PlantCount | undefined, b: PlantCount | undefined
   return a.plantId === b.plantId && a.plants * b.cells === b.plants * a.cells;
 }
 
-/** Plants per square in the square layout when the user set none: an n × n pattern, 1..16. */
-export function defaultPerSquare(plant: Pick<Plant, "spacingCm" | "squareSpacingCm"> | undefined, cellCm: number): number {
-  const spacing = plant?.squareSpacingCm ?? plant?.spacingCm;
-  if (!spacing || spacing < 0) return 1;
+/**
+ * Plants per square in the square layout when the user set none: an n × n pattern, 1..16.
+ * The crop's `squareSpacingCm` (square-foot spacing) wins over `spacingCm` when it is a
+ * positive number. Pass `{ history: true }` for a cleared planting: history keeps the
+ * plain `spacingCm` density it was forecast with, so past numbers never move (design §3.6).
+ */
+export function defaultPerSquare(
+  plant: Pick<Plant, "spacingCm" | "squareSpacingCm"> | undefined,
+  cellCm: number,
+  opts: { history?: boolean } = {},
+): number {
+  const square = opts.history ? undefined : plant?.squareSpacingCm;
+  // Typed checks: custom plants come from imports unsanitised, so a string or 0 must not reach the math.
+  const spacing = typeof square === "number" && square > 0 ? square : plant?.spacingCm;
+  if (typeof spacing !== "number" || !(spacing > 0) || !(cellCm > 0)) return 1;
   // The epsilon keeps exact floors exact (30 / 10 stays 3 despite floating point).
   const n = Math.max(1, Math.floor(cellCm / spacing + 1e-9));
   return Math.min(MAX_PER_SQUARE, n * n);
@@ -313,7 +324,7 @@ function plantsOnKeys(p: Pick<Planting, "status" | "grownAs" | "count" | "plantI
   const layout = plantingLayout(p, bed);
   if (layout === "grid") return keys;
   const cm = bedCellCm(bed, gridCellSizeCm);
-  return layout === "squares" ? keys * defaultPerSquare(plant, cm) : defaultPlants(p, plant, cm, keys);
+  return layout === "squares" ? keys * defaultPerSquare(plant, cm, { history: p.status === "cleared" }) : defaultPlants(p, plant, cm, keys);
 }
 
 /**
@@ -337,7 +348,7 @@ export function plantsPerKey(p: Planting, plant: Plant | undefined, bed: CountBe
   const layout = plantingLayout(p, bed);
   if (layout === "grid") return 1;
   const cm = bedCellCm(bed, gridCellSizeCm);
-  if (layout === "squares") return defaultPerSquare(plant, cm);
+  if (layout === "squares") return defaultPerSquare(plant, cm, { history: p.status === "cleared" });
   return p.cells.length > 0 ? defaultPlants(p, plant, cm) / p.cells.length : 0;
 }
 
