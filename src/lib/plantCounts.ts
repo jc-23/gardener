@@ -215,6 +215,65 @@ export function defaultPerSquare(
   return Math.min(MAX_PER_SQUARE, n * n);
 }
 
+/**
+ * Whether a planting's square default follows the history rule (defaultPerSquare `history`):
+ * cleared without a count of its own. A planting cleared by this build carries its frozen
+ * density as a count (freezeClearedDensity), so only older history reads this way.
+ */
+export function readsAsHistory(p: Pick<Planting, "status" | "count" | "plantId">): boolean {
+  return p.status === "cleared" && !effectiveCount(p);
+}
+
+/**
+ * A planting cleared just now keeps the density it showed while growing. In a square bed
+ * the default of a crop with a `squareSpacingCm` differs between growing and history
+ * (defaultPerSquare `history`), so clearing writes that default as a count
+ * (`{ plants, cells: 1 }`, through sanitizeCount). Anything else is returned unchanged:
+ * not cleared, a count already set, another layout, or the same default either way.
+ */
+export function freezeClearedDensity(p: Planting, plant: Plant | undefined, bed: CountBed, gridCellSizeCm: number): Planting {
+  if (p.status !== "cleared" || effectiveCount(p) || plantingLayout(p, bed) !== "squares") return p;
+  const cm = bedCellCm(bed, gridCellSizeCm);
+  const plants = defaultPerSquare(plant, cm);
+  if (plants === defaultPerSquare(plant, cm, { history: true })) return p;
+  const count = sanitizeCount({ plants, cells: 1, plantId: p.plantId }, p.plantId);
+  return count ? { ...p, count } : p;
+}
+
+/**
+ * The bed `next` with freezeClearedDensity applied to the plantings, in both layers, that
+ * this change cleared: cleared in `next` but not in `prev` under the same id, or a new id
+ * on keys a not-cleared planting of the same crop held in `prev` (a split-off part).
+ * History cleared before keeps its stored form. Returns `next` itself when nothing changes.
+ */
+export function freezeNewlyCleared(
+  prev: Pick<Bed, "plantings" | "intercrops">,
+  next: Bed,
+  plantMap: ReadonlyMap<string, Plant>,
+  gridCellSizeCm: number,
+): Bed {
+  const layer = (before: readonly Planting[] | undefined, after: Planting[] | undefined): Planting[] | undefined => {
+    if (!after?.some((p) => p.status === "cleared" && !p.count)) return after;
+    const byId = new Map((before ?? []).map((p) => [p.id, p]));
+    const live = (before ?? []).filter((p) => p.status !== "cleared");
+    let changed = false;
+    const out = after.map((p) => {
+      if (p.status !== "cleared" || p.count) return p;
+      const old = byId.get(p.id);
+      const fresh = old ? old.status !== "cleared" : live.some((o) => o.plantId === p.plantId && o.cells.some((k) => p.cells.includes(k)));
+      if (!fresh) return p;
+      const frozen = freezeClearedDensity(p, plantMap.get(p.plantId), next, gridCellSizeCm);
+      if (frozen !== p) changed = true;
+      return frozen;
+    });
+    return changed ? out : after;
+  };
+  const plantings = layer(prev.plantings, next.plantings);
+  const intercrops = layer(prev.intercrops, next.intercrops);
+  if (plantings === next.plantings && intercrops === next.intercrops) return next;
+  return { ...next, plantings: plantings ?? next.plantings, ...(intercrops ? { intercrops } : {}) };
+}
+
 /** Plants of a free-layout planting when the user set none: stations at the crop's spacing. */
 export function defaultFreePlants(keys: number, plant: Pick<Plant, "spacingCm" | "rowSpacingCm"> | undefined, cellCm: number): number {
   if (!plant || !(plant.spacingCm > 0)) return 1;
@@ -324,7 +383,7 @@ function plantsOnKeys(p: Pick<Planting, "status" | "grownAs" | "count" | "plantI
   const layout = plantingLayout(p, bed);
   if (layout === "grid") return keys;
   const cm = bedCellCm(bed, gridCellSizeCm);
-  return layout === "squares" ? keys * defaultPerSquare(plant, cm, { history: p.status === "cleared" }) : defaultPlants(p, plant, cm, keys);
+  return layout === "squares" ? keys * defaultPerSquare(plant, cm, { history: readsAsHistory(p) }) : defaultPlants(p, plant, cm, keys);
 }
 
 /**
@@ -348,7 +407,7 @@ export function plantsPerKey(p: Planting, plant: Plant | undefined, bed: CountBe
   const layout = plantingLayout(p, bed);
   if (layout === "grid") return 1;
   const cm = bedCellCm(bed, gridCellSizeCm);
-  if (layout === "squares") return defaultPerSquare(plant, cm, { history: p.status === "cleared" });
+  if (layout === "squares") return defaultPerSquare(plant, cm, { history: readsAsHistory(p) });
   return p.cells.length > 0 ? defaultPlants(p, plant, cm) / p.cells.length : 0;
 }
 

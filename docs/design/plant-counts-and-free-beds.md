@@ -177,7 +177,7 @@ export function plantingLayout(p: Planting, bed: Pick<Bed, "layout">): GrownAs;
 /** Plants per square in the square layout when the user set none: an n × n pattern, 1..16. */
 export function defaultPerSquare(plant: Plant | undefined, cellCm: number, opts?: { history?: boolean }): number;
 // min(16, max(1, floor(cellCm / spacing + 1e-9))²), spacing = squareSpacingCm > 0 (not with history) else spacingCm;
-// unknown plant or no positive spacing → 1. Cleared plantings pass history: true.
+// unknown plant or no positive spacing → 1. History cleared without a count passes history: true (readsAsHistory).
 
 /** Plants of a free-layout planting when the user set none: stations at the crop's spacing. */
 export function defaultFreePlants(keys: number, plant: Plant | undefined, cellCm: number): number;
@@ -219,7 +219,7 @@ Defaults for the 71 crops of the catalog (since the flowers of #188) at 1 ft (30
 | 4 | garlic, dill, chives, leek, turnip, crimson clover, stock, sweet pea; with `squareSpacingCm` 15: lettuce, chard, kohlrabi, pak choi, French marigold, signet marigold |
 | 1 | the other 47, including parsley, basil, strawberry, the other flowers and every crop wider than a square |
 
-At 30 cm the table is the same. The perfect squares (1, 4, 9, 16) are the classic SFG pattern and can be drawn as dots in the square (§7.2). The SFG books list higher numbers for some crops (lettuce 4, parsley 4, onion 16), because their spacing is tighter than the in-row spacing in `plants.json`. Q1 (§14) kept the formula as the fallback; since #191 a crop may carry an optional `squareSpacingCm` (square-foot spacing, used only in square beds) that wins over `spacingCm` there. It changes the default of growing and planned plantings without a count. Cleared plantings keep the `spacingCm` density they were forecast with (`defaultPerSquare(…, { history: true })`), so past numbers do not move (§3.6).
+At 30 cm the table is the same. The perfect squares (1, 4, 9, 16) are the classic SFG pattern and can be drawn as dots in the square (§7.2). The SFG books list higher numbers for some crops (lettuce 4, parsley 4, onion 16), because their spacing is tighter than the in-row spacing in `plants.json`. Q1 (§14) kept the formula as the fallback; since #191 a crop may carry an optional `squareSpacingCm` (square-foot spacing, used only in square beds) that wins over `spacingCm` there. It changes the default of growing and planned plantings without a count. Clearing freezes the density: every clear path of the store (clear a planting or part of it, clear the bed, end the season, skip a plan, cells handed over) goes through `updateBedIn` or `endSeason`, which call `freezeNewlyCleared`; a square-bed planting cleared without a count whose default differs between the two rules gets that default as a count `{ plants, cells: 1 }` (`freezeClearedDensity`, through `sanitizeCount`). Only older history, cleared without a count (`readsAsHistory`), reads by the `spacingCm` rule (`defaultPerSquare(…, { history: true })`), counts and the inspector's per-square fact alike, so past numbers do not move (§3.6).
 
 Free beds: garlic in a 120 × 20 cm row (24 keys of 10 cm) gives `round(2400 / 450) = 5` stations; a squash in 90 × 180 cm gives 1. The area rule is orientation-free and predictable, but it undercounts a single row narrower than the row spacing (jc-23's garlic row has 12 plants at his spacing). The user corrects the number once and the density keeps it when the row grows. Hence the row direction (Q4, below).
 

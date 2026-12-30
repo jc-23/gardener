@@ -17,7 +17,8 @@ import { PlantInfoPanel } from "./PlantInfoPanel";
 import { PlantCountField } from "./PlantCountField";
 import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
-import { bedCellCm, bedLayout, isSquareFootprint, defaultPerSquare, plantsInPlanting } from "@/lib/plantCounts";
+import { bedCellCm, bedLayout, isSquareFootprint, defaultPerSquare, plantsInPlanting, readsAsHistory } from "@/lib/plantCounts";
+import { findPlanting } from "@/lib/layers";
 import { usePlantingSize } from "./usePlantingSize";
 import { varietyPlaceholder } from "@/data/varietyExamples";
 import { isHarvested } from "@/lib/season";
@@ -69,16 +70,21 @@ export const CellInspector = memo(function CellInspector(props: Props) {
   return <PlanInspector {...props} />;
 });
 
-/** The crop's default per square in a square bed (PlantInfoPanel's "Per square" fact), else undefined. */
-function usePerSquareFact(bed: Bed, plant: Plant | undefined): number | undefined {
+/**
+ * The crop's default per square in a square bed (PlantInfoPanel's "Per square" fact), else undefined.
+ * Older history (cleared without a count) reads by the history rule, like its counts (plantCounts readsAsHistory).
+ */
+function usePerSquareFact(bed: Bed, plant: Plant | undefined, cell: CellPlanting | undefined): number | undefined {
   const { gridCellSizeCm } = useStore(useShallow((s) => ({ gridCellSizeCm: s.gridCellSizeCm })));
-  return plant && bedLayout(bed) === "squares" ? defaultPerSquare(plant, bedCellCm(bed, gridCellSizeCm)) : undefined;
+  if (!plant || bedLayout(bed) !== "squares") return undefined;
+  const planting = cell?.plantingId ? findPlanting(bed, cell.plantingId)?.planting : undefined;
+  return defaultPerSquare(plant, bedCellCm(bed, gridCellSizeCm), { history: planting ? readsAsHistory(planting) : false });
 }
 
 /** A planned, past or empty cell: header, the timeline, the plant facts. */
 function PlanInspector({ bed, cellX, cellY, cell, plant, timeline, frostProtectionWeeks, onClose, hideHeader = false, intercrops, freeEditor }: Props) {
   const { t } = useTranslation();
-  const perSquare = usePerSquareFact(bed, plant);
+  const perSquare = usePerSquareFact(bed, plant, cell);
   const getPlantName = usePlantName();
   const name = plant ? getPlantName(plant.id) : t("planner.plan.cellTitle");
   return (
@@ -131,7 +137,7 @@ function GrowingInspector({
   const planting = cell.plantingId !== undefined ? bed.plantings.find((p) => p.id === cell.plantingId && p.status === "growing") : undefined;
   const footprint = planting && isSquareFootprint(bed, planting) ? planting : undefined;
   const countPerSquareHintId = useId();
-  const perSquare = usePerSquareFact(bed, plant);
+  const perSquare = usePerSquareFact(bed, plant, cell);
   const plantingSize = usePlantingSize();
   const { gridCellSizeCm, updatePlanting } = useStore(useShallow((s) => ({ gridCellSizeCm: s.gridCellSizeCm, updatePlanting: s.updatePlanting })));
   // Free beds: the planting's size and plants (its count, else the stations at the crop's spacing, design §3.4).

@@ -7,7 +7,7 @@ import {
   resolveDoubleClaims, sameFields, sanitizeBedGrid, sanitizeCells, splitPlanting, withFewerKeys, withPlantings, type CropFields,
 } from "@/lib/plantings";
 import {
-  apportion, bedCellCm, bedLayout, centreKeys, countAtRowWidth, effectiveCount, freeBedRefusal, isGrownAs, intercropPlants, isRowDirection, isSquareFootprint, metresToCells, plantsInPlanting, rowShape, usableKeyCount, sanitizeCellSize, withCount, type FreeBedRefusal,
+  apportion, bedCellCm, bedLayout, centreKeys, countAtRowWidth, effectiveCount, freeBedRefusal, freezeNewlyCleared, isGrownAs, intercropPlants, isRowDirection, isSquareFootprint, metresToCells, plantsInPlanting, rowShape, usableKeyCount, sanitizeCellSize, withCount, type FreeBedRefusal,
 } from "@/lib/plantCounts";
 import { plantMapOf } from "@/lib/plantCatalog";
 import { FREE_PLANTING_KEYS, isRectangle, splitIntoRects, rectKeys } from "@/lib/freeBeds";
@@ -421,8 +421,10 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         if (g.id !== gardenId) return g;
         const beds = g.beds.map((b) => {
           if (b.id !== bedId) return b;
-          const next = fn(b, g, now, state.gardens);
-          if (next === b) return b;
+          const changedBed = fn(b, g, now, state.gardens);
+          if (changedBed === b) return b;
+          // Every clear path in a bed action ends here: what it cleared keeps its square density.
+          const next = freezeNewlyCleared(b, changedBed, plantMapOf(state.customPlants ?? []), state.gridCellSizeCm ?? DEFAULT_METRIC_GRID_CM);
           const refusal = freeBedRefusal(b, next, state.gardens);
           if (refusal && budget === "refuse") {
             pendingNotice = refusal;
@@ -1206,7 +1208,19 @@ export const createGardenSlice: StateCreator<SliceState, [], [], GardenSlice> = 
         const current = seasonOf(new Date(), state.locationLat ?? null);
         const ended = endGardenSeason(garden, clearIds, clampToToday(date, today), today, current, now);
         return {
-          gardens: state.gardens.map((g) => (g.id === gardenId ? { ...ended, beds: ended.beds.map((b) => withPlantings(b, b.plantings)) } : g)),
+          gardens: state.gardens.map((g) => {
+            if (g.id !== gardenId) return g;
+            const plantMap = plantMapOf(state.customPlants ?? []);
+            const cm = state.gridCellSizeCm ?? DEFAULT_METRIC_GRID_CM;
+            return {
+              ...ended,
+              beds: ended.beds.map((b) => {
+                const before = garden.beds.find((x) => x.id === b.id);
+                const frozen = before ? freezeNewlyCleared(before, b, plantMap, cm) : b;
+                return withPlantings(frozen, frozen.plantings);
+              }),
+            };
+          }),
         };
       }),
 
