@@ -1173,6 +1173,13 @@
     "addSeeds": "Lägg till fröer",
     "logHarvest": "Registrera skörd",
     "editCustom": "Redigera egen växt",
+    "editCatalog": "Anpassa växt",
+    "resetToCatalog": "Återställ till katalogen",
+    "resetAction": "Återställ",
+    "resetConfirm": "Återställa ”{{name}}” till katalogens värden? Dina ändringar av växten går förlorade.",
+    "resetDone": "{{name}} har återställts",
+    "adjusted": "Anpassad",
+    "adjustedHint": "Anpassade värden, inte katalogens",
     "saved": "{{name}} har sparats",
     "added": "{{name}} har lagts till",
     "deleted": "{{name}} har tagits bort",
@@ -1202,7 +1209,11 @@
       "categoryChoose": "Välj en kategori …",
       "timingChoose": "Välj tidpunkt …",
       "iconNeutral": "Neutral",
-      "spacing": "Plantavstånd"
+      "timingNone": "Ingen",
+      "rowSpacingHint": "Tomt: plantavstånd + {{value}}",
+      "rowSpacingError": "Ange ett tal större än 0.",
+      "spacing": "Plantavstånd",
+      "squareSpacingHint": "I kvadratbäddar gäller kvadratfotsavståndet {{value}}."
     },
     "detail": {
       "today": "I dag",
