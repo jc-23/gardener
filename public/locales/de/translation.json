@@ -2468,6 +2468,10 @@
     "emptyTitle": "Noch kein Saatgut hinzugefügt",
     "emptyText": "Trage deine Samentüten ein. Dann siehst du, was dir für die Saison fehlt und wann ältere Samen eine Keimprobe brauchen.",
     "filterLabel": "Saatgut filtern",
+    "search": "Saatgut suchen …",
+    "searchLabel": "Saatgut durchsuchen",
+    "noMatchTitle": "Kein Saatgut gefunden",
+    "noMatchText": "Gesucht wird in Pflanze, Sorte, Händler und Notizen.",
     "unitCount": {
       "packets_one": "{{n}} Päckchen",
       "packets_other": "{{n}} Päckchen",

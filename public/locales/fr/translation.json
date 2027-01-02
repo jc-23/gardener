@@ -2596,6 +2596,10 @@
     "emptyTitle": "Aucune semence ajoutée",
     "emptyText": "Notez vos sachets de graines. Vous verrez ce qui manque pour vos planches et quand les vieilles graines ont besoin d’un test de germination.",
     "filterLabel": "Filtrer les semences",
+    "search": "Rechercher des semences…",
+    "searchLabel": "Rechercher des semences",
+    "noMatchTitle": "Aucune semence trouvée",
+    "noMatchText": "La recherche porte sur la plante, la variété, le fournisseur et les notes.",
     "unitCount": {
       "packets_one": "{{n}} sachet",
       "packets_other": "{{n}} sachets",
