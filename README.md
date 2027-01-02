@@ -261,6 +261,9 @@ is single-user sync where every push has to build on the current snapshot:
 - After a reload with unsent changes that state is unknown: every change on either
   side counts as a change on both, so the rules above apply to everything, and a
   deleted entry can come back.
+- A request that timed out after it had reached the server leaves this device
+  without the state it built: an entry deleted here before the next push can
+  then come back.
 - App versions from before this check push without naming their base and can still
   overwrite newer data. Reload the app on every device after an update.
 

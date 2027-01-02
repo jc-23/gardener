@@ -29,6 +29,8 @@ const server = {
   beforePost: null as (() => void | Promise<void>) | null,
   /** The GET answers 500. */
   failGet: false,
+  /** The GET never answers (until its request is aborted). */
+  hangGet: false,
   /** A POST keeps running when its request is aborted (the answer was already on its way). */
   ignoreAbort: false,
 };
@@ -72,10 +74,13 @@ async function edit(change: () => void) {
 const addHarvest = (id: string) => useStore.setState((s) => ({ harvests: [...s.harvests, harvest(id, 1)] }) as never);
 
 beforeEach(() => {
-  Object.assign(server, { data: {}, revision: 0, savedAt: null, revisions: true, clock: 0, posts: [], bases: [], log: [], beforePost: null, failGet: false, ignoreAbort: false });
+  Object.assign(server, { data: {}, revision: 0, savedAt: null, revisions: true, clock: 0, posts: [], bases: [], log: [], beforePost: null, failGet: false, hangGet: false, ignoreAbort: false });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     if (String(input).endsWith("/api/health")) return json({ status: "ok" });
-    if (init.method !== "POST") return server.failGet ? json({ error: "down" }, 500) : json({ ...server.data, ...state() });
+    if (init.method !== "POST") {
+      if (server.hangGet) await abortOf(init.signal);
+      return server.failGet ? json({ error: "down" }, 500) : json({ ...server.data, ...state() });
+    }
     const waiting = Promise.resolve(server.beforePost?.());
     await (server.ignoreAbort ? waiting : Promise.race([waiting, abortOf(init.signal)]));
     const { base, ...data } = JSON.parse(String(init.body)) as Data & { base?: Base };
@@ -306,6 +311,31 @@ describe("useBackendSync: a push that does not come back", () => {
     act(() => useStore.setState({ backendUrl: "http://backend-b" } as never));
     return { release: () => act(async () => release()) };
   }
+
+  it("a pull after a 409 that ends with its connection reports nothing for it", async () => {
+    const seen: string[] = [];
+    renderHook(() => {
+      const sync = useBackendSync();
+      seen.push(sync.outcome.kind);
+      return sync;
+    });
+    await waitFor(() => expect(seen).toContain("adopted"));
+    server.beforePost = () => {
+      server.beforePost = null;
+      otherDeviceSaves({});
+      server.hangGet = true;
+    };
+    await edit(() => addHarvest("hB"));
+    await waitFor(() => expect(server.posts).toEqual([409]));
+    const before = seen.length;
+    act(() => useStore.setState({ backendUrl: "http://backend-b" } as never));
+    server.hangGet = false;
+    // B merges (another backend's fingerprint) and pushes with the debounce.
+    await waitFor(() => expect(server.log.at(-1)).toMatchObject({ url: "http://backend-b", status: 200 }), { timeout: 4000 });
+    await waitFor(() => expect(seen.at(-1)).toBe("pushed"));
+    expect(seen.slice(before)).not.toContain("failed");
+    expect(there()).toContain("hB:1");
+  });
 
   it("a connection change during a push releases it: the new connection sends what is pending", async () => {
     await switchDuringPush();

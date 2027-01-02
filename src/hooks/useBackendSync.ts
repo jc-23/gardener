@@ -487,7 +487,8 @@ export function useBackendSync() {
       return result;
     } catch {
       const result: SyncOutcome = { kind: "failed" };
-      setOutcome(result);
+      // Aborted with its connection: the next one reports for itself.
+      if (!signal?.aborted) setOutcome(result);
       return result;
     } finally {
       limit.done();
