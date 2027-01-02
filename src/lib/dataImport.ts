@@ -8,6 +8,7 @@ import type { GardenerExport } from "./dataExport";
 import { LIMITS, mergeGardenStates, normalizeGardens } from "./plantings";
 import { isCellSize } from "./plantCounts";
 import { plantMapOf } from "./plantCatalog";
+import { freezeForPlantChange } from "./spacingFreeze";
 import type { HarvestEntry } from "@/types/harvest";
 import type { SiteImageMime } from "@/types/site";
 import { siteImageRefs } from "./site";
@@ -336,8 +337,11 @@ function importMerge(
   // Archives merge by gardenId+season (local wins, mapped bed ids unioned) and
   // are mapped into the merged gardens.
   // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
+  // Plants that arrive with the backup (an adjusted catalog plant) must not move this
+  // device's history: freeze it before the gardens merge.
+  const local = freezeForPlantChange(current.customPlants, mergedCustomPlants, current.gardens, current.seasonArchives, current.gridCellSizeCm, new Date().toISOString());
   const merged = mergeGardenStates(
-    { gardens: current.gardens, archives: current.seasonArchives },
+    { gardens: local.gardens, archives: local.archives },
     { gardens: data.gardens ?? [], archives: data.seasonArchives ?? [] },
     Date.now(),
     current.gridCellSizeCm,

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import plantsData from "@/data/plants.json";
 import type { Plant } from "@/types/plant";
 import { useStore } from "@/store";
+import { resolvePlant } from "@/lib/plantCatalog";
 
 const builtinPlants: Plant[] = plantsData as Plant[];
 
@@ -11,7 +12,7 @@ export function usePlants(): Plant[] {
     const customIds = new Set(customPlants.map((p) => p.id));
     // Custom plants override built-in ones with the same ID
     const filtered = builtinPlants.filter((p) => !customIds.has(p.id));
-    return [...filtered, ...customPlants];
+    return [...filtered, ...customPlants.map(resolvePlant)];
   }, [customPlants]);
 }
 
@@ -23,7 +24,7 @@ export function usePlant(id: string) {
   const customPlants = useStore((s) => s.customPlants);
   return useMemo(() => {
     const custom = customPlants.find((p) => p.id === id);
-    if (custom) return custom;
+    if (custom) return resolvePlant(custom);
     return builtinPlants.find((p) => p.id === id);
   }, [id, customPlants]);
 }
@@ -35,7 +36,7 @@ function plantMapOf(customPlants: readonly Plant[]): Map<string, Plant> {
   if (plantMapCache?.custom !== customPlants) {
     const map = new Map<string, Plant>();
     for (const p of builtinPlants) map.set(p.id, p);
-    for (const p of customPlants) map.set(p.id, p);
+    for (const p of customPlants) map.set(p.id, resolvePlant(p));
     plantMapCache = { custom: customPlants, map };
   }
   return plantMapCache.map;

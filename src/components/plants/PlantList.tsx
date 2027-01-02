@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Search, Plus, SearchX, ChevronRight } from "lucide-react";
 import { useStore } from "@/store";
-import { useShallow } from "zustand/react/shallow";
 import { usePlants, usePlantMap } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
 import { useSowingAgenda } from "@/hooks/useSowingAgenda";
@@ -11,6 +10,7 @@ import { useVisibleAgendaRows } from "@/components/calendar/PlantableNowList";
 import { PlantCard } from "./PlantCard";
 import { PlantDetail } from "./PlantDetail";
 import { CustomPlantForm } from "./CustomPlantForm";
+import { CatalogPlantForm } from "./CatalogPlantForm";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -20,6 +20,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import type { Plant, PlantCategory } from "@/types/plant";
 import { currentPlantIds } from "@/lib/layers";
+import { catalogPlant } from "@/lib/plantCatalog";
 
 type CategoryFilter = PlantCategory | "all" | "now";
 const categories: CategoryFilter[] = ["all", "now", "vegetable", "fruit", "berry", "herb", "flower"];
@@ -29,7 +30,7 @@ export function PlantList() {
   const plants = usePlants();
   const plantMap = usePlantMap();
   const getPlantName = usePlantName();
-  const { gardens, customPlants } = useStore(useShallow((s) => ({ gardens: s.gardens, customPlants: s.customPlants })));
+  const gardens = useStore((s) => s.gardens);
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -90,7 +91,9 @@ export function PlantList() {
   const openCreate = () => { setEditing(undefined); setFormKey((k) => k + 1); setFormOpen(true); };
   const openEdit = (p: Plant) => { setEditing(p); setFormKey((k) => k + 1); setFormOpen(true); };
 
-  const form = (
+  const form = editing && catalogPlant(editing.id) ? (
+    <CatalogPlantForm key={`${editing.id}-${formKey}`} open={formOpen} plant={editing} onClose={() => setFormOpen(false)} />
+  ) : (
     <CustomPlantForm
       key={`${editing?.id ?? "new"}-${formKey}`}
       open={formOpen}
@@ -107,7 +110,7 @@ export function PlantList() {
           plant={selected}
           onBack={() => openPlant(null)}
           onSelectPlant={openPlant}
-          onEdit={customPlants.some((p) => p.id === selected.id) ? () => openEdit(selected) : undefined}
+          onEdit={() => openEdit(selected)}
         />
         {form}
       </>
@@ -192,7 +195,7 @@ export function PlantList() {
         // Phones: one surface with hairlines (DESIGN_SYSTEM §4, no card per row); wider screens: a tile grid.
         <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none lg:grid-cols-3 2xl:grid-cols-4 dark:divide-white/5 dark:border-white/10 dark:bg-gray-900 sm:dark:bg-transparent">
           {filtered.map((plant) => (
-            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={customPlants.some((p) => p.id === plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
+            <PlantCard key={plant.id} plant={plant} planted={plantedIds.has(plant.id)} custom={!catalogPlant(plant.id)} onOpen={openPlant} hideCategory={category !== "all" && category !== "now"} />
           ))}
         </div>
       )}

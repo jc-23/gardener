@@ -1173,6 +1173,13 @@
     "addSeeds": "Add seeds",
     "logHarvest": "Log harvest",
     "editCustom": "Edit custom plant",
+    "editCatalog": "Adjust plant",
+    "resetToCatalog": "Reset to catalog",
+    "resetAction": "Reset",
+    "resetConfirm": "Reset “{{name}}” to the catalog values? Your changes to this plant are lost.",
+    "resetDone": "{{name}} reset",
+    "adjusted": "Adjusted",
+    "adjustedHint": "Adjusted values, not the catalog's",
     "saved": "{{name}} saved",
     "added": "{{name}} added",
     "deleted": "{{name}} deleted",
@@ -1202,7 +1209,11 @@
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
       "iconNeutral": "Neutral",
-      "spacing": "Plant spacing"
+      "timingNone": "None",
+      "rowSpacingHint": "Empty: plant spacing + {{value}}",
+      "rowSpacingError": "Enter a number above 0.",
+      "spacing": "Plant spacing",
+      "squareSpacingHint": "Square beds use the square-foot spacing of {{value}}."
     },
     "detail": {
       "today": "Today",
