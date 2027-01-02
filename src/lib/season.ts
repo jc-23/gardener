@@ -5,6 +5,7 @@ import { getFrostProtectionWeeks } from "@/types/garden";
 import { toDate } from "@/lib/format";
 import { DEFAULT_METRIC_GRID_CM, intercropPlants, plantsByCrop } from "@/lib/plantCounts";
 import { layeredPlantings } from "@/lib/layers";
+import { catalogPlant } from "@/lib/plantCatalog";
 import { PERENNIAL_IDS } from "@/lib/seedViability";
 
 /**
@@ -91,9 +92,12 @@ const TENDER_DIRECT_SOWN = new Set(["bean", "corn", "sunflower", "nasturtium", "
  * frost date (chard, leek, celery: transplantWeeks 0), winter vegetables and
  * perennial herbs stand a few degrees below zero; rosemary is borderline
  * but survives a light frost. Used by the frost alert and the planting advice.
+ * A catalog plant is judged by its catalog dates: planting tomatoes earlier
+ * (a greenhouse) does not make them hardy.
  */
 export function isFrostSensitive(plant: Pick<Plant, "id" | "harvestDaysMin" | "harvestDaysMax" | "transplantWeeks">): boolean {
-  return (harvestTiming(plant)?.max ?? 0) < 365 && plant.id !== "rosemary" && ((plant.transplantWeeks ?? -1) > 0 || TENDER_DIRECT_SOWN.has(plant.id));
+  const p = catalogPlant(plant.id) ?? plant;
+  return (harvestTiming(p)?.max ?? 0) < 365 && p.id !== "rosemary" && ((p.transplantWeeks ?? -1) > 0 || TENDER_DIRECT_SOWN.has(p.id));
 }
 
 /**

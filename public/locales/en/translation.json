@@ -1171,6 +1171,11 @@
     "addSeeds": "Add seeds",
     "logHarvest": "Log harvest",
     "editCustom": "Edit custom plant",
+    "editCatalog": "Adjust plant",
+    "resetToCatalog": "Catalog values",
+    "resetAction": "Reset",
+    "resetConfirm": "Reset “{{name}}” to the catalog values? Your changes to this plant are lost.",
+    "resetDone": "{{name}} reset",
     "saved": "{{name}} saved",
     "added": "{{name}} added",
     "deleted": "{{name}} deleted",
@@ -1198,6 +1203,9 @@
       "categoryChoose": "Choose a category…",
       "timingChoose": "Choose timing…",
       "iconNeutral": "Neutral",
+      "timingNone": "None",
+      "rowSpacingHint": "Empty: plant spacing + {{value}}",
+      "rowSpacingError": "Enter a number above 0.",
       "spacing": "Plant spacing"
     },
     "detail": {

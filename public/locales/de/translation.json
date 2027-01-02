@@ -1171,6 +1171,11 @@
     "addSeeds": "Saatgut hinzufügen",
     "logHarvest": "Ernte erfassen",
     "editCustom": "Eigene Pflanze bearbeiten",
+    "editCatalog": "Pflanze anpassen",
+    "resetToCatalog": "Katalogwerte",
+    "resetAction": "Zurücksetzen",
+    "resetConfirm": "„{{name}}“ auf die Katalogwerte zurücksetzen? Deine Änderungen an dieser Pflanze gehen verloren.",
+    "resetDone": "{{name}} zurückgesetzt",
     "saved": "{{name}} gespeichert",
     "added": "{{name}} hinzugefügt",
     "deleted": "{{name}} gelöscht",
@@ -1198,6 +1203,9 @@
       "categoryChoose": "Kategorie wählen …",
       "timingChoose": "Zeitpunkt wählen …",
       "iconNeutral": "Neutral",
+      "timingNone": "Keine",
+      "rowSpacingHint": "Leer: Pflanzabstand + {{value}}",
+      "rowSpacingError": "Gib eine Zahl größer als 0 ein.",
       "spacing": "Pflanzabstand"
     },
     "detail": {

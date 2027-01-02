@@ -45,7 +45,7 @@ interface PlantDetailProps {
   onBack: () => void;
   /** Opens another plant (partner chips). */
   onSelectPlant: (id: string) => void;
-  /** Only for custom plants. */
+  /** Opens the edit dialog. */
   onEdit?: () => void;
 }
 

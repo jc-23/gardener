@@ -1217,6 +1217,11 @@
     "addSeeds": "Añadir semillas",
     "logHarvest": "Registrar cosecha",
     "editCustom": "Editar planta propia",
+    "editCatalog": "Ajustar planta",
+    "resetToCatalog": "Valores del catálogo",
+    "resetAction": "Restablecer",
+    "resetConfirm": "¿Restablecer «{{name}}» a los valores del catálogo? Se pierden tus cambios en esta planta.",
+    "resetDone": "{{name}} restablecida",
     "saved": "{{name}} guardada",
     "added": "{{name}} añadida",
     "deleted": "{{name}} eliminada",
@@ -1246,6 +1251,9 @@
       "categoryChoose": "Elige una categoría…",
       "timingChoose": "Elige el momento…",
       "iconNeutral": "Neutro",
+      "timingNone": "Ninguno",
+      "rowSpacingHint": "Vacío: distancia de plantación + {{value}}",
+      "rowSpacingError": "Introduce un número mayor que 0.",
       "spacing": "Distancia de plantación"
     },
     "detail": {

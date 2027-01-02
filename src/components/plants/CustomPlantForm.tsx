@@ -5,7 +5,6 @@ import { useStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { UnitInput } from "@/components/ui/UnitInput";
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -13,9 +12,11 @@ import { useToast } from "@/components/ui/Toast";
 import { PlantIconDisplay } from "@/components/ui/PlantIconDisplay";
 import { useScrollFade } from "@/components/ui/useScrollFade";
 import { usePlantName } from "@/hooks/usePlantName";
-import type { Plant, PlantCategory, SunRequirement, WaterNeed } from "@/types/plant";
+import type { Plant, PlantCategory } from "@/types/plant";
 import { DEFAULT_SOWING, NEUTRAL_ICON, sowingDraftOf, sowingFields, type SowingDraft } from "@/lib/customPlant";
+import { ROW_SPACING_EXTRA_CM, rowSpacingOverride } from "@/lib/catalogEdit";
 import { familiesForCategory, type PlantFamily } from "@/data/plantFamilies";
+import { PlantGrowthFields, harvestOrderWrong, rowSpacingWrong, type GrowthDraft } from "./PlantGrowthFields";
 
 // The icon of a custom plant is the id of a catalogue SVG, so custom plants look
 // like the rest of the catalogue (PlantIconDisplay also still renders old emoji icons).
@@ -35,7 +36,7 @@ interface Props {
  * Category, sun, water and the sowing timing start unset (DESIGN_SYSTEM rule 9:
  * a wrong guess there is a silent data error); Save waits until they are chosen.
  */
-interface Draft {
+interface Draft extends GrowthDraft {
   name: string;
   category: PlantCategory | "";
   /** "" = not set: crop rotation treats the plant as "Sonstige". */
@@ -47,16 +48,11 @@ interface Draft {
   icon: string;
   /** The user picked a symbol: changing the category no longer changes it. */
   iconTouched: boolean;
-  sun: SunRequirement | "";
-  water: WaterNeed | "";
-  spacingCm: number;
-  harvestMin: number;
-  harvestMax: number;
 }
 
 const EMPTY: Draft = {
   name: "", category: "", family: "", sowing: DEFAULT_SOWING, sowModeSet: false, sowTimingSet: { sow: false, indoors: false, transplant: false },
-  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, harvestMin: 0, harvestMax: 0,
+  icon: NEUTRAL_ICON, iconTouched: false, sun: "", water: "", spacingCm: 0, rowSpacingCm: null, harvestMin: 0, harvestMax: 0,
 };
 
 /** Weeks relative to the last frost, as the timing selects offer them. */
@@ -67,7 +63,7 @@ function toDraft(p?: Plant): Draft {
   return {
     name: p.displayName ?? "", category: p.category, family: p.family ?? "", sowing: sowingDraftOf(p),
     sowModeSet: true, sowTimingSet: { sow: true, indoors: true, transplant: true }, icon: p.icon, iconTouched: true, sun: p.sunRequirement, water: p.waterNeed,
-    spacingCm: p.spacingCm, harvestMin: p.harvestDaysMin || 0, harvestMax: p.harvestDaysMax || 0,
+    spacingCm: p.spacingCm, rowSpacingCm: rowSpacingOverride(p), harvestMin: p.harvestDaysMin || 0, harvestMax: p.harvestDaysMax || 0,
   };
 }
 
@@ -92,10 +88,8 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
   const families = familiesForCategory(draft.category);
   // Preserve families saved before the category filter was added.
   const familyOptions = draft.family && !families.includes(draft.family) ? [...families, draft.family] : families;
-  // Only once both are filled: typing "ab" before "bis" is not an error yet.
-  const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
-  const valid = name.length > 0 && !harvestError && draft.spacingCm > 0
+  const valid = name.length > 0 && !harvestOrderWrong(draft) && !rowSpacingWrong(draft) && draft.spacingCm > 0
     && draft.category !== "" && draft.sun !== "" && draft.water !== "" && timingSet;
 
   // Save stays disabled until every required field is set: name what is still open.
@@ -118,7 +112,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
       sunRequirement: draft.sun,
       waterNeed: draft.water,
       spacingCm: draft.spacingCm,
-      rowSpacingCm: draft.spacingCm + 10,
+      rowSpacingCm: draft.rowSpacingCm ?? draft.spacingCm + ROW_SPACING_EXTRA_CM,
       harvestDaysMin: draft.harvestMin,
       harvestDaysMax: draft.harvestMax,
       family: draft.family || undefined,
@@ -268,62 +262,7 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             </div>
           )}
         </div>
-        {/* The two harvest days form a pair with their shared hint; the spacing is a
-            separate figure on its own full row (a half row left an empty column). */}
-        <div className="grid gap-4">
-          <div>
-            <div className="grid grid-cols-2 items-end gap-4">
-              <Input
-                label={t("plants.form.harvestMin")}
-                optional
-                inputMode="numeric"
-                placeholder={t("common.examplePlaceholder", { value: 60 })}
-                value={String(draft.harvestMin || "")}
-                onChange={(e) => patch({ harvestMin: Number(e.target.value.replace(/\D/g, "")) })}
-              />
-              <Input
-                label={t("plants.form.harvestMax")}
-                optional
-                inputMode="numeric"
-                placeholder={t("common.examplePlaceholder", { value: 90 })}
-                value={String(draft.harvestMax || "")}
-                error={harvestError}
-                onChange={(e) => patch({ harvestMax: Number(e.target.value.replace(/\D/g, "")) })}
-              />
-            </div>
-            {!harvestError && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("plants.form.daysAfterSowing")}</p>}
-          </div>
-          <UnitInput
-            label={t("plants.form.spacing")}
-            unit="cm"
-            example={{ metric: 30, imperial: 12 }}
-            value={draft.spacingCm || null}
-            onValueChange={(v) => patch({ spacingCm: v !== null && Number.isFinite(v) && v > 0 ? v : 0 })}
-          />
-        </div>
-        <div>
-          <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.details.sun")}</p>
-          <SegmentedControl
-            fullWidth
-            label={t("plants.details.sun")}
-            value={draft.sun}
-            onChange={(sun) => patch({ sun })}
-            options={(["full", "partial", "shade"] as const).map((s) => ({ value: s, label: t(`plants.sun.${s}`) }))}
-          />
-        </div>
-
-        <div>
-          <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t("plants.details.water")}</p>
-          <SegmentedControl
-            fullWidth
-            label={t("plants.details.water")}
-            value={draft.water}
-            onChange={(water) => patch({ water })}
-            options={(["low", "medium", "high"] as const).map((w) => ({ value: w, label: t(`plants.water.${w}`) }))}
-          />
-        </div>
-
-
+        <PlantGrowthFields draft={draft} onChange={patch} rowSpacingOptional />
       </div>
     </Modal>
   );
