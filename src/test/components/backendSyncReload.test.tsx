@@ -260,10 +260,14 @@ describe("opening the app again", () => {
   });
 
   it("pushes changes that never went out when the server has not moved on", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     useStore.setState({ harvests: [harvest("h1", 777)] } as never);
     await open("pushed");
     expect(server.saves).toBe(1);
     expect(server.data.harvests).toEqual([harvest("h1", 777)]);
+    // Past the 2 s debounce: the push made the state agreed, nothing more goes out.
+    await act(() => vi.advanceTimersByTimeAsync(2100));
+    expect(server.saves).toBe(1);
   });
 
   it("sends nothing when neither side has moved on", async () => {

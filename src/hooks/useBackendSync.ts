@@ -130,7 +130,7 @@ const untouchedPlanTask = (t: Task) => t.source === "plan" && !t.completedDate &
  * backend's snapshot is merged, never adopted over data it has not seen.
  *
  * Open plan tasks nobody edited are generated at start (lib/planTasks.ts
- * syncPlanTasks), before the pull, with titles and dates of the day:
+ * syncPlanTasks), before or after the pull, with titles and dates of the day:
  *  - in "auto" mode every device creates them itself, so they are left out;
  *  - in the other modes none are created at start, but one the user accepted
  *    from the suggestions has the same shape and is a real change. It counts by
