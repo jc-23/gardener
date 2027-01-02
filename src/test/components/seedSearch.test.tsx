@@ -89,4 +89,46 @@ describe("search the seed inventory", () => {
     act(() => useStore.getState().deleteSeed("s2"));
     expect(shown()).toEqual(["Ochsenherz", "Rodelika"]);
   });
+
+  it("a copy saved outside the filter clears it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(filterButton("seeds.testRecommended"));
+    expect(shown()).toEqual(["Nantaise"]);
+    await user.click(screen.getByRole("button", { name: "common.moreActions" }));
+    await user.click(screen.getByRole("menuitem", { name: "common.copy" }));
+    const dialog = screen.getByRole("dialog");
+    const year = within(dialog).getByLabelText(/seeds.year/, { selector: "input" });
+    await user.clear(year);
+    await user.type(year, String(YEAR));
+    await user.click(within(dialog).getByRole("button", { name: "common.save" }));
+    expect(filterButton("common.all")).toBeChecked();
+    expect(screen.getAllByRole("button", { name: /Nantaise/ })).toHaveLength(2);
+  });
+
+  it("an edit that no longer fits the search clears it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(search(), "ochsen");
+    await waitFor(() => expect(shown()).toEqual(["Ochsenherz"]));
+    await user.click(screen.getByRole("button", { name: /Ochsenherz/ }));
+    const dialog = screen.getByRole("dialog");
+    const field = within(dialog).getByLabelText(/planner.variety/, { selector: "input" });
+    await user.clear(field);
+    await user.type(field, "Berner Rose");
+    await user.click(within(dialog).getByRole("button", { name: "common.save" }));
+    expect(search()).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Berner Rose/ })).toBeInTheDocument();
+  });
+
+  it("does not bring the test filter back preselected once its last packet was gone", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(filterButton("seeds.testRecommended"));
+    act(() => useStore.getState().deleteSeed("s2"));
+    act(() => { useStore.getState().addSeed({ plantId: "carrot", variety: "Flakkee", yearAcquired: YEAR - 15, quantity: 1, unit: "packets", source: "shop" }); });
+    expect(filterButton("common.all")).toBeChecked();
+    expect(screen.getByRole("button", { name: /Flakkee/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ochsenherz/ })).toBeInTheDocument();
+  });
 });

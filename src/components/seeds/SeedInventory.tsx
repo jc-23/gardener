@@ -150,9 +150,19 @@ export function SeedInventory() {
   const cropCount = new Set(seeds.map((x) => x.plantId)).size;
   const itemsHint = cropCount !== seeds.length ? t("seeds.itemsCrops", { count: cropCount }) : undefined;
   // Search first; the filter and its counts then work on what the search left.
-  const matched = rows.filter((r) => matchesSeedSearch(r.seed, getPlantName(r.seed.plantId), search));
-  const matchedTests = matched.filter((r) => r.viability.status === "testRecommended");
-  // Without any test left the filter is hidden, so it must not keep the list empty.
+  const matched = useMemo(
+    () => rows.filter((r) => matchesSeedSearch(r.seed, getPlantName(r.seed.plantId), search)),
+    [rows, search, getPlantName],
+  );
+  const matchedTests = useMemo(() => matched.filter((r) => r.viability.status === "testRecommended"), [matched]);
+  // Without any test left the filter is hidden: fall back to "All", so a packet added later
+  // that needs a test does not bring the filter back preselected and the list narrowed.
+  // Adjusted while rendering (React's "state from a changed value" pattern), not in an effect.
+  const [seenTestCount, setSeenTestCount] = useState(testCount);
+  if (testCount !== seenTestCount) {
+    setSeenTestCount(testCount);
+    if (testCount === 0) setFilter("all");
+  }
   const shown = filter === "test" && testCount > 0 ? matchedTests : matched;
   const totalCost = seeds.reduce((s, seed) => s + (seed.cost ?? 0), 0);
 
@@ -185,10 +195,11 @@ export function SeedInventory() {
       toast(t("seeds.updated"), "success");
     } else {
       addSeed(fields);
-      // A new entry outside the search would look as if it had not been saved.
-      if (!matchesSeedSearch(fields, getPlantName(fields.plantId), query)) clearSearch();
       toast(t("seeds.added"), "success");
     }
+    // A saved entry hidden by the search or the filter would look as if it had not been saved.
+    if (!matchesSeedSearch(fields, getPlantName(fields.plantId), query)) clearSearch();
+    if (seedViability(plantMap.get(fields.plantId), fields.yearAcquired, CURRENT_YEAR).status !== "testRecommended") setFilter("all");
     setDialogOpen(false);
   };
 
