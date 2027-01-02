@@ -277,27 +277,29 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
         restored = union.restored;
       }
     } else {
-      let mine = { gardens: localGardens, archives: localArchives };
+      // Plants that arrive with the merge (an adjusted catalog plant from the other device)
+      // must not move this device's history: freeze it first, on this device's own
+      // gardens and archives only. The other device froze its history when it changed
+      // the plant. A garden the freeze changed gets a new updatedAt, so the settle
+      // below counts it as changed here and leaves it to the two-way merge.
+      let mine = freezeForPlantChange(
+        (state.customPlants ?? []) as Plant[], (updates.customPlants ?? state.customPlants ?? []) as Plant[],
+        localGardens, localArchives, state.gridCellSizeCm as number, new Date().toISOString(),
+      );
       let theirs: { gardens: Garden[] | undefined; archives: SeasonArchive[] | undefined } = { gardens: remoteGardens, archives: remoteArchives };
       // Not for a snapshot from an older writer: a bed without intercrops there is no deletion.
       if (base && remoteGardens && remoteArchives && Array.isArray(base.gardens) && Array.isArray(base.seasonArchives) && writerKnowsIntercrops(data)) {
         const remote = normalizeGardens(remoteGardens as Garden[], remoteArchives as SeasonArchive[]);
-        const gardens = settleOneSided(base.gardens as Garden[], localGardens, remote.gardens, idOf);
-        const archives = settleOneSided(base.seasonArchives as SeasonArchive[], localArchives, remote.archives, archiveKey);
+        const gardens = settleOneSided(base.gardens as Garden[], mine.gardens, remote.gardens, idOf);
+        const archives = settleOneSided(base.seasonArchives as SeasonArchive[], mine.archives, remote.archives, archiveKey);
         mine = { gardens: gardens.local, archives: archives.local };
         theirs = { gardens: gardens.remote, archives: archives.remote };
       }
       // Gardens on both sides merge per planting (mergeGarden); archives merge
       // by gardenId-season and are mapped into the merged gardens.
       // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
-      // Plants that arrive with the merge (an adjusted catalog plant from the other device)
-      // must not move this device's history: freeze it before the gardens merge.
-      const local = freezeForPlantChange(
-        (state.customPlants ?? []) as Plant[], (updates.customPlants ?? state.customPlants ?? []) as Plant[],
-        mine.gardens, mine.archives, state.gridCellSizeCm as number, new Date().toISOString(),
-      );
       normalized = mergeGardenStates(
-        { gardens: local.gardens, archives: local.archives },
+        mine,
         theirs,
         Date.now(),
         state.gridCellSizeCm as number,

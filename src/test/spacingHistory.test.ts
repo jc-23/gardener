@@ -148,6 +148,41 @@ describe("merges that bring an adjusted plant keep this device's history", () =>
     expect(numbers()).toEqual(before);
   });
 
+  it("a sync merge with a base: the other device's history is not frozen with this device's plants", async () => {
+    const { applySnapshot } = await import("@/hooks/useBackendSync");
+    const { useStore } = await import("@/store");
+    useStore.setState({ customPlants: [], gardens: [], seasonArchives: [], gridCellSizeCm: 30 });
+    const s = useStore.getState();
+    const gid = s.addGarden("G");
+    s.addBed(gid, { name: "S", x: 0, y: 0, width: 4, height: 4, environmentType: "outdoor_bed", layout: "squares", cellSizeCm: 30 });
+    const mine = useStore.getState().gardens;
+    const base = { customPlants: [], gardens: mine, seasonArchives: [] };
+    // The other device adjusted carrot and cleared a carrot planting under the new spacing.
+    const theirs = mine.map((g) => ({
+      ...g, updatedAt: "2027-02-01T00:00:00.000Z",
+      beds: g.beds.map((b) => ({ ...b, plantings: [planting({ id: "r1", cells: ["0-0", "1-0"], updatedAt: "2027-02-01T00:00:00.000Z" })] })),
+    }));
+    const bed = theirs[0].beds[0];
+    const onTheirSide = plantsInPlanting(bed.plantings[0], plantMapOf([remoteOverride]).get("carrot"), bed, 30);
+    applySnapshot({ customPlants: [remoteOverride], gardens: theirs, seasonArchives: [], caps: ["intercrops"] }, "merge", base);
+    const st = useStore.getState();
+    const merged = st.gardens[0].beds[0];
+    expect(merged.plantings.map((p) => p.id)).toEqual(["r1"]);
+    expect(merged.plantings[0].count).toBeUndefined();
+    expect(plantsInPlanting(merged.plantings[0], plantMapOf(st.customPlants).get("carrot"), merged, 30)).toBe(onTheirSide);
+  });
+
+  it("a sync merge with a base: history frozen here counts as changed here and stays", async () => {
+    const { applySnapshot } = await import("@/hooks/useBackendSync");
+    const { numbers } = await realStore();
+    const { useStore } = await import("@/store");
+    const before = numbers();
+    const mine = useStore.getState().gardens;
+    applySnapshot({ customPlants: [remoteOverride], gardens: mine, seasonArchives: [], caps: ["intercrops"] }, "merge", { customPlants: [], gardens: mine, seasonArchives: [] });
+    expect(useStore.getState().gardens[0].beds[0].plantings[0].count).toMatchObject({ plantId: "carrot" });
+    expect(numbers()).toEqual(before);
+  });
+
   it("a merge import (importAllData)", async () => {
     const { importAllData } = await import("@/lib/dataImport");
     const { buildExportData } = await import("@/lib/dataExport");
