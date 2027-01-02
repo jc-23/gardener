@@ -1174,10 +1174,12 @@
     "logHarvest": "Ernte erfassen",
     "editCustom": "Eigene Pflanze bearbeiten",
     "editCatalog": "Pflanze anpassen",
-    "resetToCatalog": "Katalogwerte",
+    "resetToCatalog": "Auf Katalog zurücksetzen",
     "resetAction": "Zurücksetzen",
     "resetConfirm": "„{{name}}“ auf die Katalogwerte zurücksetzen? Deine Änderungen an dieser Pflanze gehen verloren.",
     "resetDone": "{{name}} zurückgesetzt",
+    "adjusted": "Angepasst",
+    "adjustedHint": "Angepasste Werte, nicht die des Katalogs",
     "saved": "{{name}} gespeichert",
     "added": "{{name}} hinzugefügt",
     "deleted": "{{name}} gelöscht",
@@ -1210,7 +1212,8 @@
       "timingNone": "Keine",
       "rowSpacingHint": "Leer: Pflanzabstand + {{value}}",
       "rowSpacingError": "Gib eine Zahl größer als 0 ein.",
-      "spacing": "Pflanzabstand"
+      "spacing": "Pflanzabstand",
+      "squareSpacingHint": "In Quadratbeeten gilt der Quadratfuß-Abstand von {{value}}."
     },
     "detail": {
       "today": "Heute",

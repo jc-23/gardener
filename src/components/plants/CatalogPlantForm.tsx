@@ -9,7 +9,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { editCatalogPlant } from "@/lib/catalogEdit";
-import { isHarvested } from "@/lib/season";
+import { catalogPlant } from "@/lib/plantCatalog";
+import { harvestTiming, isHarvested } from "@/lib/season";
 import type { Plant } from "@/types/plant";
 import { PlantGrowthFields, harvestOrderWrong, rowSpacingWrong, type GrowthDraft } from "./PlantGrowthFields";
 
@@ -40,8 +41,8 @@ interface Props {
 export function CatalogPlantForm({ open, onClose, plant }: Props) {
   const { t } = useTranslation();
   const { toast, confirm } = useToast();
-  const { customPlants, addCustomPlant, updateCustomPlant, deleteCustomPlant } = useStore(
-    useShallow((s) => ({ customPlants: s.customPlants, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant })),
+  const { customPlants, unitSystem, addCustomPlant, updateCustomPlant, deleteCustomPlant } = useStore(
+    useShallow((s) => ({ customPlants: s.customPlants, unitSystem: s.unitSystem, addCustomPlant: s.addCustomPlant, updateCustomPlant: s.updateCustomPlant, deleteCustomPlant: s.deleteCustomPlant })),
   );
   const catalogName = t(`plants.catalog.${plant.id}.name`);
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -52,6 +53,9 @@ export function CatalogPlantForm({ open, onClose, plant }: Props) {
   }));
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const edited = customPlants.some((p) => p.id === plant.id);
+  const harvest = isHarvested(plant);
+  // A catalog plant with a harvest window keeps one: clearing the days would drop it everywhere.
+  const harvestRequired = harvest && harvestTiming(catalogPlant(plant.id) ?? plant) !== null;
 
   const weekLabel = (w: number) => (w === 0 ? t("plants.form.atFrost") : w < 0 ? t("plants.form.weeksBefore", { count: -w }) : t("plants.form.weeksAfter", { count: w }));
   const weekOptions = (from: number, to: number, stored: number | null) => {
@@ -65,6 +69,8 @@ export function CatalogPlantForm({ open, onClose, plant }: Props) {
   const missing = [
     !name && t("plants.customName"),
     TIMINGS.every(({ key }) => draft[key] === null) && t("plants.form.sowMode"),
+    harvestRequired && !(draft.harvestMin > 0) && t("plants.form.harvestMin"),
+    harvestRequired && !(draft.harvestMax > 0) && t("plants.form.harvestMax"),
     !(draft.spacingCm > 0) && t("plants.form.spacing"),
     draft.rowSpacingCm === null && t("plants.details.rowSpacing"),
   ].filter((x): x is string => !!x);
@@ -84,7 +90,7 @@ export function CatalogPlantForm({ open, onClose, plant }: Props) {
       sowIndoorsWeeks: draft.sowIndoorsWeeks, sowOutdoorsWeeks: draft.sowOutdoorsWeeks, transplantWeeks: draft.transplantWeeks,
       harvestDaysMin: draft.harvestMin, harvestDaysMax: draft.harvestMax,
       spacingCm: draft.spacingCm, rowSpacingCm: draft.rowSpacingCm, sunRequirement: draft.sun, waterNeed: draft.water,
-    });
+    }, unitSystem);
     if (next) store(next);
     else deleteCustomPlant(plant.id);
     toast(t("plants.saved", { name }), "success");
@@ -139,7 +145,7 @@ export function CatalogPlantForm({ open, onClose, plant }: Props) {
             />
           ))}
         </div>
-        <PlantGrowthFields draft={draft} onChange={patch} harvest={isHarvested(plant)} />
+        <PlantGrowthFields draft={draft} onChange={patch} harvest={harvest} harvestRequired={harvestRequired} squareSpacingCm={plant.squareSpacingCm} />
       </div>
     </Modal>
   );

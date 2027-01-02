@@ -72,6 +72,27 @@ describe("edit a catalog plant", () => {
     expect(stored()).toEqual([imported]);
   });
 
+  it("stores nothing when the shown imperial spacing is retyped", async () => {
+    useStore.setState({ unitSystem: "imperial" });
+    const user = await openEdit("corn");
+    const shown = field("plants.form.spacing").value;
+    await retype(user, "plants.form.spacing", shown);
+    await user.click(save());
+    expect(stored()).toEqual([]);
+  });
+
+  it("keeps the harvest days of a plant that has a harvest window required", async () => {
+    const user = await openEdit("corn");
+    await retype(user, "plants.form.harvestMin", "");
+    expect(save()).toBeDisabled();
+    expect(within(dialog()).getByText(/common\.stillMissing/)).toBeInTheDocument();
+  });
+
+  it("explains that square beds use the square-foot spacing", async () => {
+    await openEdit("lettuce");
+    expect(within(dialog()).getByText("plants.form.squareSpacingHint")).toBeInTheDocument();
+  });
+
   it("asks for a row spacing above zero", async () => {
     const user = await openEdit("corn");
     await retype(user, "plants.details.rowSpacing", "0");
@@ -98,6 +119,17 @@ describe("edit a catalog plant", () => {
     useStore.getState().addCustomPlant({ ...P("corn"), spacingCm: 40 });
     await user.click(await screen.findByRole("button", { name: "common.undo" }));
     expect(stored()).toEqual([mine]);
+  });
+});
+
+describe("plant detail", () => {
+  it("marks an adjusted catalog plant, and only that", () => {
+    useStore.setState({ customPlants: [{ ...P("corn"), spacingCm: 25 }] });
+    const { unmount } = render(<MemoryRouter initialEntries={["/plants?plant=corn"]}><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
+    expect(screen.getByText("plants.adjusted")).toBeInTheDocument();
+    unmount();
+    render(<MemoryRouter initialEntries={["/plants?plant=beet"]}><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
+    expect(screen.queryByText("plants.adjusted")).toBeNull();
   });
 });
 

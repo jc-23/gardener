@@ -32,6 +32,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
+import { catalogPlant } from "@/lib/plantCatalog";
 import { List, ListRow } from "@/components/ui/List";
 import { EnvironmentChip } from "@/components/planner/environment";
 import { useToday } from "@/hooks/useToday";
@@ -199,8 +200,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
   const { formatNumber, formatWeight, formatDate, formatLength, unitSymbol, unitSystem, locale } = useFormat();
   const allPlants = usePlants();
   const getPlantName = usePlantName();
-  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm } = useStore(
-    useShallow((s) => ({ gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm })),
+  const { gardens, harvests, seeds, lastFrostDate, gridCellSizeCm, adjusted } = useStore(
+    useShallow((s) => ({
+      gardens: s.gardens, harvests: s.harvests, seeds: s.seeds, lastFrostDate: s.lastFrostDate, gridCellSizeCm: s.gridCellSizeCm,
+      // A catalog plant the user adjusted (an override with its id in customPlants).
+      adjusted: !!catalogPlant(plant.id) && s.customPlants.some((p) => p.id === plant.id),
+    })),
   );
 
   const frost = useMemo(() => seasonFrost(lastFrostDate), [lastFrostDate]);
@@ -316,7 +321,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
           </>
         }
         title={getPlantName(plant.id)}
-        description={t(`plants.category.${plant.category}`)}
+        description={
+          <>
+            {t(`plants.category.${plant.category}`)}
+            {adjusted && <Badge className="ml-2 align-middle" title={t("plants.adjustedHint")}>{t("plants.adjusted")}</Badge>}
+          </>
+        }
         actions={
           // One action in the header (seeds live in "Dein Bestand"); off-season it steps back to secondary.
           // Without beds the sowing line below carries the "add a bed" link instead.

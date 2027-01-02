@@ -1221,10 +1221,12 @@
     "logHarvest": "Saisir une récolte",
     "editCustom": "Modifier la plante personnalisée",
     "editCatalog": "Ajuster la plante",
-    "resetToCatalog": "Valeurs du catalogue",
+    "resetToCatalog": "Rétablir le catalogue",
     "resetAction": "Rétablir",
     "resetConfirm": "Rétablir les valeurs du catalogue pour « {{name}} » ? Vos modifications de cette plante seront perdues.",
     "resetDone": "{{name}} rétablie",
+    "adjusted": "Ajustée",
+    "adjustedHint": "Valeurs ajustées, pas celles du catalogue",
     "saved": "{{name}} enregistrée",
     "added": "{{name}} ajoutée",
     "deleted": "{{name}} supprimée",
@@ -1259,7 +1261,8 @@
       "timingNone": "Aucun",
       "rowSpacingHint": "Vide : espacement + {{value}}",
       "rowSpacingError": "Saisissez un nombre supérieur à 0.",
-      "spacing": "Espacement"
+      "spacing": "Espacement",
+      "squareSpacingHint": "Par cases, l’espacement au pied carré de {{value}} s’applique."
     },
     "detail": {
       "today": "Aujourd’hui",

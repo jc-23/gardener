@@ -32,10 +32,14 @@ interface Props {
   harvest?: boolean;
   /** An empty row spacing follows the plant spacing (custom plants). */
   rowSpacingOptional?: boolean;
+  /** Both harvest days must be filled (a catalog plant that has a harvest window). */
+  harvestRequired?: boolean;
+  /** The crop's square-foot spacing: square beds use it instead of the plant spacing. */
+  squareSpacingCm?: number;
 }
 
 /** Harvest days, spacing, sun and water: the same in the dialogs for custom and catalog plants. */
-export function PlantGrowthFields({ draft, onChange, harvest = true, rowSpacingOptional = false }: Props) {
+export function PlantGrowthFields({ draft, onChange, harvest = true, rowSpacingOptional = false, harvestRequired = false, squareSpacingCm }: Props) {
   const { t } = useTranslation();
   const { formatLength } = useFormat();
   const harvestError = harvestOrderWrong(draft) ? t("plants.form.harvestError") : undefined;
@@ -49,7 +53,7 @@ export function PlantGrowthFields({ draft, onChange, harvest = true, rowSpacingO
             <div className="grid grid-cols-2 items-end gap-4">
               <Input
                 label={t("plants.form.harvestMin")}
-                optional
+                optional={!harvestRequired}
                 inputMode="numeric"
                 placeholder={t("common.examplePlaceholder", { value: 60 })}
                 value={String(draft.harvestMin || "")}
@@ -57,7 +61,7 @@ export function PlantGrowthFields({ draft, onChange, harvest = true, rowSpacingO
               />
               <Input
                 label={t("plants.form.harvestMax")}
-                optional
+                optional={!harvestRequired}
                 inputMode="numeric"
                 placeholder={t("common.examplePlaceholder", { value: 90 })}
                 value={String(draft.harvestMax || "")}
@@ -75,6 +79,7 @@ export function PlantGrowthFields({ draft, onChange, harvest = true, rowSpacingO
             example={{ metric: 30, imperial: 12 }}
             value={draft.spacingCm || null}
             onValueChange={(v) => onChange({ spacingCm: v !== null && Number.isFinite(v) && v > 0 ? v : 0 })}
+            hint={typeof squareSpacingCm === "number" && squareSpacingCm > 0 ? t("plants.form.squareSpacingHint", { value: formatLength(squareSpacingCm) }) : undefined}
           />
           <UnitInput
             label={t("plants.details.rowSpacing")}
