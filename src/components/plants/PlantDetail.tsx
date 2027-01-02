@@ -324,7 +324,12 @@ export function PlantDetail({ plant, onBack, onSelectPlant, onEdit }: PlantDetai
         description={
           <>
             {t(`plants.category.${plant.category}`)}
-            {adjusted && <Badge className="ml-2 align-middle" title={t("plants.adjustedHint")}>{t("plants.adjusted")}</Badge>}
+            {adjusted && (
+              <>
+                <Badge className="ml-2 align-middle">{t("plants.adjusted")}</Badge>
+                <span className="sr-only">{t("plants.adjustedHint")}</span>
+              </>
+            )}
           </>
         }
         actions={

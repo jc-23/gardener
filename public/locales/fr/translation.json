@@ -1221,7 +1221,7 @@
     "logHarvest": "Saisir une récolte",
     "editCustom": "Modifier la plante personnalisée",
     "editCatalog": "Ajuster la plante",
-    "resetToCatalog": "Rétablir le catalogue",
+    "resetToCatalog": "Rétablir les valeurs du catalogue",
     "resetAction": "Rétablir",
     "resetConfirm": "Rétablir les valeurs du catalogue pour « {{name}} » ? Vos modifications de cette plante seront perdues.",
     "resetDone": "{{name}} rétablie",

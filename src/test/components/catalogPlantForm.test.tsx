@@ -127,6 +127,7 @@ describe("plant detail", () => {
     useStore.setState({ customPlants: [{ ...P("corn"), spacingCm: 25 }] });
     const { unmount } = render(<MemoryRouter initialEntries={["/plants?plant=corn"]}><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
     expect(screen.getByText("plants.adjusted")).toBeInTheDocument();
+    expect(screen.getByText("plants.adjustedHint")).toHaveClass("sr-only");
     unmount();
     render(<MemoryRouter initialEntries={["/plants?plant=beet"]}><ToastProvider><PlantList /></ToastProvider></MemoryRouter>);
     expect(screen.queryByText("plants.adjusted")).toBeNull();

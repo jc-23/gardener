@@ -1221,7 +1221,7 @@
     "logHarvest": "Registrar cosecha",
     "editCustom": "Editar planta propia",
     "editCatalog": "Ajustar planta",
-    "resetToCatalog": "Restablecer el catálogo",
+    "resetToCatalog": "Restablecer a los valores del catálogo",
     "resetAction": "Restablecer",
     "resetConfirm": "¿Restablecer «{{name}}» a los valores del catálogo? Se pierden tus cambios en esta planta.",
     "resetDone": "{{name}} restablecida",
