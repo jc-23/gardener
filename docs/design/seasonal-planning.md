@@ -20,7 +20,7 @@ Status: proposal, revised after review round 3 · Branch base: main + PR #123 + 
   - `hooks/`: `useSowingAgenda`.
   - **Order matters in one place:** `BedCropList` builds its rows from a `Map` keyed by `plantId` in the order of first appearance in `bed.cells`, takes the row's anchor `(x, y)` from the plant's first cell, and then stable-sorts by window start (ties and perennials keep the insertion order). Everything else counts, sums or looks up by key.
 - **Harvest windows** (`lib/season.ts`):
-  - `plantedHarvestWindow(plant, dates, opts)` returns `{start, end, frostCut}` or `null` when `harvestDaysMax >= 365`. For continuous croppers `harvestEnd` caps the window at the autumn frost: a frost-tender one (tomato, pumpkin …) gets `end = max(start, frost)` with `frostCut` always true, so a late planting collapses to its start day; a `FROST_HARDY` one (kale, leek …) keeps its own days when the frost would leave less than `MIN_FROST_WINDOW_DAYS` (14). The 14-day minimum applies to `FROST_HARDY` crops only.
+  - `plantedHarvestWindow(plant, dates, opts)` returns `{start, end, frostCut}` or `null` when `harvestDaysMax >= 365` or the crop has no harvest timing (a custom plant with neither harvest bound; `harvestTiming()` uses one bound for both ends when only one is set). For continuous croppers `harvestEnd` caps the window at the autumn frost: a frost-tender one (tomato, pumpkin …) gets `end = max(start, frost)` with `frostCut` always true, so a late planting collapses to its start day; a `FROST_HARDY` one (kale, leek …) keeps its own days when the frost would leave less than `MIN_FROST_WINDOW_DAYS` (14). The 14-day minimum applies to `FROST_HARDY` crops only.
   - `harvestOpenUntil()` = end + `HARVEST_GRACE_DAYS` (21), or + `FROST_CUT_GRACE_DAYS` (7) when the frost cut the window.
   - `harvestStatus()`, `isPerennial()`, `isFrostSensitive()`, `seasonFrost()`, `estimateFirstFrost()`, `getPhaseWindows()`.
   - `advisor.ts` `autumnPhaseWindows()` is the fallback that `BedCropList` uses for cells without a date.
@@ -210,7 +210,7 @@ export function bedAt(bed: Bed, from: Date, to: Date, ctx): { bed: Bed; status: 
 | planned | `plannedDate` | `expectedEnd` of `plannedDate` | `harvestOpenUntil(window)` |
 | growing with `plantedDate` | `plantedDate` | `max(expectedEnd, today)` | `max(harvestOpenUntil(window), today)` |
 | growing, no date | `seasonStart(season)` when `season` is set (stored at migration), else `garden.createdAt` day | `max(fallbackEnd, today)` where `fallbackEnd` = harvest end of the current season from `getPhaseWindows(...)` / `autumnPhaseWindows(...)`, the same fallback as `BedCropList` | as above |
-| `isPerennial(plant)` or window `null` (`harvestDaysMax >= 365`), not cleared | as above | `null` (open until cleared) | `null` |
+| `isPerennial(plant)` or window `null` (`harvestDaysMax >= 365`, or no harvest timing), not cleared | as above | `null` (open until cleared) | `null` |
 
 - A growing crop never "ends" in the past: until it is cleared it occupies its cells at least through today. Planning next month on top of it is still possible (it ends "today" at the latest), and the crop is flagged.
 - **`clearOverdue`** (info, from `plantingIssues`): a growing planting with `today > harvestOpenUntil(window)` (past the late grace). Message: "Carrots should have been cleared by 12 Sep. Clear them?" with a *Clear* action.

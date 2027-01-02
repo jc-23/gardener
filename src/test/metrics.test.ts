@@ -181,6 +181,19 @@ describe("self-sufficiency", () => {
     expect(withHens.forecastSurplusKg.eggs).toBeCloseTo((1100 - 240) * 0.06);
   });
 
+  it("leaves a crop without harvest timing out of the forecast to date instead of giving NaN", () => {
+    // Late in the season both crops' windows have passed, so the forecast to date holds both.
+    const base = { harvests: [], animalProducts: [], gardens: [garden], animals: [], gridCellSizeCm: 30, householdSize: 2, period: 2026, asOf: new Date(2026, 11, 1) };
+    const before = getSelfSufficiency({ ...base, plants }).forecastToDateKcal!;
+    // The same potato as a custom plant whose harvest days were left empty.
+    const untimed = { ...potato, harvestDaysMin: 0, harvestDaysMax: 0 };
+    expect(harvestWindow(untimed, "2026-05-15", 0, 2026)).toBeNull();
+    const toDate = getSelfSufficiency({ ...base, plants: [untimed, tomato] }).forecastToDateKcal!;
+    expect(Number.isFinite(toDate)).toBe(true);
+    expect(toDate).toBeGreaterThan(0);
+    expect(toDate).toBeLessThan(before);
+  });
+
   it("caps the ratio at 100 %", () => {
     const s = getSelfSufficiency({ harvests: [harvest("potato", "2026-08-01", 1e9)], animalProducts: [], gardens: [], animals: [], plants, gridCellSizeCm: 30, householdSize: 1, period: 2026 });
     expect(s.actualRatio).toBe(1);

@@ -197,6 +197,12 @@ export interface EndSeasonItem {
   harvestEnd?: Date;
 }
 
+/**
+ * Crops that stay when the season ends. Deliberately only perennials: an annual
+ * without harvest timing (a custom plant) has no window to keep open, so ending
+ * the season offers it as "done" and clears it by default, unlike occupancy,
+ * which lets it stand until cleared.
+ */
 function openEnded(plant: Plant): boolean {
   return isPerennial(plant);
 }

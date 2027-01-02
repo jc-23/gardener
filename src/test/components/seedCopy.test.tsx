@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useStore } from "@/store";
@@ -67,6 +67,47 @@ describe("copy a seed entry", () => {
     expect(seeds).toHaveLength(2);
     expect(seeds[0].quantity).toBe(2);
     expect(seeds[1]).toMatchObject({ variety: "Ochsenherz", quantity: 5, shopName: "Bingenheimer" });
+  });
+
+  it("moves the focus to the variety after copying in the edit dialog", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: /Ochsenherz/ }));
+    await user.click(within(dialog()).getByRole("button", { name: "common.copy" }));
+    await waitFor(() => expect(document.activeElement).toBe(field("planner.variety")));
+  });
+
+  it("suggests the shops entered before, most used first, through the shop field's list", async () => {
+    useStore.setState({
+      seeds: [
+        template,
+        { ...template, id: "s2", shopName: "Dreschflegel" },
+        { ...template, id: "s3", shopName: "Dreschflegel" },
+        { ...template, id: "s5", shopName: " dreschflegel " },
+        { ...template, id: "s4", source: "saved", shopName: "Nowhere" },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getAllByRole("button", { name: "common.moreActions" })[0]);
+    await user.click(screen.getByRole("menuitem", { name: "common.copy" }));
+    const shop = field("seeds.shopName");
+    const list = shop.list;
+    expect(list).not.toBeNull();
+    expect(list!.tagName).toBe("DATALIST");
+    expect([...list!.querySelectorAll("option")].map((o) => o.value)).toEqual(["Dreschflegel", "Bingenheimer"]);
+  });
+
+  it("explains the seed year for bought seed but not for saved seed", async () => {
+    useStore.setState({ seeds: [template, { ...template, id: "s2", variety: "Eigene", source: "saved", shopName: undefined }] });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: /Ochsenherz/ }));
+    expect(within(dialog()).getByText("seeds.yearHint")).toBeInTheDocument();
+    await user.click(within(dialog()).getByRole("button", { name: "common.cancel" }));
+    await user.click(screen.getByRole("button", { name: /Eigene/ }));
+    expect(field("seeds.yearHarvested")).toBeInTheDocument();
+    expect(within(dialog()).queryByText("seeds.yearHint")).toBeNull();
   });
 
   it("adds nothing when the copy is cancelled", async () => {
