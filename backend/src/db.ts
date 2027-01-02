@@ -26,7 +26,8 @@ export function closeDb(): void {
 
 /**
  * Numbered schema steps keyed by `PRAGMA user_version` (docs/design/iot.md
- * §5.2). Each step only adds tables, so an older image ignores them. Step n
+ * §5.2). Each step only adds tables or columns with a default, so an older image
+ * ignores them. Step n
  * runs when user_version < n, in one transaction with the version bump.
  */
 const STEPS: ReadonlyArray<string> = [
@@ -86,6 +87,11 @@ const STEPS: ReadonlyArray<string> = [
     liters REAL, outcome TEXT NOT NULL,
     PRIMARY KEY (sid, started)
   ) WITHOUT ROWID;
+  `,
+  // Step 4 (#195): counts the saves, so a push can name the state it builds on. An older
+  // image resets it to 0 with its next save; routes/sync.ts therefore compares savedAt too.
+  `
+  ALTER TABLE state_snapshot ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
   `,
 ];
 

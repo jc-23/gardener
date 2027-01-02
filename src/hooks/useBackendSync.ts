@@ -18,8 +18,8 @@ import type { Task } from "@/types/task";
 /**
  * Sync semantics
  *
- * The backend keeps one snapshot of the whole state, so this is a single-user
- * sync with last-write-wins at snapshot level:
+ * The backend keeps one snapshot of the whole state and counts its saves, so
+ * this is a single-user sync where a push must build on the current snapshot:
  *
  *  - On connect the device pulls first. If it has no unsynced local changes it
  *    adopts the server snapshot wholesale, which is what makes deletions and
@@ -45,6 +45,13 @@ import type { Task } from "@/types/task";
  *
  * Deletions propagate because the server treats each pushed snapshot as
  * authoritative and drops rows the snapshot no longer contains.
+ *
+ * Every push names the server state it builds on (`base`: revision and savedAt
+ * of the last pull or push). When another device has saved since, the server
+ * answers 409 and stores nothing; this device pulls, merges and pushes again, at
+ * most MAX_PUSH_ATTEMPTS times. A backend that sends no revision gets no base
+ * and stores every push. Only one push runs at a time: an edit made meanwhile
+ * goes out right after it, with the base it returned.
  *
  * Every request goes through lib/backendFetch.ts, which adds the sync token
  * entered for this backend URL (Settings → Sync, lib/syncToken.ts). A 401
@@ -88,6 +95,22 @@ export type SyncOutcome =
   | { kind: "merged"; reason: "both-changed" }
   /** too-large: the server refused the snapshot with 413 (backend BODY_LIMITS.sync). */
   | { kind: "failed"; reason?: "too-large" };
+
+/** How often one push is sent while the server keeps answering 409; then it counts as failed until the next edit. */
+const MAX_PUSH_ATTEMPTS = 3;
+
+/** The server state a connection last pulled or pushed: what its next push builds on. */
+interface ServerState {
+  connection: string;
+  revision: number;
+  savedAt: string | null;
+}
+
+/** Null for a backend from before revisions: it gets no base. */
+function serverStateOf(connection: string, answer: { revision?: unknown; savedAt?: unknown }): ServerState | null {
+  if (typeof answer.revision !== "number") return null;
+  return { connection, revision: answer.revision, savedAt: typeof answer.savedAt === "string" ? answer.savedAt : null };
+}
 
 /** The outcome of a push the server answered with an error status (exported for tests). */
 export function failedPush(status: number): SyncOutcome {
@@ -287,6 +310,9 @@ export function useBackendSync() {
   const [syncing, setSyncing] = useState(false);
   const [outcome, setOutcome] = useState<SyncOutcome>({ kind: "idle" });
   const lastPushedRef = useRef<string | null>(null);
+  const serverStateRef = useRef<ServerState | null>(null);
+  /** A push (with its retries after a 409) is under way. */
+  const pushingRef = useRef(false);
   /** UTF-8 size of the last snapshot the server refused with 413, until a push succeeds or the connection changes. */
   const refusedBytesRef = useRef<number | null>(null);
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -294,7 +320,7 @@ export function useBackendSync() {
   const pulledForRef = useRef<string | null>(null);
   /** The connection whose pull is under way. */
   const pullingForRef = useRef<string | null>(null);
-  /** A push was asked for before the pull finished: it runs right after it. */
+  /** A push was asked for before the pull or the running push finished: it runs right after it. */
   const pushWantedRef = useRef(false);
   const pushNowRef = useRef<(() => void) | null>(null);
 
@@ -346,8 +372,14 @@ export function useBackendSync() {
       // Media follow the snapshot once it has been applied (they read the gardens when they run).
       const syncMedia = () => void scheduleMediaAfterPull(backendUrl, serverSavedAt, currentGardens);
 
+      const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
+      const arrived = serverStateOf(key, data);
+      serverStateRef.current = arrived;
+      // Two saves can share a millisecond: once this session knows the revision, it decides too.
+      const sameRevision = !known || !arrived || known.revision === arrived.revision;
+
       // Nothing on the server yet, or we already agree with what is there.
-      if (!serverSavedAt || serverSavedAt === lastSyncedAt) {
+      if (!serverSavedAt || (serverSavedAt === lastSyncedAt && sameRevision)) {
         // Changes made here that never went out (closed before the push, or an
         // adopt that restored intercrops) go out now, not with the next edit.
         if (serverSavedAt && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash) pushWantedRef.current = true;
@@ -361,6 +393,7 @@ export function useBackendSync() {
 
       if (localChanged) {
         applySnapshot(data, "merge");
+        lastPushedRef.current = null; // the server has moved on: the merge goes out even if it equals our last push
         const result = pulled({ kind: "merged", reason: "both-changed" });
         syncMedia();
         return result;
@@ -409,31 +442,66 @@ export function useBackendSync() {
     if (!backendUrl) return;
     refusedBytesRef.current = null; // so may the same one after it was lost
 
+    const connection = new AbortController();
+
     const push = async () => {
       if (isBackendAuthBlocked(backendUrl)) return; // paused until the token changes
-      if (pulledForRef.current !== connectionKeyOf(backendUrl, tokenFor(backendUrl))) {
-        pushWantedRef.current = true; // never before the pull: it runs once the pull has succeeded
+      // Never before the pull, and never two at once: it runs once the pull or the running push is done.
+      if (pulledForRef.current !== connectionKeyOf(backendUrl, tokenFor(backendUrl)) || pushingRef.current) {
+        pushWantedRef.current = true;
         return;
       }
+      pushingRef.current = true;
+      try {
+        let attempts = 0;
+        do {
+          pushWantedRef.current = false;
+          if ((await send()) !== "conflict") {
+            attempts = 0;
+            continue;
+          }
+          if (++attempts >= MAX_PUSH_ATTEMPTS) {
+            setOutcome({ kind: "failed" });
+            break;
+          }
+          if (connection.signal.aborted || (await pullFromBackend()).kind === "failed") break;
+          pushWantedRef.current = true; // what the merge made, on the new base
+        } while (pushWantedRef.current && !connection.signal.aborted);
+      } finally {
+        pushingRef.current = false;
+        // The connection changed meanwhile: what is still to send belongs to the next one.
+        if (connection.signal.aborted && pushWantedRef.current) pushNowRef.current?.();
+      }
+    };
+
+    /** Sends the current state once, unless the server has it already. */
+    const send = async (): Promise<"done" | "conflict"> => {
+      const key = connectionKeyOf(backendUrl, tokenFor(backendUrl));
+      if (isBackendAuthBlocked(backendUrl)) return "done";
       const payload = buildPayload();
       const body = JSON.stringify(payload);
-      if (body === lastPushedRef.current) return;
+      if (body === lastPushedRef.current) return "done";
       const bytes = new TextEncoder().encode(body).length;
-      if (!canRetryPush(bytes, refusedBytesRef.current)) return; // still too large: the outcome stays "too-large"
+      if (!canRetryPush(bytes, refusedBytesRef.current)) return "done"; // still too large: the outcome stays "too-large"
+
+      const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
+      const base = known && { revision: known.revision, savedAt: known.savedAt };
 
       setSyncing(true);
       try {
         const res = await backendFetch(backendUrl, "/api/sync", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body,
+          body: base ? `${body.slice(0, -1)},"base":${JSON.stringify(base)}}` : body,
         });
+        if (res.status === 409) return "conflict";
         if (!res.ok) {
           if (res.status === 413) refusedBytesRef.current = bytes;
           setOutcome(failedPush(res.status));
-          return;
+          return "done";
         }
-        const result = (await res.json()) as { savedAt?: string };
+        const result = (await res.json()) as { savedAt?: string; revision?: number };
+        if (pulledForRef.current === key) serverStateRef.current = serverStateOf(key, result);
         refusedBytesRef.current = null;
         lastPushedRef.current = body;
         if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, syncFingerprint(backendUrl, payload, body));
@@ -444,6 +512,7 @@ export function useBackendSync() {
       } finally {
         setSyncing(false);
       }
+      return "done";
     };
 
     pushNowRef.current = () => void push();
@@ -454,11 +523,12 @@ export function useBackendSync() {
     });
 
     return () => {
+      connection.abort();
       unsubscribe();
       pushNowRef.current = null;
       if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
     };
-  }, [backendUrl, connected]);
+  }, [backendUrl, connected, pullFromBackend]);
 
   return { connected, syncing, outcome, auth, pullFromBackend };
 }
