@@ -90,8 +90,6 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
 
   const name = draft.name.trim();
   const families = familiesForCategory(draft.category);
-  // Preserve families saved before the category filter was added.
-  const familyOptions = draft.family && !families.includes(draft.family) ? [...families, draft.family] : families;
   // Only once both are filled: typing "ab" before "bis" is not an error yet.
   const harvestError = draft.harvestMin > 0 && draft.harvestMax > 0 && draft.harvestMax < draft.harvestMin ? t("plants.form.harvestError") : undefined;
   const timingSet = draft.sowModeSet && (draft.sowing.mode === "direct" ? draft.sowTimingSet.sow : draft.sowTimingSet.indoors && draft.sowTimingSet.transplant);
@@ -213,22 +211,30 @@ export function CustomPlantForm({ open, onClose, plant, onDeleted }: Props) {
             placeholder={t("plants.form.categoryChoose")}
             onChange={(e) => {
               const category = e.target.value as PlantCategory;
-              patch({
-                category,
-                family: draft.family && familiesForCategory(category).includes(draft.family) ? draft.family : "",
-              });
+              patch({ category });
             }}
             options={(["vegetable", "fruit", "berry", "herb", "flower"] as const).map((c) => ({ value: c, label: t(`plants.category.${c}`) }))}
           />
           <Select
             label={t("plants.form.family")}
             optional
-            disabled={!draft.category}
             value={draft.family}
             placeholder={t("plants.form.familyUnknown")}
             onChange={(e) => patch({ family: e.target.value as PlantFamily | "" })}
-            options={familyOptions.map((f) => ({ value: f, label: t(`planner.families.${f}`) }))}
-          />
+          >
+            {families.typical.length > 0 ? (
+              <>
+                <optgroup label={t("plants.form.familyTypical")}>
+                  {families.typical.map((f) => <option key={f} value={f}>{t(`planner.families.${f}`)}</option>)}
+                </optgroup>
+                <optgroup label={t("plants.form.familyOther")}>
+                  {families.other.map((f) => <option key={f} value={f}>{t(`planner.families.${f}`)}</option>)}
+                </optgroup>
+              </>
+            ) : (
+              families.other.map((f) => <option key={f} value={f}>{t(`planner.families.${f}`)}</option>)
+            )}
+          </Select>
         </div>
         <div className="space-y-3">
           <div>

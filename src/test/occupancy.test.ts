@@ -146,6 +146,14 @@ describe("occupancy (§2.2 table)", () => {
     expect(occupancy(cleared(id, ["0-0"], "2025-04-01", "2026-09-01"), b, ctx()).end).toEqual(D("2026-09-01"));
   });
 
+  it("a custom annual without harvest timing is open-ended until cleared", () => {
+    const untimed: Plant = { ...plantMap.get("lettuce")!, id: "custom-untimed", harvestDaysMin: 0, harvestDaysMax: 0 };
+    const c = ctx({ plantMap: new Map([...plantMap, [untimed.id, untimed]]) });
+    const o = occupancy(growing(untimed.id, ["0-0"], "2025-04-01"), b, c);
+    expect(o).toEqual({ start: D("2025-04-01"), end: null, slackEnd: null, harvest: null });
+    expect(occupancy(cleared(untimed.id, ["0-0"], "2025-04-01", "2025-09-01"), b, c).end).toEqual(D("2025-09-01"));
+  });
+
   it("a crop the catalog does not know (deleted custom plant) is open-ended until cleared", () => {
     expect(occupancy(growing("ghost", ["0-0"], "2026-04-01"), b, ctx()).end).toBeNull();
   });
