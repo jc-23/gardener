@@ -69,13 +69,84 @@ beforeEach(() => {
     return json(state());
   }));
   useStore.setState({ gardens: [], harvests: [], tasks: [], seasonArchives: [], lastSyncedAt: null, lastSyncedHash: null, backendUrl: "http://backend-a", planTaskMode: "off", locationName: "" } as never);
-  save({ gardens: [garden], harvests: [harvest("h1", 100), harvest("h2", 100)], tasks: [], settings: { locationName: "" } });
+  save({ gardens: [garden], harvests: [harvest("h1", 100), harvest("h2", 100)], tasks: [], seasonArchives: [], settings: { locationName: "" }, caps: ["intercrops"] });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   useStore.setState({ backendUrl: null } as never);
+});
+
+describe("useBackendSync: the merge after a 409 knows what this device changed", () => {
+  const conflict = async (theirs: Data, mine: () => void, posts = [409, 200]) => {
+    otherDeviceSaves(theirs);
+    await edit(mine);
+    await waitFor(() => expect(server.posts).toEqual(posts));
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const setting = (d: Data) => (d.settings as Data).locationName;
+
+  it("takes the other device's edit of an entry untouched here", async () => {
+    await open();
+    await conflict({ harvests: [harvest("h1", 999), harvest("h2", 100)] }, () => addHarvest("hB"));
+    expect(there()).toEqual(["h1:999", "h2:100", "hB:1"]);
+    expect(here()).toEqual(there());
+  });
+
+  it("deletions stay deleted, from either device", async () => {
+    await open();
+    await conflict({ harvests: [harvest("h2", 100), harvest("hA", 1)] }, () =>
+      useStore.setState((s) => ({ harvests: s.harvests.filter((h) => h.id !== "h2") })));
+    expect(there()).toEqual(["hA:1"]);
+    expect(here()).toEqual(["hA:1"]);
+  });
+
+  it("an entry changed on both keeps this device's version", async () => {
+    await open();
+    await conflict({ harvests: [harvest("h1", 999), harvest("h2", 100)] }, () =>
+      useStore.setState((s) => ({ harvests: s.harvests.map((h) => (h.id === "h1" ? { ...h, weightGrams: 555 } : h)) })));
+    expect(there()).toEqual(["h1:555", "h2:100"]);
+  });
+
+  it("settings: changed here stays, untouched here comes from the server", async () => {
+    await open();
+    await conflict({ settings: { ...(server.data.settings as Data), unitSystem: "imperial" } }, () => useStore.setState({ locationName: "B" }));
+    expect(setting(server.data)).toBe("B");
+    expect((server.data.settings as Data).unitSystem).toBe("imperial");
+    expect(useStore.getState().unitSystem).toBe("imperial");
+    act(() => useStore.getState().setUnitSystem("metric"));
+  });
+
+  it("a garden deleted on the other device stays deleted, an edited one arrives", async () => {
+    save({ gardens: [garden, { ...garden, id: "g2", name: "Second" }] });
+    await open();
+    await conflict({ gardens: [{ ...garden, name: "Renamed" }] }, () => addHarvest("hB"));
+    expect((server.data.gardens as { name: string }[]).map((g) => g.name)).toEqual(["Renamed"]);
+    expect(useStore.getState().gardens.map((g) => g.name)).toEqual(["Renamed"]);
+  });
+
+  it("a snapshot from an older app version deletes no garden", async () => {
+    save({ gardens: [garden, { ...garden, id: "g2", name: "Second" }] });
+    await open();
+    await conflict({ gardens: [garden], caps: undefined }, () => addHarvest("hB"));
+    expect((server.data.gardens as { name: string }[]).map((g) => g.name).sort()).toEqual(["Garden", "Second"]);
+  });
+
+  it("compares with the last push, not with the first pull", async () => {
+    await open();
+    await edit(() => addHarvest("hB"));
+    await waitFor(() => expect(server.posts).toEqual([200]));
+    await conflict({ harvests: [harvest("h1", 100)] }, () => useStore.setState({ locationName: "B" }), [200, 409, 200]);
+    expect(there()).toEqual(["h1:100"]);
+  });
+
+  it("without a hash there is no base: nothing is taken as deleted", async () => {
+    await open();
+    act(() => useStore.setState({ lastSyncedHash: null }));
+    await conflict({ harvests: [harvest("h2", 100)] }, () => addHarvest("hB"));
+    expect(there()).toEqual(["h1:100", "h2:100", "hB:1"]);
+  });
 });
 
 describe("useBackendSync: a push names the state it builds on", () => {

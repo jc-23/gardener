@@ -9,6 +9,7 @@ import { freezeForPlantChange } from "@/lib/spacingFreeze";
 import type { Plant } from "@/types/plant";
 import { dedupeRunEntries } from "@/lib/waterEntries";
 import { hashString } from "@/lib/hash";
+import { sameJson, settleOneSided } from "@/lib/syncMerge";
 import { scheduleMediaAfterPull, scheduleMediaAfterPush } from "@/lib/mediaSync";
 import { backendFetch, HEALTH_PATH, isBackendAuthBlocked, useBackendAuthState, type BackendAuthState } from "@/lib/backendFetch";
 import { subscribeSyncToken, tokenFor, useSyncToken } from "@/lib/syncToken";
@@ -29,6 +30,12 @@ import type { Task } from "@/types/task";
  *    is told the merge was partial. Gardens on both sides merge per planting
  *    (lib/plantings.ts mergeGarden: beds unioned, local bed fields, the newer
  *    planting wins). Season archives have no id and merge by gardenId + season.
+ *  - While the app stays open, that merge has a base: the state this device last
+ *    saw on the server (lib/syncMerge.ts). What was not changed here comes from
+ *    the server, deletions included; "local wins" is left for what both changed.
+ *    The base lives in memory only and counts only for the connection and the
+ *    `lastSyncedHash` it was recorded with; without it (the first pull after a
+ *    reload) the merge is two-way, and a deletion can come back.
  *  - Remote gardens and archives are normalised (lib/plantings.ts) in both
  *    modes: a snapshot from an older client carries cells without plantings.
  *  - After a successful pull or push both sides agree on `savedAt`, which is
@@ -102,14 +109,20 @@ const MAX_PUSH_ATTEMPTS = 3;
 /** The server state a connection last pulled or pushed: what its next push builds on. */
 interface ServerState {
   connection: string;
-  revision: number;
+  revision: number | null;
   savedAt: string | null;
+  /** Its content, the base of the next merge, and the `lastSyncedHash` it belongs to. */
+  content: Record<string, unknown> | null;
+  hash: string | null;
 }
 
-/** Null for a backend from before revisions: it gets no base. */
-function serverStateOf(connection: string, answer: { revision?: unknown; savedAt?: unknown }): ServerState | null {
-  if (typeof answer.revision !== "number") return null;
-  return { connection, revision: answer.revision, savedAt: typeof answer.savedAt === "string" ? answer.savedAt : null };
+/** `revision` is null for a backend from before revisions: it gets no base. */
+function serverStateOf(connection: string, answer: { revision?: unknown; savedAt?: unknown }, content: Record<string, unknown> | null, hash: string | null): ServerState {
+  return {
+    connection, content, hash,
+    revision: typeof answer.revision === "number" ? answer.revision : null,
+    savedAt: typeof answer.savedAt === "string" ? answer.savedAt : null,
+  };
 }
 
 /** The outcome of a push the server answered with an error status (exported for tests). */
@@ -216,6 +229,8 @@ export function unionIntercrops(adopted: Garden[], local: Garden[]): { gardens: 
 }
 
 type Identified = { id: string };
+const idOf = (item: Identified) => item.id;
+const archiveKey = (a: SeasonArchive) => `${a.gardenId}\u0000${a.season}`;
 
 function mergeById(local: Identified[], remote: Identified[]): Identified[] {
   const known = new Set(local.map((item) => item.id));
@@ -226,8 +241,9 @@ function mergeById(local: Identified[], remote: Identified[]): Identified[] {
  * Applies a pulled snapshot (exported for tests). `restored`: an adopt unioned
  * intercrops the snapshot's older writer had dropped, so this device must push
  * them back (the caller then does not treat the adopted state as already pushed).
+ * `base`, for a merge: the state both sides last agreed on (lib/syncMerge.ts).
  */
-export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge"): { restored: boolean } {
+export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge", base: Record<string, unknown> | null = null): { restored: boolean } {
   const state = useStore.getState() as unknown as Record<string, unknown>;
   const updates: Record<string, unknown> = {};
 
@@ -237,7 +253,10 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
     if (!Array.isArray(remote)) continue;
     const local = state[key];
     if (!Array.isArray(local)) continue;
-    const merged = mode === "adopt" ? remote : mergeById(local as Identified[], remote as Identified[]);
+    const sides = { local: local as Identified[], remote: remote as Identified[] };
+    const before = base?.[key];
+    const settled = Array.isArray(before) ? settleOneSided(before as Identified[], sides.local, sides.remote, idOf) : sides;
+    const merged = mode === "adopt" ? remote : mergeById(settled.local, settled.remote);
     // Two devices that logged the same irrigation run: one entry (the older) after the merge.
     updates[key] = key === "waterEntries" ? dedupeRunEntries(merged as Identified[]) : merged;
   }
@@ -258,6 +277,16 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
         restored = union.restored;
       }
     } else {
+      let mine = { gardens: localGardens, archives: localArchives };
+      let theirs: { gardens: Garden[] | undefined; archives: SeasonArchive[] | undefined } = { gardens: remoteGardens, archives: remoteArchives };
+      // Not for a snapshot from an older writer: a bed without intercrops there is no deletion.
+      if (base && remoteGardens && remoteArchives && Array.isArray(base.gardens) && Array.isArray(base.seasonArchives) && writerKnowsIntercrops(data)) {
+        const remote = normalizeGardens(remoteGardens as Garden[], remoteArchives as SeasonArchive[]);
+        const gardens = settleOneSided(base.gardens as Garden[], localGardens, remote.gardens, idOf);
+        const archives = settleOneSided(base.seasonArchives as SeasonArchive[], localArchives, remote.archives, archiveKey);
+        mine = { gardens: gardens.local, archives: archives.local };
+        theirs = { gardens: gardens.remote, archives: archives.remote };
+      }
       // Gardens on both sides merge per planting (mergeGarden); archives merge
       // by gardenId-season and are mapped into the merged gardens.
       // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
@@ -265,11 +294,11 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
       // must not move this device's history: freeze it before the gardens merge.
       const local = freezeForPlantChange(
         (state.customPlants ?? []) as Plant[], (updates.customPlants ?? state.customPlants ?? []) as Plant[],
-        localGardens, localArchives, state.gridCellSizeCm as number, new Date().toISOString(),
+        mine.gardens, mine.archives, state.gridCellSizeCm as number, new Date().toISOString(),
       );
       normalized = mergeGardenStates(
         { gardens: local.gardens, archives: local.archives },
-        { gardens: remoteGardens, archives: remoteArchives },
+        theirs,
         Date.now(),
         state.gridCellSizeCm as number,
         plantMapOf((updates.customPlants ?? state.customPlants ?? []) as Plant[]),
@@ -281,9 +310,11 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
 
   const settings = data.settings;
   if (settings && typeof settings === "object") {
+    const before = base?.settings as Record<string, unknown> | undefined;
     for (const key of SETTINGS_KEYS) {
       const value = (settings as Record<string, unknown>)[key];
       if (value === undefined || value === null) continue;
+      if (before && key in before && !sameJson(state[key], before[key])) continue; // changed here: stays
       // A snapshot from another app version may carry a value this one does not know.
       if (key === "unitSystem" && !isUnitSystem(value)) continue;
       if (key === "currency" && !isCurrency(value)) continue;
@@ -373,16 +404,19 @@ export function useBackendSync() {
       const syncMedia = () => void scheduleMediaAfterPull(backendUrl, serverSavedAt, currentGardens);
 
       const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
-      const arrived = serverStateOf(key, data);
-      serverStateRef.current = arrived;
+      // What is on the server now; each way out below says which content the next merge compares with.
+      const arrived = (content: Record<string, unknown> | null, hash: string | null) => {
+        serverStateRef.current = serverStateOf(key, data, content, hash);
+      };
       // Two saves can share a millisecond: once this session knows the revision, it decides too.
-      const sameRevision = !known || !arrived || known.revision === arrived.revision;
+      const sameRevision = known === null || known.revision === null || known.revision === data.revision;
 
       // Nothing on the server yet, or we already agree with what is there.
       if (!serverSavedAt || (serverSavedAt === lastSyncedAt && sameRevision)) {
         // Changes made here that never went out (closed before the push, or an
         // adopt that restored intercrops) go out now, not with the next edit.
         if (serverSavedAt && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash) pushWantedRef.current = true;
+        arrived(serverSavedAt ? data : null, lastSyncedHash);
         const result = pulled({ kind: "idle" });
         syncMedia();
         return result;
@@ -392,7 +426,10 @@ export function useBackendSync() {
       const localChanged = lastSyncedAt !== null && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash;
 
       if (localChanged) {
-        applySnapshot(data, "merge");
+        // A base from before the hash was dropped or from another agreement must not decide anything.
+        const base = known && known.hash !== null && known.hash === lastSyncedHash ? known.content : null;
+        applySnapshot(data, "merge", base);
+        arrived(data, lastSyncedHash);
         lastPushedRef.current = null; // the server has moved on: the merge goes out even if it equals our last push
         const result = pulled({ kind: "merged", reason: "both-changed" });
         syncMedia();
@@ -405,7 +442,9 @@ export function useBackendSync() {
       // Intercrops an older writer dropped were restored: "" makes the next push go out,
       // so the server snapshot carries them (and caps) again (design intercropping §5.2).
       // The hash stays unknown until then, so a reload before that push merges.
-      setLastSynced(serverSavedAt, restored ? null : syncFingerprint(backendUrl, agreedPayload, agreed));
+      const hash = restored ? null : syncFingerprint(backendUrl, agreedPayload, agreed);
+      setLastSynced(serverSavedAt, hash);
+      arrived(restored ? null : agreedPayload, hash);
       lastPushedRef.current = restored ? "" : agreed;
       const result = pulled({ kind: "adopted" });
       syncMedia();
@@ -485,7 +524,7 @@ export function useBackendSync() {
       if (!canRetryPush(bytes, refusedBytesRef.current)) return "done"; // still too large: the outcome stays "too-large"
 
       const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
-      const base = known && { revision: known.revision, savedAt: known.savedAt };
+      const base = known?.revision != null && { revision: known.revision, savedAt: known.savedAt };
 
       setSyncing(true);
       try {
@@ -501,10 +540,11 @@ export function useBackendSync() {
           return "done";
         }
         const result = (await res.json()) as { savedAt?: string; revision?: number };
-        if (pulledForRef.current === key) serverStateRef.current = serverStateOf(key, result);
+        const hash = result.savedAt ? syncFingerprint(backendUrl, payload, body) : null;
+        if (pulledForRef.current === key) serverStateRef.current = serverStateOf(key, result, payload, hash);
         refusedBytesRef.current = null;
         lastPushedRef.current = body;
-        if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, syncFingerprint(backendUrl, payload, body));
+        if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, hash);
         setOutcome({ kind: "pushed" });
         void scheduleMediaAfterPush(backendUrl, result.savedAt ?? null, currentGardens);
       } catch {

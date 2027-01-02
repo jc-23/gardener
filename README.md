@@ -242,15 +242,22 @@ over what the backend needs, and then drops to `node`:
 
 ### How sync behaves
 
-The backend stores one snapshot of the whole state, so this is single-user sync
-with last-write-wins at snapshot level:
+The backend stores one snapshot of the whole state and counts its saves, so this
+is single-user sync where every push has to build on the current snapshot:
 
 - A device pulls before its first push, so a freshly connected device picks up
   what is already there instead of overwriting it.
 - Deletions and edits propagate: each pushed snapshot is authoritative, and the
   backend drops what the snapshot no longer contains.
-- If both sides changed since they last agreed, nothing is discarded — the
-  collections are merged by id and the local copy wins on conflict.
+- If another device has saved since this one last synced, the backend refuses the
+  push (409). The device then pulls, merges and pushes again.
+- While the app stays open, the merge compares with the state both sides last
+  agreed on: what this device did not change comes from the server, deletions
+  included, and if both changed the same entry, the local copy wins.
+- After a reload with unsent changes that state is unknown: the collections are
+  merged by id, the local copy wins, and a deleted entry can come back.
+- App versions from before this check push without naming their base and can still
+  overwrite newer data. Reload the app on every device after an update.
 
 ### Aerial images (media sync)
 
