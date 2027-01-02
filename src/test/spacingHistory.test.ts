@@ -119,3 +119,45 @@ describe("freezeForSpacing", () => {
     expect(freezeForSpacing(p, P("lettuce"), { layout: "squares", cellSizeCm: 30 }, 30).count).toEqual({ plants: 1, cells: 1, plantId: "lettuce" });
   });
 });
+
+describe("merges that bring an adjusted plant keep this device's history", () => {
+  type Ctx = { numbers: () => number[] };
+  const realStore = async (): Promise<Ctx> => {
+    const { useStore } = await import("@/store");
+    useStore.setState({ customPlants: [], gardens: [], seasonArchives: [], gridCellSizeCm: 30 });
+    const s = useStore.getState();
+    const gid = s.addGarden("G");
+    const bid = s.addBed(gid, { name: "S", x: 0, y: 0, width: 4, height: 4, environmentType: "outdoor_bed", layout: "squares", cellSizeCm: 30 })!;
+    useStore.getState().setBedPlantings(gid, bid, [planting({ id: "sq", cells: ["0-0", "1-0"] })]);
+    const numbers = () => {
+      const st = useStore.getState();
+      const map = plantMapOf(st.customPlants);
+      return st.gardens.flatMap((g) => g.beds.flatMap((b) => b.plantings.map((p) => plantsInPlanting(p, map.get(p.plantId), b, 30))));
+    };
+    return { numbers };
+  };
+  const remoteOverride: Plant = { ...P("carrot"), spacingCm: 15 };
+
+  it("a sync merge (applySnapshot)", async () => {
+    const { applySnapshot } = await import("@/hooks/useBackendSync");
+    const { numbers } = await realStore();
+    const before = numbers();
+    applySnapshot({ customPlants: [remoteOverride], gardens: [], seasonArchives: [] }, "merge");
+    const { useStore } = await import("@/store");
+    expect(useStore.getState().customPlants).toHaveLength(1);
+    expect(numbers()).toEqual(before);
+  });
+
+  it("a merge import (importAllData)", async () => {
+    const { importAllData } = await import("@/lib/dataImport");
+    const { buildExportData } = await import("@/lib/dataExport");
+    const { numbers } = await realStore();
+    const before = numbers();
+    const file = buildExportData();
+    const result = await importAllData({ ...file, data: { ...file.data, gardens: [], seasonArchives: [], customPlants: [remoteOverride] } }, "merge");
+    expect(result.success).toBe(true);
+    const { useStore } = await import("@/store");
+    expect(useStore.getState().customPlants).toHaveLength(1);
+    expect(numbers()).toEqual(before);
+  });
+});

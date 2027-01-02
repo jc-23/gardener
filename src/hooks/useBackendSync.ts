@@ -5,6 +5,7 @@ import { isPlanTaskMode } from "@/store/settingsSlice";
 import { dedupeIds, mergeGardenStates, mergePlantings, normalizeGardens } from "@/lib/plantings";
 import { bedIntercrops, withIntercrops } from "@/lib/layers";
 import { plantMapOf } from "@/lib/plantCatalog";
+import { freezeForPlantChange } from "@/lib/spacingFreeze";
 import type { Plant } from "@/types/plant";
 import { dedupeRunEntries } from "@/lib/waterEntries";
 import { scheduleMediaAfterPull, scheduleMediaAfterPush } from "@/lib/mediaSync";
@@ -204,8 +205,14 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
       // Gardens on both sides merge per planting (mergeGarden); archives merge
       // by gardenId-season and are mapped into the merged gardens.
       // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
+      // Plants that arrive with the merge (an adjusted catalog plant from the other device)
+      // must not move this device's history: freeze it before the gardens merge.
+      const local = freezeForPlantChange(
+        (state.customPlants ?? []) as Plant[], (updates.customPlants ?? state.customPlants ?? []) as Plant[],
+        localGardens, localArchives, state.gridCellSizeCm as number, new Date().toISOString(),
+      );
       normalized = mergeGardenStates(
-        { gardens: localGardens, archives: localArchives },
+        { gardens: local.gardens, archives: local.archives },
         { gardens: remoteGardens, archives: remoteArchives },
         Date.now(),
         state.gridCellSizeCm as number,
