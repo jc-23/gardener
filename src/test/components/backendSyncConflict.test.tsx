@@ -118,6 +118,13 @@ describe("useBackendSync: the merge after a 409 knows what this device changed",
     act(() => useStore.getState().setUnitSystem("metric"));
   });
 
+  it("a setting changed on both takes the server's value, as without a base", async () => {
+    await open();
+    await conflict({ settings: { ...(server.data.settings as Data), locationName: "A" } }, () => useStore.setState({ locationName: "B" }));
+    expect(useStore.getState().locationName).toBe("A");
+    expect(setting(server.data)).toBe("A");
+  });
+
   it("a garden deleted on the other device stays deleted, an edited one arrives", async () => {
     save({ gardens: [garden, { ...garden, id: "g2", name: "Second" }] });
     await open();

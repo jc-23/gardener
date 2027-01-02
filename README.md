@@ -253,9 +253,14 @@ is single-user sync where every push has to build on the current snapshot:
   push (409). The device then pulls, merges and pushes again.
 - While the app stays open, the merge compares with the state both sides last
   agreed on: what this device did not change comes from the server, deletions
-  included, and if both changed the same entry, the local copy wins.
-- After a reload with unsent changes that state is unknown: the collections are
-  merged by id, the local copy wins, and a deleted entry can come back.
+  included, and what only this device changed stays.
+- What both devices changed is merged as it would be without that state: an
+  entry of a list (harvest, task, seed, …) keeps this device's copy, a garden is
+  merged bed by bed and planting by planting (the more recently changed planting
+  wins), and a setting takes the server's value.
+- After a reload with unsent changes that state is unknown: every change on either
+  side counts as a change on both, so the rules above apply to everything, and a
+  deleted entry can come back.
 - App versions from before this check push without naming their base and can still
   overwrite newer data. Reload the app on every device after an update.
 

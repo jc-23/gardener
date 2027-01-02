@@ -30,9 +30,13 @@ import type { Task } from "@/types/task";
  *    is told the merge was partial. Gardens on both sides merge per planting
  *    (lib/plantings.ts mergeGarden: beds unioned, local bed fields, the newer
  *    planting wins). Season archives have no id and merge by gardenId + season.
+ *  - Settings in that merge take the server's value.
  *  - While the app stays open, that merge has a base: the state this device last
  *    saw on the server (lib/syncMerge.ts). What was not changed here comes from
- *    the server, deletions included; "local wins" is left for what both changed.
+ *    the server, deletions included, and what only this device changed stays, a
+ *    setting too. What both changed follows the two-way rules above (collections:
+ *    the local copy; gardens: per planting, the newer one; settings: the
+ *    server's value), exactly as without a base.
  *    The base lives in memory only and counts only for the connection and the
  *    `lastSyncedHash` it was recorded with; without it (the first pull after a
  *    reload) the merge is two-way, and a deletion can come back.
@@ -316,7 +320,9 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
     for (const key of SETTINGS_KEYS) {
       const value = (settings as Record<string, unknown>)[key];
       if (value === undefined || value === null) continue;
-      if (before && key in before && !sameJson(state[key], before[key])) continue; // changed here: stays
+      // Changed only here: stays. Changed on both sides: the server's value, as
+      // without a base, so a reload in between does not change the outcome.
+      if (before && key in before && !sameJson(state[key], before[key]) && sameJson(value, before[key])) continue;
       // A snapshot from another app version may carry a value this one does not know.
       if (key === "unitSystem" && !isUnitSystem(value)) continue;
       if (key === "currency" && !isCurrency(value)) continue;
