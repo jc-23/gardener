@@ -60,7 +60,7 @@ const PERSISTED_KEYS = [
   // Einstellungen
   "locale", "weatherApiKey", "locationLat", "locationLon", "locationName", "locationRegion",
   "lastFrostDate", "gridCellSizeCm", "unitSystem", "currency", "backendUrl", "theme", "alerts",
-  "lastBackupDate", "lastSyncedAt", "planTaskMode", "showSiteImageOnDashboard", "siteHintDismissed",
+  "lastBackupDate", "lastSyncedAt", "lastSyncedHash", "planTaskMode", "showSiteImageOnDashboard", "siteHintDismissed",
   // Device-local, like siteHintDismissed: not in the sync's SETTINGS_KEYS, not exported (iot.md §10.4).
   "alertsDismissed",
 ] as const satisfies ReadonlyArray<keyof AppStore>;
