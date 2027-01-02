@@ -169,7 +169,14 @@ export function familyOf(plantId: string, plant?: { family?: PlantFamily }): Pla
   return (Object.hasOwn(plantFamilyMap, plantId) ? plantFamilyMap[plantId] : undefined) ?? plant?.family ?? "other";
 }
 
-/** A botanical family can occur under more than one garden category. */
+/** Every family a custom plant can choose ("other" is the unknown default). */
+export const ALL_FAMILIES = (Object.keys(familyNameKeys) as PlantFamily[]).filter((f) => f !== "other");
+
+/**
+ * The families the catalogue holds per garden category, offered first in the custom plant form.
+ * A botanical family can occur under more than one category. The catalogue has no fruit yet,
+ * so fruit names its usual families by hand: rosaceae (apple, pear, cherry) and cucurbitaceae (melon).
+ */
 const familiesByCategory: Record<PlantCategory, Set<PlantFamily>> = {
   vegetable: new Set(),
   fruit: new Set(["rosaceae", "cucurbitaceae"]),
@@ -182,6 +189,12 @@ for (const { id, category } of plants) {
   if (family !== "other") familiesByCategory[category as PlantCategory].add(family);
 }
 
-export function familiesForCategory(category: PlantCategory | ""): readonly PlantFamily[] {
-  return category ? [...familiesByCategory[category]] : [];
+/**
+ * The category's usual families first, then every other family: a herb can still be a
+ * brassica (cress) and a berry a nightshade (goji), and the family drives crop rotation.
+ */
+export function familiesForCategory(category: PlantCategory | ""): { typical: readonly PlantFamily[]; other: readonly PlantFamily[] } {
+  if (!category) return { typical: [], other: ALL_FAMILIES };
+  const set = familiesByCategory[category];
+  return { typical: ALL_FAMILIES.filter((f) => set.has(f)), other: ALL_FAMILIES.filter((f) => !set.has(f)) };
 }

@@ -72,7 +72,7 @@ Both break today's assumption that **one planner cell holds one plant**. The own
 | Per-bed size | `Bed.cellSizeCm?`, absent = the global `gridCellSizeCm` | Decided (owner) |
 | Bed kinds | `Bed.layout?: "squares" \| "free"`, absent = today's grid. Square and free beds always store `cellSizeCm`, so the global setting keeps applying to classic beds only. | Proposed (§3.1) |
 | Layout of history | `Planting.grownAs?`, cleared plantings only, frozen at a layout change: their default count and area formula stay. Never read on growing or planned plantings | Proposed (§3.1, §3.6) |
-| Default count | Classic: one plant per cell (today). Squares: `min(16, max(1, floor(cell / spacingCm))²)` per square. Free: `max(1, round(area / (spacingCm × rowSpacingCm)))`. Written only when the user changes it. | Proposed, from the owner's spacing idea (§3.4) |
+| Default count | Classic: one plant per cell (today). Squares: `min(16, max(1, floor(cell / spacing))²)` per square, with `spacing` = the crop's `squareSpacingCm` when set (growing and planned plantings only), else `spacingCm`. Free: `max(1, round(area / (spacingCm × rowSpacingCm)))`. Written only when the user changes it. | Proposed, from the owner's spacing idea (§3.4) |
 | Shared helpers | `plantsInPlanting(planting, plant, bed)` and `plantingAreaM2(planting, plant, bed, gridCellSizeCm)` in a new `src/lib/plantCounts.ts` | Decided (owner) for the first; signature proposed |
 | Yield with counts | Classic layout: area unchanged, the count only changes plant numbers. Square and free layouts: `min(plants × spacing area, footprint)`. | Proposed (§3.5) |
 | Free-bed storage | Plain keys and a **stored** projection, exactly like every other bed. A byte budget on the projection (256 KB per free bed, 1 MB for all), enforced at action time, and a cap of 2,000 cells per free bed | Proposed (§4) |
@@ -175,8 +175,9 @@ export function plantingLayout(p: Planting, bed: Pick<Bed, "layout">): GrownAs;
 // p.status === "cleared" && p.grownAs ? p.grownAs : bed.layout ?? "grid"
 
 /** Plants per square in the square layout when the user set none: an n × n pattern, 1..16. */
-export function defaultPerSquare(plant: Plant | undefined, cellCm: number): number;
-// min(16, max(1, floor(cellCm / spacingCm + 1e-9))²); unknown plant → 1
+export function defaultPerSquare(plant: Plant | undefined, cellCm: number, opts?: { history?: boolean }): number;
+// min(16, max(1, floor(cellCm / spacing + 1e-9))²), spacing = squareSpacingCm > 0 (not with history) else spacingCm;
+// unknown plant or no positive spacing → 1. History cleared without a count passes history: true (readsAsHistory).
 
 /** Plants of a free-layout planting when the user set none: stations at the crop's spacing. */
 export function defaultFreePlants(keys: number, plant: Plant | undefined, cellCm: number): number;
@@ -215,10 +216,10 @@ Defaults for the 71 crops of the catalog (since the flowers of #188) at 1 ft (30
 |---|---|
 | 16 | carrot, pea, radish, lamb's lettuce |
 | 9 | bean, onion, spinach, beetroot, arugula, winter purslane |
-| 4 | garlic, dill, chives, leek, turnip, crimson clover, stock, sweet pea |
-| 1 | the other 53, including lettuce, parsley, basil, strawberry, the other flowers and every crop wider than a square |
+| 4 | garlic, dill, chives, leek, turnip, crimson clover, stock, sweet pea; with `squareSpacingCm` 15: lettuce, chard, kohlrabi, pak choi, French marigold, signet marigold |
+| 1 | the other 47, including parsley, basil, strawberry, the other flowers and every crop wider than a square |
 
-At 30 cm the table is the same. The perfect squares (1, 4, 9, 16) are the classic SFG pattern and can be drawn as dots in the square (§7.2). The SFG books list higher numbers for some crops (lettuce 4, parsley 4, onion 16), because their spacing is tighter than the in-row spacing in `plants.json`. Open question Q1 (§14) asks jseadragon whether a curated `perSquare` value per crop is wanted.
+At 30 cm the table is the same. The perfect squares (1, 4, 9, 16) are the classic SFG pattern and can be drawn as dots in the square (§7.2). The SFG books list higher numbers for some crops (lettuce 4, parsley 4, onion 16), because their spacing is tighter than the in-row spacing in `plants.json`. Q1 (§14) kept the formula as the fallback; since #191 a crop may carry an optional `squareSpacingCm` (square-foot spacing, used only in square beds) that wins over `spacingCm` there. It changes the default of growing and planned plantings without a count. Clearing freezes the density: every clear path of the store (clear a planting or part of it, clear the bed, end the season, skip a plan, cells handed over) goes through `updateBedIn` or `endSeason`, which call `freezeNewlyCleared`; a square-bed planting cleared without a count whose default differs between the two rules gets that default as a count `{ plants, cells: 1 }` (`freezeClearedDensity`, through `sanitizeCount`). Skipped plans never grew and are not frozen. A clear or handover that arrives in a sync merge from an older build stays without a count. Only such history and older history, cleared without a count (`readsAsHistory`), read by the `spacingCm` rule (`defaultPerSquare(…, { history: true })`), counts and the inspector's per-square fact alike, so past numbers do not move (§3.6).
 
 Free beds: garlic in a 120 × 20 cm row (24 keys of 10 cm) gives `round(2400 / 450) = 5` stations; a squash in 90 × 180 cm gives 1. The area rule is orientation-free and predictable, but it undercounts a single row narrower than the row spacing (jc-23's garlic row has 12 plants at his spacing). The user corrects the number once and the density keeps it when the row grows. Hence the row direction (Q4, below).
 
@@ -577,7 +578,7 @@ PR 2 and PR 3 depend on PR 1 only and can be built in parallel.
 
 ## 14. Open questions for the contributors
 
-1. **(jseadragon) Default per square:** the spacing rule gives 1/4/9/16 (§3.4) and differs from the SFG books for lettuce, parsley and onion. Is that good enough as a default, or do you want a curated `perSquare` value per crop in `plants.json` (47 entries, used before the formula)? *Answered (jseadragon, #125): keep the formula as the fallback; a later follow-up may add an optional spacing override per variety, so one variety keeps its spacing across seed lots.*
+1. **(jseadragon) Default per square:** the spacing rule gives 1/4/9/16 (§3.4) and differs from the SFG books for lettuce, parsley and onion. Is that good enough as a default, or do you want a curated `perSquare` value per crop in `plants.json` (47 entries, used before the formula)? *Answered (jseadragon, #125): keep the formula as the fallback; a later follow-up may add an optional spacing override per variety, so one variety keeps its spacing across seed lots. Since #191 a crop-level `squareSpacingCm` covers the SFG numbers for lettuce, chard, kohlrabi, pak choi and the two marigolds (§3.4); the per-variety override is still open.*
 2. **(both) Yield of dense crops:** the footprint cap gives an SFG tomato 0.74 kg (§3.5). The alternative is today's bed cap only, which borrows area from empty squares. Recommendation: keep the footprint cap and revisit together with per-plant yields in `plants.json`. *Answered (jseadragon, #125): cap at the area of the crop's own squares, as built (§3.5).*
 3. **(jseadragon) Crops over several squares:** `{ plants: 1, cells: 4 }` already expresses "1 zucchini on 4 squares". Is a tool for that in PR 2, or a follow-up? *Answered (jseadragon, #125): built as a follow-up in #184 (two corners place one plant over a rectangle, `Planting.onePlant`).*
 4. **(jc-23) Station count:** the area rule gives 5 garlic in your 120 × 20 cm row; how does your fork count stations? If it uses rows (a row narrower than the row spacing is one row), we can switch `defaultFreePlants` to that, given the orientation is stored or inferred. *Answered (#125): the direction is stored on `Planting`, never inferred (§3.4).*

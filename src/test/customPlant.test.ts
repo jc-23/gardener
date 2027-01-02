@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SOWING, sowingDraftOf, sowingFields } from "@/lib/customPlant";
-import { familiesForCategory, familyOf } from "@/data/plantFamilies";
+import { ALL_FAMILIES, familiesForCategory, familyOf } from "@/data/plantFamilies";
 
 describe("custom plant sowing", () => {
   it("maps direct sowing to sowOutdoorsWeeks only", () => {
@@ -27,12 +27,23 @@ describe("familyOf", () => {
 });
 
 describe("familiesForCategory", () => {
-  it("offers families after category selection and allows shared families", () => {
-    expect(familiesForCategory("")).toEqual([]);
-    expect(familiesForCategory("herb")).toContain("lamiaceae");
-    expect(familiesForCategory("herb")).not.toContain("rosaceae");
-    expect(familiesForCategory("flower")).toContain("asteraceae");
-    expect(familiesForCategory("vegetable")).toContain("asteraceae");
-    expect(familiesForCategory("fruit")).toContain("rosaceae");
+  it("puts the category's usual families first and allows shared families", () => {
+    expect(familiesForCategory("").typical).toEqual([]);
+    expect(familiesForCategory("herb").typical).toContain("lamiaceae");
+    expect(familiesForCategory("herb").typical).not.toContain("rosaceae");
+    expect(familiesForCategory("flower").typical).toContain("asteraceae");
+    expect(familiesForCategory("vegetable").typical).toContain("asteraceae");
+    expect(familiesForCategory("fruit").typical).toContain("rosaceae");
+  });
+
+  it("never withholds a family: the rest follow, so cress can be a brassica herb and goji a nightshade berry", () => {
+    for (const category of ["", "vegetable", "fruit", "berry", "herb", "flower"] as const) {
+      const { typical, other } = familiesForCategory(category);
+      expect([...typical, ...other].sort()).toEqual([...ALL_FAMILIES].sort());
+      expect(typical.filter((f) => other.includes(f))).toEqual([]);
+    }
+    expect(familiesForCategory("herb").other).toContain("brassicaceae");
+    expect(familiesForCategory("berry").other).toContain("solanaceae");
+    expect(ALL_FAMILIES).not.toContain("other");
   });
 });

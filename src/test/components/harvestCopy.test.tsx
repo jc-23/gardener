@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { useStore } from "@/store";
@@ -115,6 +115,50 @@ describe("copy a harvest entry", () => {
     expect(harvests[0]).toEqual(linked);
     expect(harvests[1]).toMatchObject({ plantId: "carrot", bedId: "b" });
     expect(harvests[1].plantingId).toBe(expected);
+  });
+
+  const openCopy = async (user: ReturnType<typeof userEvent.setup>, from: "menu" | "edit form") => {
+    if (from === "menu") return copyFromMenu(user);
+    await user.click(screen.getByRole("button", { name: "common.moreActions" }));
+    await user.click(screen.getByRole("menuitem", { name: "common.edit" }));
+    await user.click(within(dialog()).getByRole("button", { name: "common.copy" }));
+  };
+
+  it.each(["menu", "edit form"] as const)("from the %s, an older bedding-flower entry copies without its plant", async (from) => {
+    // Petunias are never harvested (lib/season isHarvested); an entry from before that rule must not start another.
+    useStore.setState({ harvests: [{ ...template, plantId: "petunia" }] });
+    const user = userEvent.setup();
+    renderPage();
+    await openCopy(user, from);
+    expect(within(dialog()).getByText("harvest.add")).toBeInTheDocument();
+    const plant = within(dialog()).getByRole("combobox", { name: /harvest.plant/ });
+    expect(plant).toHaveValue("");
+    // After Copy in the edit dialog, the plant field is what needs filling first.
+    if (from === "edit form") await waitFor(() => expect(document.activeElement).toBe(plant));
+    expect(field("harvest.notes").value).toBe("Yellow");
+    await user.type(field("harvest.weight"), "1");
+    expect(within(dialog()).getByRole("button", { name: "common.save" })).toBeDisabled();
+    expect(useStore.getState().harvests).toHaveLength(1);
+  });
+
+  it.each(["menu", "edit form"] as const)("from the %s, a copy drops a bed that was deleted", async (from) => {
+    useStore.setState({ harvests: [{ ...template, bedId: "gone" }] });
+    const user = userEvent.setup();
+    renderPage();
+    await openCopy(user, from);
+    await user.type(field("harvest.weight"), "1");
+    await user.click(within(dialog()).getByRole("button", { name: "common.save" }));
+    const harvests = useStore.getState().harvests;
+    expect(harvests).toHaveLength(2);
+    expect(harvests[0].bedId).toBe("gone");
+    expect(harvests[1]).toMatchObject({ plantId: "zucchini", bedId: "" });
+  });
+
+  it("moves the focus to the weight after copying in the edit dialog", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openCopy(user, "edit form");
+    await waitFor(() => expect(document.activeElement).toBe(field("harvest.weight")));
   });
 
   it("adds nothing when the copy is cancelled", async () => {

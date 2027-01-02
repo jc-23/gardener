@@ -17,12 +17,16 @@ test("saves a custom plant without harvest timing and filters families by catego
   const form = page.getByRole("dialog");
   const family = form.getByLabel("Plant family");
   const category = form.getByLabel("Category");
-  await expect(family).toBeDisabled();
+  // Every family before a category is chosen, ungrouped.
+  await expect(family).toBeEnabled();
+  await expect(family.locator("optgroup")).toHaveCount(0);
   await category.selectOption("vegetable");
   await family.selectOption("solanaceae");
+  // A category puts its usual families first; the rest stay choosable, and the choice is kept.
   await category.selectOption("herb");
-  await expect(family).toHaveValue("");
-  await expect(family.getByRole("option", { name: "Nightshades" })).toHaveCount(0);
+  await expect(family).toHaveValue("solanaceae");
+  await expect(family.locator('optgroup[label="Usual for this category"] option', { hasText: "Mint family" })).toHaveCount(1);
+  await expect(family.locator('optgroup[label="Other families"] option', { hasText: "Nightshades" })).toHaveCount(1);
   await family.selectOption("lamiaceae");
 
   await form.getByLabel("Name", { exact: true }).fill("Garden mint");
