@@ -53,6 +53,8 @@ async function seed(page: Page, { withOldRadish = false, withSecondBed = false }
   await expect(page.getByRole("heading", { name: "Main bed" })).toBeVisible({ timeout: 10000 });
 }
 
+/** "1 plant" or "N plants" as a whole number: /1 plant/ alone would also match "11 plants". */
+const plants = (n: number) => new RegExp(`(?<!\\d)${n} plants?\\b`);
 const cell = (page: Page, x: number, y: number) => page.locator(`[data-bed-grid] [data-x="${x}"][data-y="${y}"]`);
 
 test.describe("desktop", () => {
@@ -66,14 +68,14 @@ test.describe("desktop", () => {
     const timeBar = beds.getByRole("group", { name: "Time view" });
     const main = beds.getByRole("article").filter({ has: page.getByRole("button", { name: "Main bed", exact: true }) });
     const second = beds.getByRole("article").filter({ has: page.getByRole("button", { name: "Second bed", exact: true }) });
-    await expect(main.getByText(/2 plants/)).toBeVisible();
+    await expect(main.getByText(plants(2))).toBeVisible();
 
     await timeBar.getByRole("combobox", { name: "Season" }).selectOption(String(lastYear));
-    await expect(main.getByText(/0 plants/)).toBeVisible();
-    await expect(second.getByText(/0 plants/)).toBeVisible();
+    await expect(main.getByText(plants(0))).toBeVisible();
+    await expect(second.getByText(plants(0))).toBeVisible();
     await timeBar.getByRole("button", { name: "Next month" }).click();
-    await expect(main.getByText(/1 plant/)).toBeVisible();
-    await expect(second.getByText(/1 plant/)).toBeVisible();
+    await expect(main.getByText(plants(1))).toBeVisible();
+    await expect(second.getByText(plants(1))).toBeVisible();
 
     await second.getByRole("button", { name: "Second bed", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]at=${lastYear}-06`));
@@ -82,11 +84,11 @@ test.describe("desktop", () => {
     await expect(timeBar.getByRole("combobox", { name: "Season" })).toHaveValue(String(lastYear));
 
     await timeBar.getByRole("radio", { name: "Next season" }).click();
-    await expect(main.getByText(/1 plant/)).toBeVisible();
-    await expect(second.getByText(/0 plants/)).toBeVisible();
+    await expect(main.getByText(plants(1))).toBeVisible();
+    await expect(second.getByText(plants(0))).toBeVisible();
     await timeBar.getByRole("radio", { name: "Now" }).click();
-    await expect(main.getByText(/2 plants/)).toBeVisible();
-    await expect(second.getByText(/1 plant/)).toBeVisible();
+    await expect(main.getByText(plants(2))).toBeVisible();
+    await expect(second.getByText(plants(1))).toBeVisible();
   });
 
   test("plan lettuce next season; Now shows the bed unchanged", async ({ page }) => {

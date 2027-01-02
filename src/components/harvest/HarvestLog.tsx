@@ -180,28 +180,49 @@ export function HarvestLog() {
     setDialogOpen(true);
   };
 
+  // Like openAdd: a copy never starts a harvest of a plant that is not harvested (an older bedding-flower entry), nor
+  // keeps a bed that was deleted since.
+  const copyTarget = (plantId: string, bedId: string) => ({
+    plantId: isHarvested({ id: plantId }) ? plantId : "",
+    bedId: beds.byId.has(bedId) ? bedId : "",
+  });
+
   /**
    * A new entry like `h`: date and amount change with every harvest, so the copy starts with today and no amount.
    * The planting link is kept while that planting still grows (two sowings of one crop in a bed stay apart). Once it
    * is cleared, today's harvest comes from a later planting, and attribution finds that one by date.
    */
   const openCopy = (h: HarvestEntry) => {
+    const { plantId, bedId } = copyTarget(h.plantId, h.bedId);
     setEditingId(null);
     setSubmitted(false);
     setDraft({
-      plantId: h.plantId, bedId: h.bedId, date: todayISO(), amount: null, unit: unitOf(h),
+      plantId, bedId, date: todayISO(), amount: null, unit: plantId ? unitOf(h) : "kg",
       count: "", showCount: Boolean(h.count), quality: h.quality ?? null, notes: h.notes ?? "",
-      link: plantingLink(h.plantingId, h.plantId, h.bedId, true),
+      link: plantId && bedId ? plantingLink(h.plantingId, plantId, bedId, true) : undefined,
     });
     setDialogOpen(true);
   };
 
+  // The weight is what a copy needs next (the plant, if it was dropped); the Copy button that had the focus is gone
+  // in add mode.
+  const plantFieldRef = useRef<HTMLDivElement>(null);
+  const weightRef = useRef<HTMLDivElement>(null);
+
   /** The same from the edit dialog, with what the form shows. */
   const copyForm = () => {
+    const { plantId, bedId } = copyTarget(draft.plantId, draft.bedId);
+    const { link } = draft;
     setEditingId(null);
     setSubmitted(false);
-    const { link } = draft;
-    patch({ date: todayISO(), amount: null, count: "", link: link && plantingLink(link.plantingId, link.plantId, link.bedId, true) });
+    patch({
+      plantId, bedId, date: todayISO(), amount: null, count: "",
+      ...(plantId ? {} : { unit: "kg" as Unit }),
+      link: link && plantId && bedId ? plantingLink(link.plantingId, link.plantId, link.bedId, true) : undefined,
+    });
+    requestAnimationFrame(() => {
+      (plantId ? weightRef : plantFieldRef).current?.querySelector("input")?.focus();
+    });
   };
 
   const amountNum = draft.amount ?? 0;
@@ -500,7 +521,7 @@ export function HarvestLog() {
         }
       >
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
-          <div>
+          <div ref={plantFieldRef}>
             <PlantCombobox
               label={t("harvest.plant")}
               plants={draft.plantId && !harvestable.some((p) => p.id === draft.plantId) ? plants : harvestable}
@@ -532,7 +553,7 @@ export function HarvestLog() {
             />
           )}
 
-          <div>
+          <div ref={weightRef}>
             {/* Keyed: the field keeps its own text, a copy made in the edit dialog must start with an empty one. */}
             <UnitInput
               key={editingId ?? "new"}

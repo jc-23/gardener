@@ -98,7 +98,7 @@ export const PlantInfoPanel = memo(function PlantInfoPanel({ plant, frostProtect
               <dt className="text-gray-500 dark:text-gray-400">{t(isHarvested(plant) ? "planner.harvestAfter" : "planner.bloomAfter")}</dt>
               <dd className="font-medium text-gray-900 tabular-nums dark:text-gray-100">
                 {timing.min === timing.max
-                  ? `${formatNumber(timing.min)} ${t("plants.detail.harvestDaysUnit")}`
+                  ? t("planner.daysCount", { count: timing.min, days: formatNumber(timing.min) })
                   : t("planner.daysRange", { min: formatNumber(timing.min), max: formatNumber(timing.max) })}
               </dd>
             </>}

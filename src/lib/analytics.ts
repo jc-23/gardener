@@ -13,10 +13,9 @@ import { addMonths } from "date-fns";
 import type { Bed, CellKey, Garden, Planting } from "@/types/garden";
 import type { HarvestEntry } from "@/types/harvest";
 import type { Plant } from "@/types/plant";
-import { cachedOccupancy, isSkippedPlan, plantingSeason, seasonOf, seasonStart, usableCells, type Occupancy, type OccupancyOf } from "@/lib/occupancy";
+import { cachedOccupancy, isOpenEnded as standsUntilCleared, isSkippedPlan, plantingSeason, seasonOf, seasonStart, usableCells, type Occupancy, type OccupancyOf } from "@/lib/occupancy";
 import { harvestOpenUntil, isHarvested } from "@/lib/season";
 import { forecastPlanting, type ForecastCtx } from "@/lib/sufficiency";
-import { isPerennial } from "@/lib/season";
 import { toDate } from "@/lib/format";
 import { bedCellCm } from "@/lib/plantCounts";
 import { intercropSet, layeredPlantings } from "@/lib/layers";
@@ -63,7 +62,7 @@ function seasonOfIso(iso: string, locationLat: number | null): number | null {
 
 /** Perennials, crops without a harvest window and unknown crops stand until cleared (occupancy.ts). */
 function isOpenEnded(plant: Plant | undefined): boolean {
-  return !plant || isPerennial(plant);
+  return !plant || standsUntilCleared(plant);
 }
 
 // --- attribution ------------------------------------------------------------------------
