@@ -20,6 +20,14 @@ describe("matchesSeedSearch", () => {
     expect(find("möhre", {}, "Mohre")).toBe(true);
   });
 
+  it("folds ß, ø and æ, which have no accent to strip", () => {
+    expect(find("grossmann", { shopName: "Großmann" })).toBe(true);
+    expect(find("GROSS", { shopName: "Großmann" })).toBe(true);
+    expect(find("kobenhavn", { notes: "København" })).toBe(true);
+    expect(find("aebler", { variety: "Æbler" })).toBe(true);
+    expect(find("øbro", { variety: "Obro" })).toBe(true);
+  });
+
   it("an empty search matches everything", () => {
     expect(find("")).toBe(true);
     expect(find("   ", {})).toBe(true);
