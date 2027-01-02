@@ -2596,6 +2596,10 @@
     "emptyTitle": "Aún no has añadido semillas",
     "emptyText": "Registra tus sobres de semillas. Verás qué falta para tus bancales y cuándo las semillas viejas necesitan una prueba de germinación.",
     "filterLabel": "Filtrar semillas",
+    "search": "Buscar semillas…",
+    "searchLabel": "Buscar semillas",
+    "noMatchTitle": "No se encontraron semillas",
+    "noMatchText": "La búsqueda abarca planta, variedad, proveedor y notas.",
     "unitCount": {
       "packets_one": "{{n}} sobre",
       "packets_other": "{{n}} sobres",
