@@ -110,6 +110,31 @@ export type SyncOutcome =
 /** How often one push is sent while the server keeps answering 409; then it counts as failed until the next edit. */
 const MAX_PUSH_ATTEMPTS = 3;
 
+/** How long a sync request (pull or push) may take before it counts as failed. */
+export const SYNC_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * A signal that aborts with `signal` or after `ms`, whichever comes first, and
+ * `done` to stop the clock once the answer has been read. A request that never
+ * settles (a half-open connection after a network switch) must not hold the
+ * push queue until a reload. Built on setTimeout rather than AbortSignal.any,
+ * which older WebViews lack. Exported for tests.
+ */
+export function limitedSignal(signal: AbortSignal | undefined, ms: number): { signal: AbortSignal; done: () => void } {
+  const limit = new AbortController();
+  const follow = () => limit.abort(signal?.reason);
+  const timer = setTimeout(() => limit.abort(new DOMException("The sync request timed out", "TimeoutError")), ms);
+  if (signal?.aborted) follow();
+  else signal?.addEventListener("abort", follow, { once: true });
+  return {
+    signal: limit.signal,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", follow);
+    },
+  };
+}
+
 /** The server state a connection last pulled or pushed: what its next push builds on. */
 interface ServerState {
   connection: string;
@@ -388,7 +413,8 @@ export function useBackendSync() {
     };
   }, [backendUrl]);
 
-  const pullFromBackend = useCallback(async (): Promise<SyncOutcome> => {
+  /** `signal`: the connection a push runs for; the pull stops with it. */
+  const pullFromBackend = useCallback(async (signal?: AbortSignal): Promise<SyncOutcome> => {
     if (!backendUrl || isBackendAuthBlocked(backendUrl)) return { kind: "idle" };
     const key = connectionKeyOf(backendUrl, tokenFor(backendUrl));
     const pulled = (result: SyncOutcome) => {
@@ -401,10 +427,12 @@ export function useBackendSync() {
       return result;
     };
     setSyncing(true);
+    const limit = limitedSignal(signal, SYNC_REQUEST_TIMEOUT_MS);
     try {
-      const res = await backendFetch(backendUrl, "/api/sync");
+      const res = await backendFetch(backendUrl, "/api/sync", { signal: limit.signal });
       if (!res.ok) throw new Error(`sync responded ${res.status}`);
       const data = (await res.json()) as Record<string, unknown>;
+      limit.done();
 
       const serverSavedAt = typeof data.savedAt === "string" ? data.savedAt : null;
       const { lastSyncedAt, lastSyncedHash, setLastSynced } = useStore.getState();
@@ -462,6 +490,7 @@ export function useBackendSync() {
       setOutcome(result);
       return result;
     } finally {
+      limit.done();
       setSyncing(false);
     }
   }, [backendUrl]);
@@ -511,7 +540,7 @@ export function useBackendSync() {
             setOutcome({ kind: "failed" });
             break;
           }
-          if (connection.signal.aborted || (await pullFromBackend()).kind === "failed") break;
+          if (connection.signal.aborted || (await pullFromBackend(connection.signal)).kind === "failed") break;
           pushWantedRef.current = true; // what the merge made, on the new base
         } while (pushWantedRef.current && !connection.signal.aborted);
       } finally {
@@ -532,14 +561,16 @@ export function useBackendSync() {
       if (!canRetryPush(bytes, refusedBytesRef.current)) return "done"; // still too large: the outcome stays "too-large"
 
       const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
-      const base = known?.revision != null && { revision: known.revision, savedAt: known.savedAt };
+      const base = known?.revision != null ? { revision: known.revision, savedAt: known.savedAt } : undefined;
 
       setSyncing(true);
+      const limit = limitedSignal(connection.signal, SYNC_REQUEST_TIMEOUT_MS);
       try {
         const res = await backendFetch(backendUrl, "/api/sync", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: base ? `${body.slice(0, -1)},"base":${JSON.stringify(base)}}` : body,
+          body: base ? JSON.stringify({ ...payload, base }) : body,
+          signal: limit.signal,
         });
         if (res.status === 409) return "conflict";
         if (!res.ok) {
@@ -548,16 +579,21 @@ export function useBackendSync() {
           return "done";
         }
         const result = (await res.json()) as { savedAt?: string; revision?: number };
+        // The connection changed while this push was on its way (URL or token): its
+        // answer says nothing about the new one, whose pull decides from here.
+        if (connection.signal.aborted || pulledForRef.current !== key) return "done";
         const hash = result.savedAt ? syncFingerprint(backendUrl, payload, body) : null;
-        if (pulledForRef.current === key) serverStateRef.current = serverStateOf(key, result, payload, hash);
+        serverStateRef.current = serverStateOf(key, result, payload, hash);
         refusedBytesRef.current = null;
         lastPushedRef.current = body;
         if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, hash);
         setOutcome({ kind: "pushed" });
         void scheduleMediaAfterPush(backendUrl, result.savedAt ?? null, currentGardens);
       } catch {
-        setOutcome({ kind: "failed" });
+        // Aborted with its connection: the next one reports for itself.
+        if (!connection.signal.aborted) setOutcome({ kind: "failed" });
       } finally {
+        limit.done();
         setSyncing(false);
       }
       return "done";

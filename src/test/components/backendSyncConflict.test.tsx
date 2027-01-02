@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useStore } from "@/store";
-import { useBackendSync } from "@/hooks/useBackendSync";
+import { SYNC_REQUEST_TIMEOUT_MS, useBackendSync } from "@/hooks/useBackendSync";
 
 /**
  * Two devices open at once (#195, case 3): the server refuses a push that does
@@ -23,8 +23,14 @@ const server = {
   data: {} as Data, revision: 0, savedAt: null as string | null, revisions: true, clock: 0,
   /** Status of every POST, and the base it named. */
   posts: [] as number[], bases: [] as (Base | undefined)[],
+  /** Every answered POST: which backend it went to and the savedAt it stored. */
+  log: [] as { url: string; status: number; savedAt: string | null }[],
   /** Runs before a POST is answered (another device saving at that moment). */
   beforePost: null as (() => void | Promise<void>) | null,
+  /** The GET answers 500. */
+  failGet: false,
+  /** A POST keeps running when its request is aborted (the answer was already on its way). */
+  ignoreAbort: false,
 };
 const save = (changes: Data) => {
   server.data = { ...server.data, ...changes };
@@ -34,6 +40,17 @@ const save = (changes: Data) => {
 const otherDeviceSaves = save;
 const state = () => ({ savedAt: server.savedAt, ...(server.revisions ? { revision: server.revision } : {}) });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+/** Rejects once `signal` aborts, as fetch does. */
+const abortOf = (signal?: AbortSignal | null) => {
+  const aborted = new Promise<never>((_, reject) => {
+    if (!signal) return;
+    const fail = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    if (signal.aborted) fail();
+    else signal.addEventListener("abort", fail, { once: true });
+  });
+  aborted.catch(() => {});
+  return aborted;
+};
 
 const harvestsOf = (d: Data) => (d.harvests as { id: string; weightGrams: number }[]).map((h) => `${h.id}:${h.weightGrams}`).sort();
 const here = () => harvestsOf(useStore.getState() as unknown as Data);
@@ -55,18 +72,19 @@ async function edit(change: () => void) {
 const addHarvest = (id: string) => useStore.setState((s) => ({ harvests: [...s.harvests, harvest(id, 1)] }) as never);
 
 beforeEach(() => {
-  Object.assign(server, { data: {}, revision: 0, savedAt: null, revisions: true, clock: 0, posts: [], bases: [], beforePost: null });
+  Object.assign(server, { data: {}, revision: 0, savedAt: null, revisions: true, clock: 0, posts: [], bases: [], log: [], beforePost: null, failGet: false, ignoreAbort: false });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     if (String(input).endsWith("/api/health")) return json({ status: "ok" });
-    if (init.method !== "POST") return json({ ...server.data, ...state() });
-    await server.beforePost?.();
+    if (init.method !== "POST") return server.failGet ? json({ error: "down" }, 500) : json({ ...server.data, ...state() });
+    const waiting = Promise.resolve(server.beforePost?.());
+    await (server.ignoreAbort ? waiting : Promise.race([waiting, abortOf(init.signal)]));
     const { base, ...data } = JSON.parse(String(init.body)) as Data & { base?: Base };
     server.bases.push(base);
     const stale = server.revisions && base && (base.revision !== server.revision || base.savedAt !== server.savedAt);
     server.posts.push(stale ? 409 : 200);
-    if (stale) return json({ error: "stale", ...state() }, 409);
-    save(data);
-    return json(state());
+    if (!stale) save(data);
+    server.log.push({ url: new URL(String(input)).origin, status: stale ? 409 : 200, savedAt: stale ? null : server.savedAt });
+    return stale ? json({ error: "stale", ...state() }, 409) : json(state());
   }));
   useStore.setState({ gardens: [], harvests: [], tasks: [], seasonArchives: [], lastSyncedAt: null, lastSyncedHash: null, backendUrl: "http://backend-a", planTaskMode: "off", locationName: "" } as never);
   save({ gardens: [garden], harvests: [harvest("h1", 100), harvest("h2", 100)], tasks: [], seasonArchives: [], settings: { locationName: "" }, caps: ["intercrops"] });
@@ -239,5 +257,82 @@ describe("useBackendSync: a push names the state it builds on", () => {
     await edit(() => addHarvest("hB"));
     await waitFor(() => expect(server.posts).toEqual([409, 200]));
     expect(there()).toContain("hA:1");
+  });
+});
+
+describe("useBackendSync: a push that does not come back", () => {
+  it("times out, and the next edit goes out", async () => {
+    const { result } = await open();
+    let hang = true;
+    server.beforePost = () => (hang ? new Promise<void>(() => {}) : undefined);
+    vi.useFakeTimers();
+    act(() => addHarvest("h3"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(result.current.syncing).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(SYNC_REQUEST_TIMEOUT_MS); });
+    expect(result.current.outcome.kind).toBe("failed");
+    expect(server.posts).toEqual([]);
+    hang = false;
+    act(() => addHarvest("h4"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    vi.useRealTimers();
+    await waitFor(() => expect(server.posts).toEqual([200]));
+    expect(there()).toEqual(["h1:100", "h2:100", "h3:1", "h4:1"]);
+  });
+
+  it("ends the retries when the pull after a 409 fails", async () => {
+    const { result } = await open();
+    server.beforePost = () => {
+      otherDeviceSaves({});
+      server.failGet = true;
+    };
+    await edit(() => addHarvest("hB"));
+    await waitFor(() => expect(result.current.outcome.kind).toBe("failed"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(server.posts).toEqual([409]);
+  });
+
+  /** A push to backend A that waits until `release` (or its abort); an edit queued behind it; then the switch to B. */
+  async function switchDuringPush() {
+    await open();
+    let release = () => {};
+    server.beforePost = () => {
+      server.beforePost = null;
+      return new Promise<void>((r) => { release = r; });
+    };
+    await edit(() => addHarvest("h3"));
+    await edit(() => addHarvest("h4"));
+    expect(server.posts).toEqual([]);
+    act(() => useStore.setState({ backendUrl: "http://backend-b" } as never));
+    return { release: () => act(async () => release()) };
+  }
+
+  it("a connection change during a push releases it: the new connection sends what is pending", async () => {
+    await switchDuringPush();
+    await waitFor(() => expect(server.log.at(-1)).toMatchObject({ url: "http://backend-b", status: 200 }));
+    expect(server.log.map((l) => l.url)).toEqual(["http://backend-b"]);
+    expect(there()).toEqual(["h1:100", "h2:100", "h3:1", "h4:1"]);
+  });
+
+  it("an answer that arrives for the old connection is not taken as an agreement", async () => {
+    server.ignoreAbort = true;
+    const agreed: (string | null)[] = [];
+    const setLastSynced = useStore.getState().setLastSynced;
+    useStore.setState({ setLastSynced: (at: string, hash: string | null) => { agreed.push(at); setLastSynced(at, hash); } } as never);
+    try {
+      const { release } = await switchDuringPush();
+      // B has pulled and its push waits behind A's.
+      await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, i]) => String(u) === "http://backend-b/api/sync" && !i?.method)).toBe(true));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(server.log).toEqual([]);
+      await release();
+      await waitFor(() => expect(server.log.at(-1)).toMatchObject({ url: "http://backend-b", status: 200 }));
+      const fromA = server.log.find((l) => l.url === "http://backend-a");
+      expect(fromA?.status).toBe(200);
+      expect(agreed).not.toContain(fromA?.savedAt);
+      expect(useStore.getState().lastSyncedAt).toBe(server.savedAt);
+    } finally {
+      useStore.setState({ setLastSynced } as never);
+    }
   });
 });
