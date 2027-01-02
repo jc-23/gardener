@@ -2468,6 +2468,10 @@
     "emptyTitle": "Inga fröer har lagts till ännu",
     "emptyText": "Registrera dina fröpåsar. Då ser du vad som saknas till bäddarna och när det är dags att testa grobarheten hos äldre fröer.",
     "filterLabel": "Filtrera fröer",
+    "search": "Sök efter fröer …",
+    "searchLabel": "Sök efter fröer",
+    "noMatchTitle": "Hittade inga fröer",
+    "noMatchText": "Sökningen omfattar växt, sort, leverantör och anteckningar.",
     "unitCount": {
       "packets_one": "{{n}} påse",
       "packets_other": "{{n}} påsar",

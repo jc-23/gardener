@@ -2468,6 +2468,10 @@
     "emptyTitle": "No seeds added yet",
     "emptyText": "Log your seed packets. You will see what your beds are missing and when older seed needs a germination test.",
     "filterLabel": "Filter seeds",
+    "search": "Search seeds…",
+    "searchLabel": "Search seeds",
+    "noMatchTitle": "No seeds found",
+    "noMatchText": "The search looks at plant, variety, supplier and notes.",
     "unitCount": {
       "packets_one": "{{n}} packet",
       "packets_other": "{{n}} packets",

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { Search, CornerDownLeft, Download, Moon, Sun, LayoutGrid, Apple, Bird, BookOpen, ClipboardList, FileText } from "lucide-react";
 import { useStore } from "@/store";
+import { foldedMatch, normalizeSearch } from "@/lib/searchText";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
@@ -46,14 +47,13 @@ interface Command {
 
 const GROUP_ORDER: GroupKey[] = ["actions", "pages", "plants", "beds", "animals", "tasks", "journal"];
 
-// "Gemüse" matches "gemuse", "Tomate" matches "tomaten".
-const normalize = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-
 /** The typed text in bold inside a result label (case-insensitive; no match, plain text). */
 function Match({ text, query }: { text: string; query: string }) {
-  const at = query ? text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()) : -1;
-  if (at < 0) return <>{text}</>;
-  return <>{text.slice(0, at)}<span className="font-bold text-gray-900 dark:text-gray-50">{text.slice(at, at + query.length)}</span>{text.slice(at + query.length)}</>;
+  // Compared folded, like the search itself, so "grossmann" bolds "Großmann".
+  const range = foldedMatch(text, query.trim());
+  if (!range) return <>{text}</>;
+  const [at, end] = range;
+  return <>{text.slice(0, at)}<span className="font-bold text-gray-900 dark:text-gray-50">{text.slice(at, end)}</span>{text.slice(end)}</>;
 }
 
 /** A few words around a match, cut at word boundaries: "… Die Tomaten abdecken …". */
@@ -220,7 +220,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
 
   // Objects: debounced, capped per group.
   const objectCommands = useMemo<Command[]>(() => {
-    const q = normalize(debounced.trim());
+    const q = normalizeSearch(debounced.trim());
     if (q.length < 2) return [];
     const out: Command[] = [];
     const cap = (group: GroupKey) => out.filter((c) => c.group === group).length < 5;
@@ -228,7 +228,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
     for (const p of plants) {
       if (!cap("plants")) break;
       const name = getPlantName(p.id);
-      if (normalize(name).includes(q)) {
+      if (normalizeSearch(name).includes(q)) {
         out.push({
           id: `plant:${p.id}`, group: "plants", label: name, hint: t(`plants.category.${p.category}`),
           leading: <PlantIconDisplay plantId={p.id} emoji={p.icon} size={20} />,
@@ -263,7 +263,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
     for (const g of gardens) {
       for (const b of g.beds) {
         if (!cap("beds")) break;
-        if (normalize(b.name).includes(q)) {
+        if (normalizeSearch(b.name).includes(q)) {
           out.push({
             id: `bed:${b.id}`, group: "beds", label: b.name, hint: g.name, icon: LayoutGrid,
             run: () => { setActiveGarden(g.id); go(`/planner?bed=${encodeURIComponent(b.id)}`); },
@@ -274,7 +274,7 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
     for (const a of animals) {
       if (!cap("animals")) break;
       const name = a.name || t(`livestock.types.${a.type}`);
-      if (normalize(name).includes(q) || normalize(t(`livestock.types.${a.type}`)).includes(q)) {
+      if (normalizeSearch(name).includes(q) || normalizeSearch(t(`livestock.types.${a.type}`)).includes(q)) {
         out.push({ id: `animal:${a.id}`, group: "animals", label: name, hint: t(`livestock.types.${a.type}`), icon: Bird, run: () => go(`/livestock/${a.id}`) });
       }
     }
@@ -283,19 +283,20 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
     const dueHint = (due: string) => t(due < today ? "calendar.overdueSince" : "calendar.dueRelative", { date: formatDate(due, "relative"), dateInline: formatDate(due, "relativeInline") });
     for (const task of tasks) {
       if (!cap("tasks")) break;
-      if (!task.completedDate && normalize(task.title).includes(q)) {
+      if (!task.completedDate && normalizeSearch(task.title).includes(q)) {
         out.push({ id: `task:${task.id}`, group: "tasks", label: task.title, hint: dueHint(task.dueDate), hintDanger: task.dueDate < today, icon: ClipboardList, run: () => go(`/tasks?task=${encodeURIComponent(task.id)}`) });
       }
     }
     for (const j of journalEntries) {
       if (!cap("journal")) break;
-      const inTitle = normalize(j.title).includes(q);
-      if (inTitle || normalize(j.text).includes(q)) {
+      const inTitle = normalizeSearch(j.title).includes(q);
+      if (inTitle || normalizeSearch(j.text).includes(q)) {
         // A match only in the body shows where: a short snippet around it, so the row explains itself.
-        const at = normalize(j.text).indexOf(q);
-        const hint = inTitle || at < 0
+        // The match is found in folded text; map it back before cutting the raw text.
+        const range = inTitle ? null : foldedMatch(j.text, q);
+        const hint = !range
           ? formatDate(j.date, "short")
-          : snippet(j.text, at, q.length);
+          : snippet(j.text, range[0], range[1] - range[0]);
         out.push({ id: `journal:${j.id}`, group: "journal", label: j.title || formatDate(j.date, "long"), hint, icon: BookOpen, run: () => go(`/journal?entry=${encodeURIComponent(j.id)}`) });
       }
     }
@@ -303,8 +304,8 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
   }, [go, debounced, plants, gardens, animals, tasks, journalEntries, getPlantName, t, formatArea, formatDate, setActiveGarden, gridCellSizeCm]);
 
   const results = useMemo(() => {
-    const q = normalize(query.trim());
-    const matches = (c: Command) => !q || normalize(`${c.label} ${c.hint ?? ""} ${c.keywords ?? ""}`).includes(q);
+    const q = normalizeSearch(query.trim());
+    const matches = (c: Command) => !q || normalizeSearch(`${c.label} ${c.hint ?? ""} ${c.keywords ?? ""}`).includes(q);
     // Empty query: actions plus the main pages as a starting point.
     const base = q ? staticCommands.filter(matches) : staticCommands.filter((c) => c.group === "actions" || (c.group === "pages" && !c.hint));
     const all = [...base, ...objectCommands];
