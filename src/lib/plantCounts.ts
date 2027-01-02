@@ -289,6 +289,46 @@ export function freezeNewlyCleared(
   return { ...next, plantings: plantings ?? next.plantings, ...(intercrops ? { intercrops } : {}) };
 }
 
+/**
+ * A cleared planting whose plants follow the crop's spacing (no count, square or free
+ * layout) with the number it shows now under `plant` written as a count: its square
+ * history density as `{ plants, cells: 1 }`, or its free-bed stations over its keys.
+ * Called before a crop's spacing changes (store customPlants actions), so history keeps
+ * its numbers (design §3.6). Classic plantings (one plant per cell), a count already set
+ * and skipped plans (never grown) are returned unchanged. The credited area still uses
+ * the crop's current spacing.
+ */
+export function freezeForSpacing(p: Planting, plant: Plant | undefined, bed: CountBed, gridCellSizeCm: number): Planting {
+  if (p.status !== "cleared" || effectiveCount(p) || (!p.plantedDate && p.plannedDate)) return p;
+  const layout = plantingLayout(p, bed);
+  if (layout === "grid") return p;
+  const cm = bedCellCm(bed, gridCellSizeCm);
+  const raw = layout === "squares"
+    ? { plants: defaultPerSquare(plant, cm, { history: true }), cells: 1 }
+    : { plants: Math.min(GRID_LIMITS.countPlants, defaultPlants(p, plant, cm)), cells: p.cells.length };
+  const count = sanitizeCount({ ...raw, plantId: p.plantId }, p.plantId);
+  return count ? { ...p, count } : p;
+}
+
+/** The bed with freezeForSpacing applied to every planting of `plantId`, in both layers; `bed` itself when nothing changes. */
+export function freezeBedForSpacing(bed: Bed, plantId: string, plant: Plant | undefined, gridCellSizeCm: number): Bed {
+  const layer = (list: Planting[] | undefined): Planting[] | undefined => {
+    if (!list?.some((p) => p.plantId === plantId)) return list;
+    let changed = false;
+    const out = list.map((p) => {
+      if (p.plantId !== plantId) return p;
+      const next = freezeForSpacing(p, plant, bed, gridCellSizeCm);
+      if (next !== p) changed = true;
+      return next;
+    });
+    return changed ? out : list;
+  };
+  const plantings = layer(bed.plantings);
+  const intercrops = layer(bed.intercrops);
+  if (plantings === bed.plantings && intercrops === bed.intercrops) return bed;
+  return { ...bed, plantings: plantings ?? bed.plantings, ...(intercrops ? { intercrops } : {}) };
+}
+
 /** Plants of a free-layout planting when the user set none: stations at the crop's spacing. */
 export function defaultFreePlants(keys: number, plant: Pick<Plant, "spacingCm" | "rowSpacingCm"> | undefined, cellCm: number): number {
   if (!plant || !(plant.spacingCm > 0)) return 1;
