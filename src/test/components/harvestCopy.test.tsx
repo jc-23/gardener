@@ -131,7 +131,10 @@ describe("copy a harvest entry", () => {
     renderPage();
     await openCopy(user, from);
     expect(within(dialog()).getByText("harvest.add")).toBeInTheDocument();
-    expect(within(dialog()).getByRole("combobox", { name: /harvest.plant/ })).toHaveValue("");
+    const plant = within(dialog()).getByRole("combobox", { name: /harvest.plant/ });
+    expect(plant).toHaveValue("");
+    // After Copy in the edit dialog, the plant field is what needs filling first.
+    if (from === "edit form") await waitFor(() => expect(document.activeElement).toBe(plant));
     expect(field("harvest.notes").value).toBe("Yellow");
     await user.type(field("harvest.weight"), "1");
     expect(within(dialog()).getByRole("button", { name: "common.save" })).toBeDisabled();

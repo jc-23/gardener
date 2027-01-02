@@ -180,11 +180,6 @@ export function HarvestLog() {
     setDialogOpen(true);
   };
 
-  /**
-   * A new entry like `h`: date and amount change with every harvest, so the copy starts with today and no amount.
-   * The planting link is kept while that planting still grows (two sowings of one crop in a bed stay apart). Once it
-   * is cleared, today's harvest comes from a later planting, and attribution finds that one by date.
-   */
   // Like openAdd: a copy never starts a harvest of a plant that is not harvested (an older bedding-flower entry), nor
   // keeps a bed that was deleted since.
   const copyTarget = (plantId: string, bedId: string) => ({
@@ -192,6 +187,11 @@ export function HarvestLog() {
     bedId: beds.byId.has(bedId) ? bedId : "",
   });
 
+  /**
+   * A new entry like `h`: date and amount change with every harvest, so the copy starts with today and no amount.
+   * The planting link is kept while that planting still grows (two sowings of one crop in a bed stay apart). Once it
+   * is cleared, today's harvest comes from a later planting, and attribution finds that one by date.
+   */
   const openCopy = (h: HarvestEntry) => {
     const { plantId, bedId } = copyTarget(h.plantId, h.bedId);
     setEditingId(null);
@@ -204,7 +204,9 @@ export function HarvestLog() {
     setDialogOpen(true);
   };
 
-  // The weight is what a copy needs next; the Copy button that had the focus is gone in add mode.
+  // The weight is what a copy needs next (the plant, if it was dropped); the Copy button that had the focus is gone
+  // in add mode.
+  const plantFieldRef = useRef<HTMLDivElement>(null);
   const weightRef = useRef<HTMLDivElement>(null);
 
   /** The same from the edit dialog, with what the form shows. */
@@ -219,8 +221,7 @@ export function HarvestLog() {
       link: link && plantId && bedId ? plantingLink(link.plantingId, link.plantId, link.bedId, true) : undefined,
     });
     requestAnimationFrame(() => {
-      const target = plantId ? weightRef.current?.querySelector("input") : null;
-      (target ?? document.querySelector<HTMLInputElement>("dialog[open] input"))?.focus();
+      (plantId ? weightRef : plantFieldRef).current?.querySelector("input")?.focus();
     });
   };
 
@@ -520,7 +521,7 @@ export function HarvestLog() {
         }
       >
         <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
-          <div>
+          <div ref={plantFieldRef}>
             <PlantCombobox
               label={t("harvest.plant")}
               plants={draft.plantId && !harvestable.some((p) => p.id === draft.plantId) ? plants : harvestable}

@@ -97,22 +97,22 @@ export function SeedInventory() {
     setDialogOpen(true);
   };
 
-  // A new entry filled with every value of the template; nothing is stored until it is saved.
   // The variety is what a copy usually changes; the Copy button that had the focus is gone in add mode.
   const varietyId = useId();
+
+  // A new entry filled with every value of the template; nothing is stored until it is saved.
+  const openCopy = (s: SeedItem) => {
+    setEditingId(null);
+    setSubmitted(false);
+    setDraft(draftFromSeed(s));
+    setDialogOpen(true);
+  };
 
   /** The same from the edit dialog, with what the form shows. */
   const copyForm = () => {
     setEditingId(null);
     setSubmitted(false);
     requestAnimationFrame(() => document.getElementById(varietyId)?.focus());
-  };
-
-  const openCopy = (s: SeedItem) => {
-    setEditingId(null);
-    setSubmitted(false);
-    setDraft(draftFromSeed(s));
-    setDialogOpen(true);
   };
 
   // Annual crops in the beds without any seed or planting stock in the inventory.
