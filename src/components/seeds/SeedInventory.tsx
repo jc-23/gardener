@@ -98,6 +98,16 @@ export function SeedInventory() {
   };
 
   // A new entry filled with every value of the template; nothing is stored until it is saved.
+  // The variety is what a copy usually changes; the Copy button that had the focus is gone in add mode.
+  const varietyId = useId();
+
+  /** The same from the edit dialog, with what the form shows. */
+  const copyForm = () => {
+    setEditingId(null);
+    setSubmitted(false);
+    requestAnimationFrame(() => document.getElementById(varietyId)?.focus());
+  };
+
   const openCopy = (s: SeedItem) => {
     setEditingId(null);
     setSubmitted(false);
@@ -339,7 +349,7 @@ export function SeedInventory() {
             {/* Copies what the form shows; unsaved changes go to the copy, not to the template.
                 On phones only the row menu offers it: a fourth button would wrap the footer. */}
             {editing && (
-              <Button variant="ghost" className="max-sm:hidden" onClick={() => { setEditingId(null); setSubmitted(false); }}>
+              <Button variant="ghost" className="max-sm:hidden" onClick={copyForm}>
                 <Copy size={16} aria-hidden="true" />
                 {t("common.copy")}
               </Button>
@@ -362,7 +372,7 @@ export function SeedInventory() {
             />
             {errors.plant && <p className="mt-1 text-xs font-medium text-danger">{errors.plant}</p>}
           </div>
-          <Input label={t("planner.variety")} optional value={draft.variety} onChange={(e) => patch({ variety: e.target.value })} placeholder={varietyPlaceholder(t, draft.plantId)} />
+          <Input id={varietyId} label={t("planner.variety")} optional value={draft.variety} onChange={(e) => patch({ variety: e.target.value })} placeholder={varietyPlaceholder(t, draft.plantId)} />
           {/* Short pairs stay side by side on phones too. The unit is named once, by the
               select beside the field: its words are too long for an inline toggle (rule 9). */}
           <div className="grid grid-cols-[3fr_2fr] items-end gap-4">
