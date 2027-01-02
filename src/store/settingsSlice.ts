@@ -49,6 +49,8 @@ export interface SettingsSlice {
   lastBackupDate: string | null;
   /** savedAt of the backend snapshot this device last agreed with. */
   lastSyncedAt: string | null;
+  /** Fingerprint of the state agreed on then (hooks/useBackendSync.ts syncFingerprint); null = unknown, counts as changed. */
+  lastSyncedHash: string | null;
   planTaskMode: PlanTaskMode;
   /** "Show aerial image on Heute": the dashboard's site plan draws the aerial image (synced, exported). */
   showSiteImageOnDashboard: boolean;
@@ -71,7 +73,7 @@ export interface SettingsSlice {
   setCurrency: (currency: Currency) => void;
   setAlerts: (alerts: Partial<AlertConfig>) => void;
   setLastBackupDate: (date: string) => void;
-  setLastSyncedAt: (savedAt: string | null) => void;
+  setLastSynced: (lastSyncedAt: string, lastSyncedHash: string | null) => void;
   setPlanTaskMode: (mode: PlanTaskMode) => void;
   setShowSiteImageOnDashboard: (show: boolean) => void;
   setSiteHintDismissed: (dismissed: boolean) => void;
@@ -120,6 +122,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   backendUrl: null,
   theme: "system",
   lastSyncedAt: null,
+  lastSyncedHash: null,
   // First run: generate. Users of older versions start with "suggest" (store migration v8).
   planTaskMode: "auto",
   alerts: {
@@ -146,7 +149,7 @@ export const createSettingsSlice: StateCreator<SettingsSlice> = (set) => ({
   setAlerts: (updates) =>
     set((state) => ({ alerts: { ...state.alerts, ...updates } })),
   setLastBackupDate: (lastBackupDate) => set({ lastBackupDate }),
-  setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+  setLastSynced: (lastSyncedAt, lastSyncedHash) => set({ lastSyncedAt, lastSyncedHash }),
   setPlanTaskMode: (planTaskMode) => set({ planTaskMode }),
   setShowSiteImageOnDashboard: (showSiteImageOnDashboard) => set({ showSiteImageOnDashboard }),
   setSiteHintDismissed: (siteHintDismissed) => set({ siteHintDismissed }),

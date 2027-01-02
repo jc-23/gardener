@@ -7,10 +7,12 @@ import { bedIntercrops, withIntercrops } from "@/lib/layers";
 import { plantMapOf } from "@/lib/plantCatalog";
 import type { Plant } from "@/types/plant";
 import { dedupeRunEntries } from "@/lib/waterEntries";
+import { hashString } from "@/lib/hash";
 import { scheduleMediaAfterPull, scheduleMediaAfterPush } from "@/lib/mediaSync";
 import { backendFetch, HEALTH_PATH, isBackendAuthBlocked, useBackendAuthState, type BackendAuthState } from "@/lib/backendFetch";
 import { subscribeSyncToken, tokenFor, useSyncToken } from "@/lib/syncToken";
 import type { Garden, SeasonArchive } from "@/types/garden";
+import type { Task } from "@/types/task";
 
 /**
  * Sync semantics
@@ -29,7 +31,9 @@ import type { Garden, SeasonArchive } from "@/types/garden";
  *  - Remote gardens and archives are normalised (lib/plantings.ts) in both
  *    modes: a snapshot from an older client carries cells without plantings.
  *  - After a successful pull or push both sides agree on `savedAt`, which is
- *    stored as `lastSyncedAt`.
+ *    stored as `lastSyncedAt`, with a fingerprint of that state in
+ *    `lastSyncedHash`. Both are persisted: a reload must not make an unchanged
+ *    device count as changed, or it would merge and push its old state (#195).
  *  - Intercrops (docs/design/intercropping.md §5.2): every snapshot says which
  *    bed fields its writer knows (`caps`). A snapshot without "intercrops" in
  *    `caps` comes from an older build, whose merge drops remote intercrops; it is
@@ -112,6 +116,18 @@ export function buildPayload() {
   payload.settings = Object.fromEntries(SETTINGS_KEYS.map((k) => [k, state[k]]));
   payload.caps = [...SYNC_CAPS];
   return payload;
+}
+
+/**
+ * Fingerprint of a payload as agreed with one backend, to tell after a reload
+ * whether this device has unsynced changes. Open plan tasks nobody edited are
+ * left out: every device generates them itself at start (lib/planTasks.ts
+ * syncPlanTasks), before the pull. The URL is part of it, so another backend's
+ * snapshot is merged, never adopted over data it has not seen. Exported for tests.
+ */
+export function syncFingerprint(backendUrl: string, payload: Record<string, unknown>): string {
+  const tasks = (payload.tasks as Task[]).filter((t) => t.source !== "plan" || t.completedDate || t.userEdited);
+  return hashString(JSON.stringify([backendUrl, { ...payload, tasks }]));
 }
 
 /**
@@ -302,7 +318,7 @@ export function useBackendSync() {
       const data = (await res.json()) as Record<string, unknown>;
 
       const serverSavedAt = typeof data.savedAt === "string" ? data.savedAt : null;
-      const { lastSyncedAt, setLastSyncedAt } = useStore.getState();
+      const { lastSyncedAt, lastSyncedHash, setLastSynced } = useStore.getState();
       // Media follow the snapshot once it has been applied (they read the gardens when they run).
       const syncMedia = () => void scheduleMediaAfterPull(backendUrl, serverSavedAt, currentGardens);
 
@@ -314,9 +330,7 @@ export function useBackendSync() {
       }
 
       // The server moved on. Did we, too?
-      const localChanged = lastPushedRef.current !== null
-        ? JSON.stringify(buildPayload()) !== lastPushedRef.current
-        : lastSyncedAt !== null;
+      const localChanged = lastSyncedAt !== null && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash;
 
       if (localChanged) {
         applySnapshot(data, "merge");
@@ -326,10 +340,11 @@ export function useBackendSync() {
       }
 
       const { restored } = applySnapshot(data, "adopt");
-      setLastSyncedAt(serverSavedAt);
+      const agreed = buildPayload();
+      setLastSynced(serverSavedAt, restored ? null : syncFingerprint(backendUrl, agreed));
       // Intercrops an older writer dropped were restored: "" makes the next push go out,
       // so the server snapshot carries them (and caps) again (design intercropping §5.2).
-      lastPushedRef.current = restored ? "" : JSON.stringify(buildPayload());
+      lastPushedRef.current = restored ? "" : JSON.stringify(agreed);
       const result = pulled({ kind: "adopted" });
       syncMedia();
       return result;
@@ -371,7 +386,8 @@ export function useBackendSync() {
         pushWantedRef.current = true; // never before the pull: it runs once the pull has succeeded
         return;
       }
-      const body = JSON.stringify(buildPayload());
+      const payload = buildPayload();
+      const body = JSON.stringify(payload);
       if (body === lastPushedRef.current) return;
       const bytes = new TextEncoder().encode(body).length;
       if (!canRetryPush(bytes, refusedBytesRef.current)) return; // still too large: the outcome stays "too-large"
@@ -391,7 +407,7 @@ export function useBackendSync() {
         const result = (await res.json()) as { savedAt?: string };
         refusedBytesRef.current = null;
         lastPushedRef.current = body;
-        if (result.savedAt) useStore.getState().setLastSyncedAt(result.savedAt);
+        if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, syncFingerprint(backendUrl, payload));
         setOutcome({ kind: "pushed" });
         void scheduleMediaAfterPush(backendUrl, result.savedAt ?? null, currentGardens);
       } catch {
