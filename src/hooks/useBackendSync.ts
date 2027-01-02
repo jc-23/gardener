@@ -9,6 +9,7 @@ import { freezeForPlantChange } from "@/lib/spacingFreeze";
 import type { Plant } from "@/types/plant";
 import { dedupeRunEntries } from "@/lib/waterEntries";
 import { hashString } from "@/lib/hash";
+import { sameJson, settleOneSided } from "@/lib/syncMerge";
 import { scheduleMediaAfterPull, scheduleMediaAfterPush } from "@/lib/mediaSync";
 import { backendFetch, HEALTH_PATH, isBackendAuthBlocked, useBackendAuthState, type BackendAuthState } from "@/lib/backendFetch";
 import { subscribeSyncToken, tokenFor, useSyncToken } from "@/lib/syncToken";
@@ -18,8 +19,8 @@ import type { Task } from "@/types/task";
 /**
  * Sync semantics
  *
- * The backend keeps one snapshot of the whole state, so this is a single-user
- * sync with last-write-wins at snapshot level:
+ * The backend keeps one snapshot of the whole state and counts its saves, so
+ * this is a single-user sync where a push must build on the current snapshot:
  *
  *  - On connect the device pulls first. If it has no unsynced local changes it
  *    adopts the server snapshot wholesale, which is what makes deletions and
@@ -29,6 +30,16 @@ import type { Task } from "@/types/task";
  *    is told the merge was partial. Gardens on both sides merge per planting
  *    (lib/plantings.ts mergeGarden: beds unioned, local bed fields, the newer
  *    planting wins). Season archives have no id and merge by gardenId + season.
+ *  - Settings in that merge take the server's value.
+ *  - While the app stays open, that merge has a base: the state this device last
+ *    saw on the server (lib/syncMerge.ts). What was not changed here comes from
+ *    the server, deletions included, and what only this device changed stays, a
+ *    setting too. What both changed follows the two-way rules above (collections:
+ *    the local copy; gardens: per planting, the newer one; settings: the
+ *    server's value), exactly as without a base.
+ *    The base lives in memory only and counts only for the connection and the
+ *    `lastSyncedHash` it was recorded with; without it (the first pull after a
+ *    reload) the merge is two-way, and a deletion can come back.
  *  - Remote gardens and archives are normalised (lib/plantings.ts) in both
  *    modes: a snapshot from an older client carries cells without plantings.
  *  - After a successful pull or push both sides agree on `savedAt`, which is
@@ -45,6 +56,13 @@ import type { Task } from "@/types/task";
  *
  * Deletions propagate because the server treats each pushed snapshot as
  * authoritative and drops rows the snapshot no longer contains.
+ *
+ * Every push names the server state it builds on (`base`: revision and savedAt
+ * of the last pull or push). When another device has saved since, the server
+ * answers 409 and stores nothing; this device pulls, merges and pushes again, at
+ * most MAX_PUSH_ATTEMPTS times. A backend that sends no revision gets no base
+ * and stores every push. Only one push runs at a time: an edit made meanwhile
+ * goes out right after it, with the base it returned.
  *
  * Every request goes through lib/backendFetch.ts, which adds the sync token
  * entered for this backend URL (Settings → Sync, lib/syncToken.ts). A 401
@@ -88,6 +106,53 @@ export type SyncOutcome =
   | { kind: "merged"; reason: "both-changed" }
   /** too-large: the server refused the snapshot with 413 (backend BODY_LIMITS.sync). */
   | { kind: "failed"; reason?: "too-large" };
+
+/** How often one push is sent while the server keeps answering 409; then it counts as failed until the next edit. */
+const MAX_PUSH_ATTEMPTS = 3;
+
+/** How long a sync request (pull or push) may take before it counts as failed. */
+export const SYNC_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * A signal that aborts with `signal` or after `ms`, whichever comes first, and
+ * `done` to stop the clock once the answer has been read. A request that never
+ * settles (a half-open connection after a network switch) must not hold the
+ * push queue until a reload. Built on setTimeout rather than AbortSignal.any,
+ * which older WebViews lack. Exported for tests.
+ */
+export function limitedSignal(signal: AbortSignal | undefined, ms: number): { signal: AbortSignal; done: () => void } {
+  const limit = new AbortController();
+  const follow = () => limit.abort(signal?.reason);
+  const timer = setTimeout(() => limit.abort(new DOMException("The sync request timed out", "TimeoutError")), ms);
+  if (signal?.aborted) follow();
+  else signal?.addEventListener("abort", follow, { once: true });
+  return {
+    signal: limit.signal,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", follow);
+    },
+  };
+}
+
+/** The server state a connection last pulled or pushed: what its next push builds on. */
+interface ServerState {
+  connection: string;
+  revision: number | null;
+  savedAt: string | null;
+  /** Its content, the base of the next merge, and the `lastSyncedHash` it belongs to. */
+  content: Record<string, unknown> | null;
+  hash: string | null;
+}
+
+/** `revision` is null for a backend from before revisions: it gets no base. */
+function serverStateOf(connection: string, answer: { revision?: unknown; savedAt?: unknown }, content: Record<string, unknown> | null, hash: string | null): ServerState {
+  return {
+    connection, content, hash,
+    revision: typeof answer.revision === "number" ? answer.revision : null,
+    savedAt: typeof answer.savedAt === "string" ? answer.savedAt : null,
+  };
+}
 
 /** The outcome of a push the server answered with an error status (exported for tests). */
 export function failedPush(status: number): SyncOutcome {
@@ -193,6 +258,8 @@ export function unionIntercrops(adopted: Garden[], local: Garden[]): { gardens: 
 }
 
 type Identified = { id: string };
+const idOf = (item: Identified) => item.id;
+const archiveKey = (a: SeasonArchive) => `${a.gardenId}\u0000${a.season}`;
 
 function mergeById(local: Identified[], remote: Identified[]): Identified[] {
   const known = new Set(local.map((item) => item.id));
@@ -203,8 +270,9 @@ function mergeById(local: Identified[], remote: Identified[]): Identified[] {
  * Applies a pulled snapshot (exported for tests). `restored`: an adopt unioned
  * intercrops the snapshot's older writer had dropped, so this device must push
  * them back (the caller then does not treat the adopted state as already pushed).
+ * `base`, for a merge: the state both sides last agreed on (lib/syncMerge.ts).
  */
-export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge"): { restored: boolean } {
+export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "merge", base: Record<string, unknown> | null = null): { restored: boolean } {
   const state = useStore.getState() as unknown as Record<string, unknown>;
   const updates: Record<string, unknown> = {};
 
@@ -214,7 +282,10 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
     if (!Array.isArray(remote)) continue;
     const local = state[key];
     if (!Array.isArray(local)) continue;
-    const merged = mode === "adopt" ? remote : mergeById(local as Identified[], remote as Identified[]);
+    const sides = { local: local as Identified[], remote: remote as Identified[] };
+    const before = base?.[key];
+    const settled = Array.isArray(before) ? settleOneSided(before as Identified[], sides.local, sides.remote, idOf) : sides;
+    const merged = mode === "adopt" ? remote : mergeById(settled.local, settled.remote);
     // Two devices that logged the same irrigation run: one entry (the older) after the merge.
     updates[key] = key === "waterEntries" ? dedupeRunEntries(merged as Identified[]) : merged;
   }
@@ -235,18 +306,30 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
         restored = union.restored;
       }
     } else {
-      // Gardens on both sides merge per planting (mergeGarden); archives merge
-      // by gardenId-season and are mapped into the merged gardens.
-      // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
       // Plants that arrive with the merge (an adjusted catalog plant from the other device)
-      // must not move this device's history: freeze it before the gardens merge.
-      const local = freezeForPlantChange(
+      // must not move this device's history: freeze it first, on this device's own
+      // gardens and archives only. The other device froze its history when it changed
+      // the plant. A garden the freeze changed gets a new updatedAt, so the settle
+      // below counts it as changed here and leaves it to the two-way merge.
+      let mine = freezeForPlantChange(
         (state.customPlants ?? []) as Plant[], (updates.customPlants ?? state.customPlants ?? []) as Plant[],
         localGardens, localArchives, state.gridCellSizeCm as number, new Date().toISOString(),
       );
+      let theirs: { gardens: Garden[] | undefined; archives: SeasonArchive[] | undefined } = { gardens: remoteGardens, archives: remoteArchives };
+      // Not for a snapshot from an older writer: a bed without intercrops there is no deletion.
+      if (base && remoteGardens && remoteArchives && Array.isArray(base.gardens) && Array.isArray(base.seasonArchives) && writerKnowsIntercrops(data)) {
+        const remote = normalizeGardens(remoteGardens as Garden[], remoteArchives as SeasonArchive[]);
+        const gardens = settleOneSided(base.gardens as Garden[], mine.gardens, remote.gardens, idOf);
+        const archives = settleOneSided(base.seasonArchives as SeasonArchive[], mine.archives, remote.archives, archiveKey);
+        mine = { gardens: gardens.local, archives: archives.local };
+        theirs = { gardens: gardens.remote, archives: archives.remote };
+      }
+      // Gardens on both sides merge per planting (mergeGarden); archives merge
+      // by gardenId-season and are mapped into the merged gardens.
+      // This device's cell size and plants, for the grid rule's size race (design plant-counts §6.3).
       normalized = mergeGardenStates(
-        { gardens: local.gardens, archives: local.archives },
-        { gardens: remoteGardens, archives: remoteArchives },
+        mine,
+        theirs,
         Date.now(),
         state.gridCellSizeCm as number,
         plantMapOf((updates.customPlants ?? state.customPlants ?? []) as Plant[]),
@@ -258,9 +341,13 @@ export function applySnapshot(data: Record<string, unknown>, mode: "adopt" | "me
 
   const settings = data.settings;
   if (settings && typeof settings === "object") {
+    const before = base?.settings as Record<string, unknown> | undefined;
     for (const key of SETTINGS_KEYS) {
       const value = (settings as Record<string, unknown>)[key];
       if (value === undefined || value === null) continue;
+      // Changed only here: stays. Changed on both sides: the server's value, as
+      // without a base, so a reload in between does not change the outcome.
+      if (before && key in before && !sameJson(state[key], before[key]) && sameJson(value, before[key])) continue;
       // A snapshot from another app version may carry a value this one does not know.
       if (key === "unitSystem" && !isUnitSystem(value)) continue;
       if (key === "currency" && !isCurrency(value)) continue;
@@ -287,6 +374,9 @@ export function useBackendSync() {
   const [syncing, setSyncing] = useState(false);
   const [outcome, setOutcome] = useState<SyncOutcome>({ kind: "idle" });
   const lastPushedRef = useRef<string | null>(null);
+  const serverStateRef = useRef<ServerState | null>(null);
+  /** A push (with its retries after a 409) is under way. */
+  const pushingRef = useRef(false);
   /** UTF-8 size of the last snapshot the server refused with 413, until a push succeeds or the connection changes. */
   const refusedBytesRef = useRef<number | null>(null);
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -294,7 +384,7 @@ export function useBackendSync() {
   const pulledForRef = useRef<string | null>(null);
   /** The connection whose pull is under way. */
   const pullingForRef = useRef<string | null>(null);
-  /** A push was asked for before the pull finished: it runs right after it. */
+  /** A push was asked for before the pull or the running push finished: it runs right after it. */
   const pushWantedRef = useRef(false);
   const pushNowRef = useRef<(() => void) | null>(null);
 
@@ -323,7 +413,8 @@ export function useBackendSync() {
     };
   }, [backendUrl]);
 
-  const pullFromBackend = useCallback(async (): Promise<SyncOutcome> => {
+  /** `signal`: the connection a push runs for; the pull stops with it. */
+  const pullFromBackend = useCallback(async (signal?: AbortSignal): Promise<SyncOutcome> => {
     if (!backendUrl || isBackendAuthBlocked(backendUrl)) return { kind: "idle" };
     const key = connectionKeyOf(backendUrl, tokenFor(backendUrl));
     const pulled = (result: SyncOutcome) => {
@@ -336,21 +427,32 @@ export function useBackendSync() {
       return result;
     };
     setSyncing(true);
+    const limit = limitedSignal(signal, SYNC_REQUEST_TIMEOUT_MS);
     try {
-      const res = await backendFetch(backendUrl, "/api/sync");
+      const res = await backendFetch(backendUrl, "/api/sync", { signal: limit.signal });
       if (!res.ok) throw new Error(`sync responded ${res.status}`);
       const data = (await res.json()) as Record<string, unknown>;
+      limit.done();
 
       const serverSavedAt = typeof data.savedAt === "string" ? data.savedAt : null;
       const { lastSyncedAt, lastSyncedHash, setLastSynced } = useStore.getState();
       // Media follow the snapshot once it has been applied (they read the gardens when they run).
       const syncMedia = () => void scheduleMediaAfterPull(backendUrl, serverSavedAt, currentGardens);
 
+      const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
+      // What is on the server now; each way out below says which content the next merge compares with.
+      const arrived = (content: Record<string, unknown> | null, hash: string | null) => {
+        serverStateRef.current = serverStateOf(key, data, content, hash);
+      };
+      // Two saves can share a millisecond: once this session knows the revision, it decides too.
+      const sameRevision = known === null || known.revision === null || known.revision === data.revision;
+
       // Nothing on the server yet, or we already agree with what is there.
-      if (!serverSavedAt || serverSavedAt === lastSyncedAt) {
+      if (!serverSavedAt || (serverSavedAt === lastSyncedAt && sameRevision)) {
         // Changes made here that never went out (closed before the push, or an
         // adopt that restored intercrops) go out now, not with the next edit.
         if (serverSavedAt && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash) pushWantedRef.current = true;
+        arrived(serverSavedAt ? data : null, lastSyncedHash);
         const result = pulled({ kind: "idle" });
         syncMedia();
         return result;
@@ -360,7 +462,11 @@ export function useBackendSync() {
       const localChanged = lastSyncedAt !== null && syncFingerprint(backendUrl, buildPayload()) !== lastSyncedHash;
 
       if (localChanged) {
-        applySnapshot(data, "merge");
+        // A base from before the hash was dropped or from another agreement must not decide anything.
+        const base = known && known.hash !== null && known.hash === lastSyncedHash ? known.content : null;
+        applySnapshot(data, "merge", base);
+        arrived(data, lastSyncedHash);
+        lastPushedRef.current = null; // the server has moved on: the merge goes out even if it equals our last push
         const result = pulled({ kind: "merged", reason: "both-changed" });
         syncMedia();
         return result;
@@ -372,16 +478,20 @@ export function useBackendSync() {
       // Intercrops an older writer dropped were restored: "" makes the next push go out,
       // so the server snapshot carries them (and caps) again (design intercropping §5.2).
       // The hash stays unknown until then, so a reload before that push merges.
-      setLastSynced(serverSavedAt, restored ? null : syncFingerprint(backendUrl, agreedPayload, agreed));
+      const hash = restored ? null : syncFingerprint(backendUrl, agreedPayload, agreed);
+      setLastSynced(serverSavedAt, hash);
+      arrived(restored ? null : agreedPayload, hash);
       lastPushedRef.current = restored ? "" : agreed;
       const result = pulled({ kind: "adopted" });
       syncMedia();
       return result;
     } catch {
       const result: SyncOutcome = { kind: "failed" };
-      setOutcome(result);
+      // Aborted with its connection: the next one reports for itself.
+      if (!signal?.aborted) setOutcome(result);
       return result;
     } finally {
+      limit.done();
       setSyncing(false);
     }
   }, [backendUrl]);
@@ -409,41 +519,85 @@ export function useBackendSync() {
     if (!backendUrl) return;
     refusedBytesRef.current = null; // so may the same one after it was lost
 
+    const connection = new AbortController();
+
     const push = async () => {
       if (isBackendAuthBlocked(backendUrl)) return; // paused until the token changes
-      if (pulledForRef.current !== connectionKeyOf(backendUrl, tokenFor(backendUrl))) {
-        pushWantedRef.current = true; // never before the pull: it runs once the pull has succeeded
+      // Never before the pull, and never two at once: it runs once the pull or the running push is done.
+      if (pulledForRef.current !== connectionKeyOf(backendUrl, tokenFor(backendUrl)) || pushingRef.current) {
+        pushWantedRef.current = true;
         return;
       }
+      pushingRef.current = true;
+      try {
+        let attempts = 0;
+        do {
+          pushWantedRef.current = false;
+          if ((await send()) !== "conflict") {
+            attempts = 0;
+            continue;
+          }
+          if (++attempts >= MAX_PUSH_ATTEMPTS) {
+            setOutcome({ kind: "failed" });
+            break;
+          }
+          if (connection.signal.aborted || (await pullFromBackend(connection.signal)).kind === "failed") break;
+          pushWantedRef.current = true; // what the merge made, on the new base
+        } while (pushWantedRef.current && !connection.signal.aborted);
+      } finally {
+        pushingRef.current = false;
+        // The connection changed meanwhile: what is still to send belongs to the next one.
+        if (connection.signal.aborted && pushWantedRef.current) pushNowRef.current?.();
+      }
+    };
+
+    /** Sends the current state once, unless the server has it already. */
+    const send = async (): Promise<"done" | "conflict"> => {
+      const key = connectionKeyOf(backendUrl, tokenFor(backendUrl));
+      if (isBackendAuthBlocked(backendUrl)) return "done";
       const payload = buildPayload();
       const body = JSON.stringify(payload);
-      if (body === lastPushedRef.current) return;
+      if (body === lastPushedRef.current) return "done";
       const bytes = new TextEncoder().encode(body).length;
-      if (!canRetryPush(bytes, refusedBytesRef.current)) return; // still too large: the outcome stays "too-large"
+      if (!canRetryPush(bytes, refusedBytesRef.current)) return "done"; // still too large: the outcome stays "too-large"
+
+      const known = serverStateRef.current?.connection === key ? serverStateRef.current : null;
+      const base = known?.revision != null ? { revision: known.revision, savedAt: known.savedAt } : undefined;
 
       setSyncing(true);
+      const limit = limitedSignal(connection.signal, SYNC_REQUEST_TIMEOUT_MS);
       try {
         const res = await backendFetch(backendUrl, "/api/sync", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body,
+          body: base ? JSON.stringify({ ...payload, base }) : body,
+          signal: limit.signal,
         });
+        if (res.status === 409) return "conflict";
         if (!res.ok) {
           if (res.status === 413) refusedBytesRef.current = bytes;
           setOutcome(failedPush(res.status));
-          return;
+          return "done";
         }
-        const result = (await res.json()) as { savedAt?: string };
+        const result = (await res.json()) as { savedAt?: string; revision?: number };
+        // The connection changed while this push was on its way (URL or token): its
+        // answer says nothing about the new one, whose pull decides from here.
+        if (connection.signal.aborted || pulledForRef.current !== key) return "done";
+        const hash = result.savedAt ? syncFingerprint(backendUrl, payload, body) : null;
+        serverStateRef.current = serverStateOf(key, result, payload, hash);
         refusedBytesRef.current = null;
         lastPushedRef.current = body;
-        if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, syncFingerprint(backendUrl, payload, body));
+        if (result.savedAt) useStore.getState().setLastSynced(result.savedAt, hash);
         setOutcome({ kind: "pushed" });
         void scheduleMediaAfterPush(backendUrl, result.savedAt ?? null, currentGardens);
       } catch {
-        setOutcome({ kind: "failed" });
+        // Aborted with its connection: the next one reports for itself.
+        if (!connection.signal.aborted) setOutcome({ kind: "failed" });
       } finally {
+        limit.done();
         setSyncing(false);
       }
+      return "done";
     };
 
     pushNowRef.current = () => void push();
@@ -454,11 +608,12 @@ export function useBackendSync() {
     });
 
     return () => {
+      connection.abort();
       unsubscribe();
       pushNowRef.current = null;
       if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
     };
-  }, [backendUrl, connected]);
+  }, [backendUrl, connected, pullFromBackend]);
 
   return { connected, syncing, outcome, auth, pullFromBackend };
 }

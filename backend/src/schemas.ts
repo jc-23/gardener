@@ -69,5 +69,7 @@ export const SyncPayloadSchema = z
       .array(z.object({ id: z.string().min(1), gardenId: z.string().optional() }).loose())
       .default([]),
     harvests: z.array(HarvestSyncSchema).optional(),
+    /** The state this push builds on, as the last GET or POST answered it. Not stored. */
+    base: z.object({ revision: z.number().int().min(0), savedAt: z.string().nullable() }).optional(),
   })
   .loose();
