@@ -65,8 +65,9 @@ describe("Sync snapshot handling", () => {
 
   it("tracks the snapshot the device last agreed with", () => {
     expect(useStore.getState().lastSyncedAt).toBeNull();
-    useStore.getState().setLastSyncedAt("2026-08-23T10:00:00.000Z");
+    useStore.getState().setLastSynced("2026-08-23T10:00:00.000Z", "hash");
     expect(useStore.getState().lastSyncedAt).toBe("2026-08-23T10:00:00.000Z");
+    expect(useStore.getState().lastSyncedHash).toBe("hash");
   });
 });
 
