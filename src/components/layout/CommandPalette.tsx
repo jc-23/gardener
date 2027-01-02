@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { Search, CornerDownLeft, Download, Moon, Sun, LayoutGrid, Apple, Bird, BookOpen, ClipboardList, FileText } from "lucide-react";
 import { useStore } from "@/store";
-import { normalizeSearch } from "@/lib/searchText";
+import { foldedMatch, normalizeSearch } from "@/lib/searchText";
 import { useShallow } from "zustand/react/shallow";
 import { usePlants } from "@/hooks/usePlants";
 import { usePlantName } from "@/hooks/usePlantName";
@@ -49,9 +49,11 @@ const GROUP_ORDER: GroupKey[] = ["actions", "pages", "plants", "beds", "animals"
 
 /** The typed text in bold inside a result label (case-insensitive; no match, plain text). */
 function Match({ text, query }: { text: string; query: string }) {
-  const at = query ? text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()) : -1;
-  if (at < 0) return <>{text}</>;
-  return <>{text.slice(0, at)}<span className="font-bold text-gray-900 dark:text-gray-50">{text.slice(at, at + query.length)}</span>{text.slice(at + query.length)}</>;
+  // Compared folded, like the search itself, so "grossmann" bolds "Großmann".
+  const range = foldedMatch(text, query.trim());
+  if (!range) return <>{text}</>;
+  const [at, end] = range;
+  return <>{text.slice(0, at)}<span className="font-bold text-gray-900 dark:text-gray-50">{text.slice(at, end)}</span>{text.slice(end)}</>;
 }
 
 /** A few words around a match, cut at word boundaries: "… Die Tomaten abdecken …". */
@@ -290,10 +292,11 @@ export function CommandPalette({ open, onClose, initialQuery = "" }: CommandPale
       const inTitle = normalizeSearch(j.title).includes(q);
       if (inTitle || normalizeSearch(j.text).includes(q)) {
         // A match only in the body shows where: a short snippet around it, so the row explains itself.
-        const at = normalizeSearch(j.text).indexOf(q);
-        const hint = inTitle || at < 0
+        // The match is found in folded text; map it back before cutting the raw text.
+        const range = inTitle ? null : foldedMatch(j.text, q);
+        const hint = !range
           ? formatDate(j.date, "short")
-          : snippet(j.text, at, q.length);
+          : snippet(j.text, range[0], range[1] - range[0]);
         out.push({ id: `journal:${j.id}`, group: "journal", label: j.title || formatDate(j.date, "long"), hint, icon: BookOpen, run: () => go(`/journal?entry=${encodeURIComponent(j.id)}`) });
       }
     }

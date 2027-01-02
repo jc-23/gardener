@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { matchesSeedSearch } from "@/lib/seedSearch";
+import { foldedIndexToRaw, foldedMatch, normalizeSearch } from "@/lib/searchText";
 
 const seed = { variety: "Ochsenherz", shopName: "Bingenheimer", notes: "Bio, samenfest" };
 const find = (query: string, s: Parameters<typeof matchesSeedSearch>[0] = seed, name = "Tomate") => matchesSeedSearch(s, name, query);
@@ -36,5 +37,28 @@ describe("matchesSeedSearch", () => {
   it("does not match across two fields or on missing ones", () => {
     expect(find("tomateochsen")).toBe(false);
     expect(find("undefined", {})).toBe(false);
+  });
+});
+
+describe("foldedIndexToRaw", () => {
+  it("maps folded positions back to the raw text", () => {
+    const raw = "Straße Zucchini";
+    const at = normalizeSearch(raw).indexOf("zucchini");
+    expect(raw.slice(foldedIndexToRaw(raw, at))).toBe("Zucchini");
+    expect(foldedIndexToRaw(raw, 0)).toBe(0);
+    expect(foldedIndexToRaw(raw, 999)).toBe(raw.length);
+  });
+
+  it("handles decomposed accents and characters outside the BMP", () => {
+    const raw = "Café 🌱 Bohne";
+    expect(foldedMatch(raw, "bohne")).toEqual([raw.indexOf("Bohne"), raw.length]);
+    expect(foldedMatch(raw, "cafe")).toEqual([0, 4]);
+  });
+
+  it("returns the raw range of a folded match, or null", () => {
+    expect(foldedMatch("Großmann", "grossmann")).toEqual([0, 8]);
+    expect(foldedMatch("Æbler", "aeb")).toEqual([0, 2]);
+    expect(foldedMatch("Tomate", "gurke")).toBeNull();
+    expect(foldedMatch("Tomate", "  ")).toBeNull();
   });
 });
